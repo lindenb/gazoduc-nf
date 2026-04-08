@@ -50,7 +50,13 @@ include { CIRCULAR_MANHATTAN                       } from '../../subworkflows/ci
 include { BATIK                                    } from '../../subworkflows/batik'
 include { READ_SAMPLESHEET                         } from '../../subworkflows/nf/read_samplesheet'
 include { META_TO_PED                              } from '../../subworkflows/pedigree/meta2ped'
-include { LINUX_SPLIT                              } from '../../modules/utils/linuxsplit'
+
+String extractAssoc(String fname) {
+	def i= fname.lastIndexOf(".");
+	fname=fname.substring(0,i);
+	i= fname.lastIndexOf(".");
+	return fname.substring(i+1);
+	}
 
 
 workflow {
@@ -178,16 +184,14 @@ workflow {
 	 *
 	 */
 	NORMALIZE_VCF(
-		META_TO_PED.out.all_samples,
+		META_TO_PED.out.all_samples.first(),
 		VCF_TO_CONTIGS.out.vcf
 		)
 	versions = versions.mix(NORMALIZE_VCF.out.versions)
 	vcf_ch = NORMALIZE_VCF.out.vcf
-		.map{meta,vcf,tbi->[meta.plus(id:makeKey(vcf,meta.contig)),vcf,tbi]} // git a unique id vcf/contig to vcf stream
+		.map{meta,vcf,tbi->[meta.plus(id:makeKey([vcf,meta.contig])),vcf,tbi]} // git a unique id vcf/contig to vcf stream
 	
-	
-
-	set_file_ch = Channel.empty()
+	rvtests_samplesheet_ch = Channel.empty()
 
 	/**
 	 * ANNOTATIONS
@@ -197,11 +201,10 @@ workflow {
 		SETFILE_FOR_FUNCTIONAL_ANNOT(vcf_ch)
 		versions = versions.mix(SETFILE_FOR_FUNCTIONAL_ANNOT.out.versions)
 		
-		set_file_ch = set_file_ch.mix(
-			SETFILE_FOR_FUNCTIONAL_ANNOT.out.setFile
+		rvtests_samplesheet_ch = rvtests_samplesheet_ch.mix(
+			SETFILE_FOR_FUNCTIONAL_ANNOT.out.samplesheet
 				.flatMap{row->flatMapByIndex(row,1)}
-				.join(vcf_ch)
-				.map{meta,setfile,vcf,tbi->[meta.plus(id:makeKey(setfile),type:"functional"),setfile,[vcf],[tbi]]}
+				.map{meta,sheet->[meta.plus(id:makeKey(sheet),type:"functional"),sheet]}
 			)
 		}
 
@@ -211,7 +214,7 @@ workflow {
 	 * A pair of integers window_size,window_shift
 	 *
 	 */ 
-	if(!isBlank(params.sliding_windows)) {
+	if(!isBlank(params.sliding_windows) && "A"=="B") {
 		windows_ch = Channel.of("${params.sliding_windows}").
 			flatMap{T->{
 			def L=[];
@@ -233,24 +236,42 @@ workflow {
 		}
 
 
+	APPLY_RVTEST(
+		META_TO_PED.out.rvtests_ped.first(),
+		rvtests_samplesheet_ch
+		)
+	versions = versions.mix(APPLY_RVTEST.out.versions)
+
 	if(1==2) {
+	dispatch = set_file_ch.multiMap{meta,setfile,vcf,tbi->
+		setfile : [meta,setfile]
+		vcf: [meta,vcf,tbi]
+		}
+
+
+		
+	RVTESTS_APPLY(
+		META_TO_PED.out.rvtests_ped.first(),
+		dispatch.vcf,
+		dispatch.setfile
+		)
+	versions = versions.mix(RVTESTS_APPLY.out.versions)
+
+
+	RVTESTS_APPLY.out.assoc
+		.flatMap{row->flatMapByIndex(row,1)}
+		.map{meta,assoc->[[id:extractAssoc(assoc.name),type:meta.type],assoc]}
+		.groupTuple()
+
+
 	/** 
 	 * CONVERT TSV data to regenie input
 	 *
 	 */
 
 	
-	LINUX_SPLIT(set_file_ch)
-	versions = versions.mix(LINUX_SPLIT.out.versions)
 
 
-	
-	RVTESTS_APPLY(
-		pedigree,
-		vcf,
-		LINUX_SPLIT.out.pedigree
-		)
-	versions = versions.mix(RVTESTS_APPLY.out.versions)
 
 
 
@@ -342,6 +363,7 @@ workflow {
 runOnComplete(workflow)
 
 
+
 /**
  * normalize vcf for rvtests, changing chromosome notation 'chr1' to '1'
  */
@@ -349,17 +371,19 @@ process NORMALIZE_VCF {
 label "process_single"
 tag "${meta.id} ${meta.contig}"
 conda "${moduleDir}/../../conda/bioinfo.01.yml"
+afterScript "rm -rf TMP"
 input:
 	tuple val(meta1), path(all_samples)
 	tuple val(meta), path(vcf),path(tbi)
 output:
-	tuple val(meta),path(vcf),path(tbi),emit:vcf
+	tuple val(meta),path("*.vcf.gz"),path("*.vcf.gz.tbi"),emit:vcf
 	path("versions.yml"),emit:versions
 script:
 	def contig = meta.contig
 	def prefix  = task.ext.prefix?:"${meta.id}.${contig}"
 """
-echo "${contig}\t${contig}" | sed 's/\tchr/\t' > TMP/contigs.txt
+mkdir -p TMP
+echo "${contig}\t${contig}" | sed 's/\tchr/\t/' > TMP/contigs.txt
 
 bcftools view \\
 	--regions "${contig}"  \\
@@ -393,44 +417,137 @@ touch versions.yml ${prefix}.norm.vcf.gz ${prefix}.norm.vcf.gz.tbi
 
 process SETFILE_FOR_FUNCTIONAL_ANNOT {
 label "process_single"
-tag "${meta.id}"
+tag "${meta.id} ${meta.contig}"
+conda "${moduleDir}/../../conda/bioinfo.01.yml"
 afterScript "rm -rf TMP"
 input:
 	tuple val(meta),path(vcf),path(tbi)
 output:
-	tuple val(meta),path("*.setFile"),optional:true,emit:setFile
+	tuple val(meta),path("*.tsv",arity:'0..*'),emit:samplesheet
 	path("versions.yml"),emit:versions
 script:
 	def prefix = task.ext.prefix?:"${meta.id}.func"
 	def args1 = task.ext.args1?:""
+	def jvm = "-XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
+	def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"
+	def soacn = task.ext.soacn?:"SO:0001818,SO:0001629"
+	def extractors = task.ext.extractors?:"ANN/GeneId,ANN/FeatureId"
+	def lines = task.ext.lines?:1000
 """
 mkdir -p TMP/OUT1
-bcftools view -G  ${args1} ${vcf} |\\
-${jvarkit} vcffilterso --acn '' -r -R |\\
-${jvarkit} vcfgenesplitter --extractors '' -o TMP/OUT1
+set -x
 
-find TMP/OUT1 -type f -name "*.vcf.gz" | sort -T TMP | uniq > TMP/jeter.list
+bcftools view ${args1} ${vcf} |\\
+	${jvarkit} vcffilterso --acn '${soacn}' -r -R |\\
+	${jvarkit} vcfgenesplitter --extractors '${extractors}' -o TMP/OUT1
 
-cat TMP/jeter.list | while read F
+find TMP/OUT1 -type f -name "*.vcf.gz" | while read F
 do
-	basename "\${F}" .vcf.gz | tr "\n" , >> TMP/jeter.setFile
-	bcftools query -f '%CHROM:%POS-%END' |  paste -s -d',' >> TMP/jeter.setFile
+	bcftools index -f -t "\${F}"
+	basename "\${F}" .vcf.gz | tr "\\n" "\t" > TMP/jeter.setFile
+
+	bcftools query -f '%CHROM\t%POS0\t%END' "\${F}" |\\
+		sort -T TMP -t '\t' -k1,1V -k2,2n |\\
+		bedtools merge |\\
+		awk -F '\t' '{printf("%s:%s-%s\\n",\$1,int(\$2)+1,\$3);}' |\\
+		paste -s -d',' >> TMP/jeter.setFile
+	
+	mv "TMP/jeter.setFile" "\${F}.setFile"
 done
 
-mv TMP/jeter.setFile ${prefix}.setFile || true
+mv TMP/OUT1 ./
 
-touch versions.yml
+find \${PWD}/OUT1 -type f -name "*.vcf.gz" | sort -T TMP | while read F
+do
+	basename "\${F}" .vcf.gz | tr "\\n" "\t" >> TMP/jeter.tsv
+	echo "\${F}"  | tr "\\n" "\t" >> TMP/jeter.tsv
+	echo "\${F}.tbi"  | tr "\\n" "\t" >> TMP/jeter.tsv
+	echo "\${F}.setFile"  >> TMP/jeter.tsv
+done
+
+split -a 9  --additional-suffix=.samplesheet.tsv --lines=${lines} TMP/jeter.tsv "${prefix}."
+
+
+cat << EOF > versions.yml
+"${task.process}":
+	java : \$(java --version |head)
+	soacn : ${soacn}
+	extractors : ${extractors}
+EOF
 """
 stub:
+def prefix = task.ext.prefix?:"${meta.id}.func"
 """
-touch versions.yml
+touch versions.yml "${prefix}.tsv"
 """
 }
+
+
+
+process APPLY_RVTEST {
+tag "${meta.id}"
+label "process_single"
+afterScript "rm -rf TMP"
+conda "${moduleDir}/../../conda/rvtests.yml"
+input:
+    tuple val(meta1), path(pedigree)
+    tuple val(meta ), path(samplesheet)
+output:
+    tuple val(meta),path("*.assoc", arity: '0..*'),emit:assoc
+    path("versions.yml"),emit:versions
+script:
+    def args1 = task.ext.args1?: "--burden cmc,zeggini,mb,fp,exactCMC,cmcWald,rarecover,cmat --vt price,analytic --kernel 'skat[nPerm=1000],kbac,skato'"
+    def prefix= task.ext.prefix?:"${meta.id}.rvtests"
+    def pheno_name = task.ext.pheno_name?:"y1"
+"""
+
+mkdir -p TMP/OUT
+cat ${samplesheet} | while read ID VCF TBI SETFILE
+do
+
+rvtest \\
+    --noweb \\
+    --numThread "${task.cpus}" \\
+    --inVcf "\${VCF}" \\
+    --setFile "\${SETFILE}" \\
+    --pheno "${pedigree}" \\
+    --out "TMP/OUT/\${ID}.out" \\
+    --pheno-name ${pheno_name} \\
+	${args1} 2>> ${prefix}.rvtests.stderr
+
+done
+
+find TMP/OUT/ -type f -name "*.assoc" | grep -o '\\.[0-9a-zA-Z]*\\.assoc\$' | cut -d '.' -f 2 | sort | uniq | while read EXT
+do
+	rm -f TMP/jeter.header TMP/jeter.body
+	find TMP/OUT/ -type f -name "*.\${EXT}.assoc" | while read F
+	do
+		awk '(NR==1)' "\${F}" > TMP/jeter.header
+		awk '(NR>1)' "\${F}" >> TMP/jeter.body
+	done
+
+	cat TMP/jeter.header TMP/jeter.body > "${prefix}.\${EXT}.assoc"
+done
+
+
+cat << EOF > versions.yml
+${task.process}:
+    rvtests:  \$(grep "Program version" "${prefix}.rvtests.stderr"  | cut -d ':' -f 2-)
+EOF
+"""
+stub:
+    def prefix= task.ext.prefix?:"${meta.id}.rvtests"
+"""
+touch versions.yml "${prefix}.assoc"
+"""
+}
+
 
 process SETFILE_FOR_SLIDING_WINDOWS {
 label "process_single"
 tag "${meta.id}"
 afterScript "rm -rf TMP"
+conda "${moduleDir}/../../conda/bioinfo.01.yml"
 input:
 	tuple val(meta),path(vcf),path(tbi)
 output:
@@ -449,7 +566,7 @@ mkdir -p TMP/OUT1
 # create sliding bed
 bcftools index -s "${vcf}" |\\
 	awk -F '\t' '{printf("%s\t0\t%s\\n",\$1,\$2);}' |\\
-	bedtools makewindows -w ${win_size} ${win_shift} |\\
+	bedtools makewindows -w ${win_size} -s ${win_shift} -i - |\\
 	awk -F '\t' '{printf("%s:%d-%s\\n",\$1,int(\$2)+1,\$3);}' | while read RGN
 	do
 		bcftools query --regions "\${RGN}" ${args1} -f '%CHROM:%POS-%END'  ${vcf} |\\

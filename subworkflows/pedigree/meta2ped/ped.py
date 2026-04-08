@@ -185,6 +185,33 @@ def main():
             f.write(row[0])
             f.write("\n")
 
+
+    # write pedigree for rvtests
+    with open("rvtests.ped","w") as f:
+        f.write("fid\tiid\tfatid\tmatid\tsex\ty1\n")
+        for row in rows:
+            f.write("1")
+            f.write("\t")
+            f.write(row[0])
+            f.write("\t")
+            f.write(row[1])
+            f.write("\t")
+            f.write(row[2])
+            f.write("\t")
+            if row[3]=="male":
+                f.write("1")
+            elif row[3]=="female":
+                f.write("2")
+            else:
+                f.write("0")
+            f.write("\t")
+            if row[4]=="case":
+                f.write("2")
+            elif row[4]=="control":
+                f.write("1")
+            f.write("\n")
+
+
     # write pedigree for plink
     with open("plink.fam","w") as f:
         for row in rows:

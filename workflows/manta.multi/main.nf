@@ -82,6 +82,15 @@ workflow {
     versions = Channel.empty()
     multiqc = Channel.empty()
 
+
+    PREPARE_ONE_REFERENCE(
+			metadata.plus(skip_scatter:true),
+			Channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+			)
+	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
+
+
+
     ch1 = Channel.fromPath(params.samplesheet)
         .splitCsv(header:true,sep:',')
         .map{assertKeyMatchRegex(it,"sample","^[A-Za-z_0-9\\.\\-]+\$")}

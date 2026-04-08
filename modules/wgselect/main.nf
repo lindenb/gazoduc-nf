@@ -82,6 +82,7 @@ script:
 	def id_format = task.ext.id_format?:"+'%VKX'"
 	def with_setid = parseBoolean(task.ext.with_setid?:!isBlank(id_format))
 	def filterjdk_args = task.ext.filterjdk_args?:""
+	def with_norm =  parseBoolean(task.ext.with_norm?:true)
 """
 hostname 1>&2
 set -x
@@ -257,7 +258,8 @@ touch TMP/variant_list.txt
 	fi
 
 	# split multiallelic #################################################################################""
-	if [ "${max_alleles_count}" != "2" ] ; then
+	if ${with_norm == true  && (max_alleles_count as int) != 2 }
+	then
 
 		bcftools norm -f "${fasta}" --old-rec-tag MULTIALLELIC --multiallelics -both  -O u -o TMP/jeter2.bcf TMP/jeter1.bcf
 		countIt "norm" TMP/jeter1.bcf TMP/jeter2.bcf

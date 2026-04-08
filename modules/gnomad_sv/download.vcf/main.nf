@@ -30,13 +30,13 @@ afterScript "rm -rf TMP"
 label "process_single"
 conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 input:
-    tuple val(meta),path(dict)
+	tuple val(meta),path(dict)
 output:
 	tuple val(meta),path("*.vcf.gz"),path("*.tbi"),emit:vcf
 	path("versions.yml"),emit:versions
 script:
 	def url = task.ext.url?:"";
-    def prefix = task.ext.suffix?:""
+    def prefix = task.ext.prefix?:""
     if(!isBlank(url)) {
         //nothing
         }
@@ -55,7 +55,6 @@ script:
         url = ""
         }
     if(isBlank(prefix)) prefix="gnomadsv.sites";
-	def suffix =  task.ext.suffix?:".vcf.gz"
     def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP  -XX:-UsePerfData"
     if(isBlank(url)) {
         log.warn("Empty url for ${task.process}");
