@@ -64,8 +64,15 @@ head(T1)
 T1\$CHR[T1\$CHR == "Y"] <- 24
 head(T1)
 unique(T1\$CHR)
-T1\$CHR <- as.numeric(T1\$CHR)
-
+if(nrow(T1)>0) {
+	T1\$CHR <- as.numeric(T1\$CHR)
+	T1\$P <- as.numeric(T1\$P)
+	}
+if(nrow(T1)>0) {
+	T1 <- T1[is.nan(T1\$P)==FALSE && T1\$P > 0,]
+	}
+head(T1)
+nrow(T1)
 
 if(nrow(T1)>0) {
 ${format}("${prefix}.manhattan_mqc.${format}",width = ${((plot_size as double) *3.0 ) as int}, height = ${plot_size}, unit = "px")

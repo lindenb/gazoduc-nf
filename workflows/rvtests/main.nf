@@ -59,6 +59,7 @@ String extractAssoc(String fname) {
 	}
 
 
+
 workflow {
 	versions = Channel.empty()
 	multiqc = Channel.empty()
@@ -196,7 +197,6 @@ workflow {
 	/**
 	 * ANNOTATIONS
 	 */
-
 	if(parseBoolean(params.with_functional_annotations)) {
 		SETFILE_FOR_FUNCTIONAL_ANNOT(vcf_ch)
 		versions = versions.mix(SETFILE_FOR_FUNCTIONAL_ANNOT.out.versions)
@@ -242,63 +242,27 @@ workflow {
 		)
 	versions = versions.mix(APPLY_RVTEST.out.versions)
 
-	if(1==2) {
-	dispatch = set_file_ch.multiMap{meta,setfile,vcf,tbi->
-		setfile : [meta,setfile]
-		vcf: [meta,vcf,tbi]
-		}
 
-
-		
-	RVTESTS_APPLY(
-		META_TO_PED.out.rvtests_ped.first(),
-		dispatch.vcf,
-		dispatch.setfile
+	GROUP_BY_TEST(
+		APPLY_RVTEST.out.assoc
+			.flatMap{row->flatMapByIndex(row,1)}
+			.map{meta,assoc->[[id:extractAssoc(assoc.name)+".${meta.type}",type:meta.type],assoc]}
+			.groupTuple()
+			.map{meta,files->[meta.plus(assoc:meta.id),files.sort()]}
 		)
-	versions = versions.mix(RVTESTS_APPLY.out.versions)
+	versions = versions.mix(GROUP_BY_TEST.out.versions)
+	multiqc = multiqc.mix(GROUP_BY_TEST.out.multiqc)
 
 
-	RVTESTS_APPLY.out.assoc
-		.flatMap{row->flatMapByIndex(row,1)}
-		.map{meta,assoc->[[id:extractAssoc(assoc.name),type:meta.type],assoc]}
-		.groupTuple()
-
-
-	/** 
-	 * CONVERT TSV data to regenie input
-	 *
-	 */
-
-	
-
-
-
-
-
-	
-
-	
-	/** for multuqc, generate a table with the best hits */
-	BEST_HITS(MERGE_REGENIE.out.tsv)
-	versions = versions.mix(BEST_HITS.out.versions)
-	multiqc = multiqc.mix(BEST_HITS.out.tsv)
-
-	//join manifest data (containing test-name, freq) and the tsv for the same test
-	to_qqman = MERGE_REGENIE.out.manifest
-		.map{meta,mf->mf}
-		.splitCsv(header:true,sep:'\t')
-		.combine(
-			MERGE_REGENIE.out.regenie
-				.map{_meta,r->(r instanceof List?r:[r])}
-				.flatMap()
-			)
-		.filter{meta,f->meta.filename==f.name}
-		.map{meta,f->[meta.plus(id:meta.filename),f]}
-	
-	QQMAN(to_qqman)
+	QQMAN(GROUP_BY_TEST.out.qqman)
 	versions = versions.mix(QQMAN.out.versions)
 	multiqc = multiqc.mix(QQMAN.out.manhattan)
 	multiqc = multiqc.mix(QQMAN.out.qqplot)
+
+	if(1==2) {
+	
+	
+	
 
 	/**
 	 * Make circos plots
@@ -335,7 +299,7 @@ workflow {
 		versions = versions.mix(BATIK.out.versions)
 		multiqc = multiqc.mix(BATIK.out.multiqc)
 		}
-
+	}
 
 	COMPILE_VERSIONS(versions.collect().map{it.sort()})
 
@@ -344,20 +308,18 @@ workflow {
 		multiqc.map{meta,f->f}
 			.mix(COMPILE_VERSIONS.out.multiqc)
 			.collect()
-			.map{files->[[id:"regenie_mqc"],files.sort()]}
+			.map{files->[[id:"rvtests"],files.sort()]}
 		)
 
 	ZIP(
 		QQMAN.out.manhattan
 			.mix(QQMAN.out.qqplot)
-			.mix(MERGE_REGENIE.out.tsv)
+			.mix(GROUP_BY_TEST.out.assoc)
 			.map{_meta,f->f}
 			.collect()
-			.map{files->[[id:"regenie"],files.sort()]}
+			.map{files->[[id:"rvtests"],files.sort()]}
 		)
 	versions = versions.mix(ZIP.out.versions)
-	}
-
 	}
 
 runOnComplete(workflow)
@@ -541,6 +503,88 @@ stub:
 touch versions.yml "${prefix}.assoc"
 """
 }
+
+
+process GROUP_BY_TEST {
+tag "${meta.id}"
+afterScript "rm -f jeter.tsv"
+input:
+	tuple val(meta),path(assocs)
+output:
+	tuple val(meta),path("*.assoc.tsv.gz"),emit:assoc
+	tuple val(meta),path("*_mqc.tsv"),emit:multiqc
+	tuple val(meta),path("*.qqman.tsv.gz"),emit:qqman
+	path("versions.yml"),emit:versions
+script:
+	def prefix = task.ext.prefix?:"${meta.id}"
+	def n_best_lines = task.ext.n_best_lines?:10
+"""
+hostname 1>&2
+mkdir -p TMP
+
+cat << EOF > TMP/jeter.list
+${assocs.join("\n")}
+EOF
+
+head -n 1 '${assocs[0]}' > TMP/jeter.tsv
+
+
+KEY=`head -n1 '${assocs[0]}' | awk -F '\t' 'BEGIN{K=""} (NR==1) {for(j=1;j<=3 && K=="";j++) {for(i=1;i<=NF && K=="";i++) {if((\$i=="Pvalue" && j==1) || (\$i=="PermPvalue" && j==2) || (\$i=="PvalueTwoSide" && j==3)){K=i;break;}}}} END {print K}' `
+echo "KEY=\${KEY}" 1>&2
+
+xargs -a TMP/jeter.list cat | \\
+    grep -v -E  '^(Gene|CHROM|Range)\t' |\\
+    LC_ALL=C sort -S ${task.memory.kilo} -t '\t' -T TMP -k\${KEY},\${KEY}g | uniq >> TMP/jeter.tsv
+
+
+awk -F '\t' -vk=\${KEY} '(\$k !="NA" && \$k!="nan" && \$k!="-nan")' TMP/jeter.tsv  |\\
+	awk 'BEGIN {N=0;} {if(N+1 > ${n_best_lines}) next; N++; print;}'  > ${prefix}_best_mqc.tsv
+
+
+
+awk -F '\t' -vKEY=\${KEY} 'BEGIN {
+		K=int(KEY);
+		R=-1;
+		FS="\t";
+		OFS="\t";
+		}
+	(NR==1) {
+		for(i=1;i<=NF && R<0;i++) {
+			if(\$i=="RANGE") {R=i;}
+			} 
+		printf("SNP\tCHR\tBP\tP\\n");
+		next;
+		}
+		{
+		if(K<0 || R<0 || \$K=="NA" || \$K=="-nan" || \$K=="nan") next;
+		split(\$R,a,/[:-]/);
+		C=a[1];
+		gsub("^chr","",C);
+		if(C=="X") {C="23";}
+		else if(C=="Y") {C="24";} 
+		if(int(C)<0) next;
+		printf("%s\t%s\t%s\t%s\\n",\$1,C,a[2],\$K);}' TMP/jeter.tsv | gzip --best > TMP/jeter.qqman.gz
+
+
+gzip --best TMP/jeter.tsv 
+
+mv TMP/jeter.tsv.gz "${prefix}.assoc.tsv.gz"
+mv TMP/jeter.qqman.gz "${prefix}.qqman.tsv.gz"
+
+cat << EOF > versions.yml
+${task.process}:
+	awk: todo
+EOF
+
+"""
+stub:
+	def prefix = task.ext.prefix?:"${meta.id}"
+"""
+touch versions.yml "${prefix}.tsv"
+"""
+}
+
+
 
 
 process SETFILE_FOR_SLIDING_WINDOWS {
