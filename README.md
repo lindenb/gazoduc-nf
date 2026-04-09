@@ -130,7 +130,7 @@ nf-test generate process modules/encode/blacklist/main.nf
 ```
 
 ```
-nf-test test --profile micromamba --tag=subworkflows/samtools/prepare.one.ref
+nf-test test --profile micromamba --tag=subworkflows/samtools/prepare.one.ref --verbose
 ```
 
 ## Author

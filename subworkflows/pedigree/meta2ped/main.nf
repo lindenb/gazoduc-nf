@@ -82,6 +82,7 @@ main:
 	females = MAKE_PED.out.females.ifEmpty([[id:"no.females"],[]])
 	plink_fam = MAKE_PED.out.plink_fam.ifEmpty([[id:"no.plink_fam"],[]])
 	all_samples  = MAKE_PED.out.all_samples.ifEmpty([[id:"no.all_samples"],[]])
+	rvtests_ped =  MAKE_PED.out.rvtests_ped
 
 	MAKE_DEFAULT_SELECT_CODE(cases,controls)
 	versions = versions.mix(MAKE_DEFAULT_SELECT_CODE.out.versions)
@@ -99,6 +100,7 @@ emit:
 	sample2status
 	males
 	females
+	rvtests_ped
 	select_code
 	versions
 	multiqc
@@ -125,6 +127,7 @@ output:
 	tuple val(meta),path("*.sample2status.tsv"),optional:true,emit:sample2status
 	tuple val(meta),path("*.plink.fam"),optional:true,emit:plink_fam
 	tuple val(meta),path("*.all_samples.txt"),optional:true,emit:all_samples
+	tuple val(meta),path("*.rvtests.ped"),optional:true,emit:rvtests_ped
 	path("versions.yml"),emit:versions
 script:
 
@@ -137,13 +140,13 @@ sort -T TMP -t '\t' -k1,1 "${samples_metadata}" --unique > raw.ped
 if ${keep_samples?true:false}
 then
 	sort -T TMP "${keep_samples}" | uniq  > TMP/jeter1.txt
-	join -t '\t'-o '2.1,2.2,2.3,2.4,2.5,2.6' -1 1 -2 1  TMP/jeter1.txt raw.ped  > TMP/jeter2.txt
+	join -t '\t' -o '2.1,2.2,2.3,2.4,2.5,2.6' -1 1 -2 1  TMP/jeter1.txt raw.ped  > TMP/jeter2.txt
 	mv TMP/jeter2.txt raw.ped
 fi
 
 python3 ${moduleDir}/ped.py raw.ped > /dev/null
 
-for F in males.txt females.txt cases.txt controls.txt sample2collection.tsv sample2group.tsv pedigree4gatk.ped sample2status.tsv jvarkit.ped plink.fam all_samples.txt
+for F in males.txt females.txt cases.txt controls.txt sample2collection.tsv sample2group.tsv pedigree4gatk.ped sample2status.tsv jvarkit.ped plink.fam all_samples.txt rvtests.ped
 do
 	if test ! -s "\${F}"
 	then

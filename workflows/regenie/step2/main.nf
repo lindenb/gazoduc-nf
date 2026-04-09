@@ -256,18 +256,16 @@ workflow {
 			PREPARE_ONE_REFERENCE.out.dict
 			)
 		versions = versions.mix(GTF_INPUT.out.versions)
-
+		
 		REGENIE_FUNCTIONAL_ANNOT(
 			FUNCTIONAL_ANNOTATION_SCORES.out.tsv,
-			GTF_INPUT.out.gtf.map{meta,gtf,_tbi->[meta,gtf]},
+			GTF_INPUT.out.gtf,
 			VCF_TO_CONTIGS.out.vcf
 				.filter{meta,_vcf,_tbi->parseBoolean(params.skip_XY)==false || !meta.contig.matches("(chr)?[XY]")}
 				.map{meta,vcf,tbi->[meta.plus(id:meta.id+".annot."+meta.contig),vcf,tbi]}
 			)
 		versions = versions.mix(REGENIE_FUNCTIONAL_ANNOT.out.versions)
 		make_annot_ch = make_annot_ch.mix(REGENIE_FUNCTIONAL_ANNOT.out.tsv)
-
-		//the_annot_ch = the_annot_ch.mix(REGENIE_MAKE_ANNOT.out.tsv)
 		}
 
 	/**
@@ -414,7 +412,7 @@ workflow {
 			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
 			PREPARE_ONE_REFERENCE.out.dict,
-			GTF_INPUT.out.gtf.map{meta,gtf,_tbi->[meta,gtf]},
+			GTF_INPUT.out.gtf,
 			to_manhattan
 			)
 			

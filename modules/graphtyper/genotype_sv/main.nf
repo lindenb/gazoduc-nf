@@ -24,7 +24,7 @@ SOFTWARE.
 */
 process GRAPHTYPER_GENOTYPE_SV {
 label "process_single"
-tag "${vcf.name}"
+tag "${meta.id}"
 afterScript "rm -rf TMP sv_results"
 conda "${moduleDir}/../../../conda/graphtyper.yml"
 input:
@@ -34,10 +34,12 @@ input:
 	tuple val(meta4),path("BAMS/*")
 	tuple val(meta ),path(vcf),path(vcfidx)
 output:
-	tuple val(meta ), path("*.bcf"), path("*.csi"),emit:vcf
+	tuple val(meta ), path("*.vcf.gz"), path("*.vcf.gz.tbi"),emit:vcf
 	path("versions.yml"),emit:versions
 script:
-	def prefix = task.ext.prefix?:"\${MD5}"
+	def prefix = task.ext.prefix?:"${meta.id}.gtyper"
+	def args1 = task.ext.args1?:""
+	def args2 = task.ext.args2?:""
 """
 hostname 1>&2
 mkdir -p TMP
@@ -57,34 +59,42 @@ then
 	awk '(NR==1){printf("%s:1-2\\n",\$1);}' "${fai}" > TMP/jeter.intervals
 fi
 
-MD5=`cat TMP/bams.list  TMP/jeter.intervals | md5sum | cut -d ' ' -f1`
 
 graphtyper genotype_sv \\
 	"${fasta}" \\
 	"${vcf}" \\
+	${args1} \\
 	--force_no_copy_reference \\
 	--force_use_input_ref_for_cram_reading \\
 	--region_file TMP/jeter.intervals \\
 	--sams=TMP/bams.list \\
 	--threads=${task.cpus}
 
-find \${PWD}/sv_results/ -type f -name "*.vcf.gz" | grep -v '/input_sites/' > TMP/vcf.list
+find \${PWD}/sv_results/ -type f -name "*.vcf.gz" | grep -v '/input_sites/' | while read F
+do
+	# one header
+	bcftools view --header-only "\${F}" > TMP/jeter.header
+	# all bodies
+	bcftools view --no-header "\${F}" >> TMP/jeter.body
+done
 
-bcftools concat \\
-    --file-list TMP/vcf.list \\
-	--allow-overlaps  \\
-	--threads ${task.cpus} \\
-    -O u |\\
-	bcftools sort -T TMP/sort -O b -o TMP/jeter.bcf
+cat  TMP/jeter.header TMP/jeter.body |\\
+	bcftools annotate -O u ${args2} |\\
+	bcftools sort -T TMP/sort -O z -o TMP/jeter.vcf.gz
 
-bcftools index -f --threads ${task.cpus} TMP/jeter.bcf
+bcftools index -f -t --threads ${task.cpus} TMP/jeter.vcf.gz
 
-mv  TMP/jeter.bcf  ./${prefix}.bcf
-mv  TMP/jeter.bcf.csi  ./${prefix}.bcf.csi
+mv  TMP/jeter.vcf.gz  ./${prefix}.vcf.gz
+mv  TMP/jeter.vcf.gz.tbi ./${prefix}.vcf.gz.tbi
 
 cat << EOF > versions.yml
 "${task.process}"
     graphtyper: todo
 EOF
+"""
+stub:
+   def prefix = task.ext.prefix?:"${meta.id}.gtyper"
+"""
+touch versions.yml ${prefix}.vcf.gz ${prefix}.vcf.gz.tbi
 """
 }

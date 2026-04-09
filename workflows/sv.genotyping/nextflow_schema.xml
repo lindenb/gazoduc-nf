@@ -1,0 +1,10 @@
+<schema name="sv.genotyping">
+<params>
+    <section name="input/output">
+        <param name="fasta">
+        </param>
+        <param name="samplesheet">
+        </param>
+    </section>
+</params>
+</schema>
