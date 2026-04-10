@@ -190,6 +190,8 @@ else
 
 	vcf = BCFTOOLS_INDEX.out.vcf
 
+
+
 <xsl:for-each select="bam[@status='control']"> 
 	<xsl:apply-templates select="." mode="vs_control"/>(
 		metadata,

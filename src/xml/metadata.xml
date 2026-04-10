@@ -6,16 +6,19 @@
 	</param>                    
 	<param name="outdir" id="outdir">
 		<format>directory-path</format>
-                <description>The output directory where the results will be saved.</description>
+        <description>The output directory where the results will be saved.</description>
 		<fa_icon>fas fa-folder-open</fa_icon>
 	</param>
 
 	<param name="prefix" id="prefix">
 		<description>File prefix</description>
+		<type>string</type>
 	</param>
 
 	<param name="help" id="help">
 		<description>help</description>
 		<fa_icon>fas fa-question-circle</fa_icon>
+		<type>boolean</type>
+		<default>false</default>
 	</param>
 </metadata>

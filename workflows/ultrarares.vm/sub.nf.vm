@@ -1,0 +1,165 @@
+/*
+
+Copyright (c) 2026 Pierre Lindenbaum
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+The MIT License (MIT)
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+*/
+include {GATK_BAM2VCF                      } from '${base}/../../modules/gatk/bam2vcf'
+include {JVARKIT_VCFGNOMAD                 } from '${base}/../../modules/jvarkit/vcfgnomad'
+include {JVARKIT_VCFFILTERJDK              } from '${base}/../../modules/jvarkit/vcffilterjdk'
+include { BCFTOOLS_NORM                    } from '${base}/../../modules/bcftools/norm'
+include { BCFTOOLS_SORT                    } from '${base}/../../modules/bcftools/sort'
+include { BCFTOOLS_INDEX                   } from '${base}/../../modules/bcftools/index'
+include { BCFTOOLS_CONCAT                  } from '${base}/../../modules/bcftools/concat3'
+include { VCF_TO_BED                       } from '${base}/../../modules/bcftools/vcf2bed2'
+include { BED_CLUSTER                      } from '${base}/../../modules/jvarkit/bedcluster'
+include { BEDTOOLS_SLOP                    } from '${base}/../../modules/bedtools/slop'
+include { BEDTOOLS_MERGE as BEDTOOLS_MERGE1} from '${base}/../../modules/bedtools/merge'
+include { BEDTOOLS_MERGE as BEDTOOLS_MERGE2} from '${base}/../../modules/bedtools/merge'
+include { parseBoolean                     } from '${base}/../../modules/utils/functions.nf'
+include { makeKey                          } from '${base}/../../modules/utils/functions.nf'
+include { NOT_EMPTY_VCF                    } from '${base}/../../modules/bcftools/notempty'
+
+#if($next)
+include { VS_${next.label} } from './sub.${next.label}.nf'
+#end
+
+
+workflow VS_${sample.label} {
+take:
+	metadata
+	fasta
+	fai
+	dict
+    all_references
+	jvarkit_filter // [meta,filter]
+	gnomad_vcf //[meta,vcf,tbi]
+	bed_in
+	bam_files
+main:
+	versions = Channel.empty()
+	multiqc = Channel.empty()
+
+    bam_files = bam_files.mix(Channel.of(${sample.tuple}))
+
+    vcfs = Channel.empty()
+
+	GATK_BAM2VCF(
+		fasta,
+		fai,
+		dict,
+		[[id:"no_dbsnp"],[],[]],
+		[[id:"no_ped"],[]],
+		all_references,
+		bam_files
+            .flatMap{meta,bam,bai->[bam,bai]}
+            .collect()
+            .map{hts_files->hts_files.sort()}
+            .map{hts_files->[[id:makeKey(hts_files)], hts_files]}
+            .combine(bed_in)
+			.map{meta1,hts_files,_meta2,bed->[meta1.plus(id:makeKey([bed,hts_files]), level:${level}),hts_files,bed]}
+		)
+    
+	versions = versions.mix(GATK_BAM2VCF.out.versions)
+	vcfs = GATK_BAM2VCF.out.vcf.map{meta,vcf,tbi,bed->[meta,vcf]}
+
+   
+
+    if(metadata.with_norm==null || parseBoolean(metadata.with_norm)) {
+		BCFTOOLS_NORM(
+			fasta,
+			fai,
+			vcfs
+			)
+		versions = versions.mix(BCFTOOLS_NORM.out.versions)
+		vcfs = BCFTOOLS_NORM.out.vcf
+		}
+
+
+    if(metadata.with_gnomad==null || parseBoolean(metadata.with_gnomad)) {
+		JVARKIT_VCFGNOMAD(
+			gnomad_vcf,
+			vcfs
+			)
+		versions = versions.mix(JVARKIT_VCFGNOMAD.out.versions)
+		vcfs = 	JVARKIT_VCFGNOMAD.out.vcf
+		}
+    
+    if("A"=="B") {
+
+	JVARKIT_VCFFILTERJDK(
+		jvarkit_filter,
+		[[id:"no_ped"],[]],
+		vcfs
+		)
+	versions = versions.mix(JVARKIT_VCFFILTERJDK.out.versions)
+	vcfs = JVARKIT_VCFFILTERJDK.out.vcf
+
+
+
+    NOT_EMPTY_VCF(vcfs)
+    versions = versions.mix(NOT_EMPTY_VCF.out.versions)
+
+    vcfs = vcfs.filter{meta,vcf,msg->!msg.equals("EMPTY")}
+            .map{meta,vcf,msg->[meta,vcf]}
+
+	BCFTOOLS_SORT(vcfs)
+	versions = versions.mix(BCFTOOLS_SORT.out.versions)
+	vcfs = 	BCFTOOLS_SORT.out.vcf
+
+	BCFTOOLS_INDEX(vcfs)
+	versions = versions.mix(BCFTOOLS_INDEX.out.versions)
+	vcfs = 	BCFTOOLS_INDEX.out.vcf
+
+	VCF_TO_BED( vcfs )
+	versions = versions.mix(VCF_TO_BED.out.versions)
+
+	BEDTOOLS_SLOP(
+		fai,
+		VCF_TO_BED.out.bed
+		)
+	versions = versions.mix(BEDTOOLS_SLOP.out.versions)
+
+    
+
+    #if($next)
+
+        VS_${next.label}(
+            metadata,
+            fasta,
+            fai,
+            dict,
+            all_references,
+            jvarkit_filter,
+            gnomad_vcf,
+            BEDTOOLS_SLOP.out.bed,
+            bam_files
+            )
+        versions = versions.mix(VS_${next.label}.out.versions)
+        multiqc = multiqc.mix(VS_${next.label}.out.multiqc)
+       vcfs = 	VS_${next.label}.out.vcf
+    #end
+}
+emit:
+    versions
+	multiqc
+	vcf = vcfs
+}
