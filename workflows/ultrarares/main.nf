@@ -477,7 +477,7 @@ workflow {
 	GROUP_BY_GENE(
 		META_TO_PED.out.cases,
 		META_TO_PED.out.controls,
-		BCFTOOLS_INDEX2.out.vcf
+		BCFTOOLS_INDEX2.out.vcf.map{meta,vcf,_tbi->[meta,vcf]}
 		)
 	versions = versions.mix(GROUP_BY_GENE.out.versions)
 

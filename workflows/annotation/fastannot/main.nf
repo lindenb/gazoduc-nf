@@ -93,7 +93,7 @@ workflow  {
 
 	
 		SPLIT_N_VARIANTS(
-			[[id:"no_bed"],[]],
+			[[id:"bed"],(params.bed?file(params.bed):([]))],
 			VCF_TO_CONTIGS.out.vcf
 			)
 		versions = versions.mix(SPLIT_N_VARIANTS.out.versions)
@@ -195,7 +195,7 @@ workflow  {
 		vcf_for_summary = BCFTOOLS_CONCAT.out.vcf
 			.join(BCFTOOLS_COUNT.out.count)
 			.map{meta,vcf,tbi,num->[meta.plus(count:(num as int)),vcf]}
-			.filter{meta,_vcf->meta.count <= (params.max_variants_for_summary as int) && meta.count>0}
+			.filter{meta,_vcf->((params.max_variants_for_summary as int) < 0 || meta.count <= (params.max_variants_for_summary as int) && meta.count>0)}
 
 		VCF_TO_TABLE_TXT(
 			[[id:"noped"],[]],

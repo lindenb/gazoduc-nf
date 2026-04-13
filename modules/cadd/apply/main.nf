@@ -92,13 +92,8 @@ bcftools annotate ${args1} -c 'CHROM,POS,REF,ALT,${TAG}_RAWSCORE,${TAG}_PHRED' \
     -O z -o  TMP/${prefix}.vcf.gz \\
     '${vcf}'
 
-bcftools index \\
-    --threads ${task.cpus} \\
-    --tbi \\
-    --force TMP/${prefix}.bcf
 
 mv TMP/${prefix}.vcf.gz ./
-mv TMP/${prefix}.vcf.gz.tbi ./
 
 cat << END_VERSIONS > versions.yml
 "${task.process}":
@@ -109,6 +104,6 @@ END_VERSIONS
 stub:
     def prefix = task.ext.prefix?:"${meta.id}.cadd"
 """
-touch versions.yml ${prefix}.vcf.gz ${prefix}.vcf.gz.tbi
+touch versions.yml ${prefix}.vcf.gz
 """
 }
