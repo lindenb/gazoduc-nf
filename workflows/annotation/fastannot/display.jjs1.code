@@ -1,0 +1,46 @@
+print("contig");
+print("\t");
+print("start");
+print("\t");
+print("alleles");
+print("\t");
+print("filters");
+print("\t");
+print("genes");
+print("\t");
+print("prediction");
+print("\t");
+print("hgv");
+print("\t");
+print("alphamissense.class");
+print("\t");
+print("gnomad_af_nfe");
+print("\t");
+print("genotypes");
+println();
+
+while(iter.hasNext()) {
+	final VariantContext ctx= iter.next();
+	print(ctx.getContig());
+	print("\t");
+	print(ctx.getStart());
+	print("\t");
+	print(ctx.getAlleles().stream().map(A->A.getDisplayString()).collect(Collectors.joining("/")));
+	print("\t");
+	print(ctx.isFiltered()?ctx.getFilters().stream().collect(Collectors.joining(",")):".");
+	print("\t");
+	print( tools.getAnnPredictions(ctx).stream().map(P->P.getGeneName()).collect(Collectors.toSet()).stream().collect(Collectors.joining(",")) );
+	print("\t");
+	print( tools.getAnnPredictions(ctx).stream().map(P->P.getSOTermsString()).collect(Collectors.toSet()).stream().collect(Collectors.joining(",")) );	
+	print("\t");
+	print( tools.getAnnPredictions(ctx).stream().map(P->"tHGVSp: "+P.getHGVSp()+" AApos:"+P.getAAPos()).collect(Collectors.toSet()).stream().collect(Collectors.joining(",")) );
+	print("\t");
+    print( ctx.getAttributeAsString("ALPHAMISSENSE_CLASS",".") );
+    print("\t");
+    print( ctx.getAttributeAsString("gnomad_genome_AF_NFE",".") );
+    print("\t");
+	print(ctx.getGenotypes().stream().filter(G->G.hasAltAllele()).map(G->G.getSampleName()+" "+G.getType().name()+" alleles:"+G.getAlleles().stream().map(A->A.getDisplayString()).collect(Collectors.joining("/"))+ (G.hasGQ()?" GQ:"+G.getGQ():"")+ (G.hasDP()?"  DP:"+G.getDP():"")+(G.hasAD()?" AD:" + Arrays.stream(G.getAD()).mapToObj(A->""+A).collect(Collectors.joining(",")):"") ).collect(Collectors.joining("; ") ));
+	println();
+}
+
+

@@ -57,8 +57,9 @@ mkdir -p TMP
 bcftools view ${args1} "${vcf}" |\\
 ${jvarkit} bioalcidaejdk \\
         ${opt_ped?"--pedigree \"${opt_ped}\"":""} \\
-        ${args2} \\ 
-       -F VCF" |\\
+        ${has_script_file?"-f \"${script_file}\"":"-e '${expression}' "} \\
+        ${args2} \\
+       -F VCF |\\
        ${cmd} > TMP/jeter.txt
 
 
