@@ -42,6 +42,7 @@ script:
     def args1 = task.ext.args1?:""
     def TAG = task.ext.tag?:"CADD"
     def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g  -XX:-UsePerfData -Djava.io.tmpdir=TMP"
+    def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${HOME}/jvarkit.jar"
 """
 mkdir -p TMP OUTPUT
 
@@ -65,7 +66,7 @@ fi
 cut -f1 TMP/intervals.bed |\\
     sort | uniq |\\
     awk -F '\t' '{printf("%s\t%s\\n",\$1,\$1);}' |\\
-    jvarkit  ${jvm} bedrenamechr -f "${dict}" --column 2 --convert SKIP  |\\
+    ${jvarkit} bedrenamechr -f "${dict}" --column 2 --convert SKIP  |\\
     awk -F '\t' '{printf("s|^%s\t|%s\t|\\n",\$1,\$2);}' > TMP/jeter.sed
     
 # check not empty
