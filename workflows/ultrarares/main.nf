@@ -44,7 +44,7 @@ include { SAMTOOLS_STATS                           } from '../../modules/samtool
 include { MULTIQC                                  } from '../../modules/multiqc'
 include { COMPILE_VERSIONS                         } from '../../modules/versions/main.nf'
 include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref'
-include { META_TO_BAMS                             } from '../../subworkflows/samtools/meta2bams1'
+include { META_TO_BAMS                             } from '../../subworkflows/samtools/meta2bams2'
 include { READ_SAMPLESHEET                         } from '../../subworkflows/nf/read_samplesheet'
 include { GTF_INPUT                                } from '../../subworkflows/nf/gtf_input'
 include { GTF_TO_EXOME                             } from '../../modules/gtf/gtf2exome1'
@@ -148,9 +148,19 @@ workflow {
 		metadata,
 		PREPARE_ONE_REFERENCE.out.fasta,
 		PREPARE_ONE_REFERENCE.out.fai,
+		PREPARE_ONE_REFERENCE.out.dict,
 		READ_SAMPLESHEET.out.samplesheet
 		)
 	versions = versions.mix(META_TO_BAMS.out.versions)
+
+	all_references = META_TO_BAMS.out.bams
+		.flatMap{_meta,_bam,_bai,fasta,fai,dict->[fasta,fai,dict]}
+		.map{f->[f.name,f]}
+		.groupTuple()
+		.map{name,files->files.sort()[0]}
+		.collect()
+		.map{htsfiles->[[id:"all_references"],htsfiles.sort()]}
+
 
 	/***************************************************
 	*
@@ -160,7 +170,7 @@ workflow {
 	META_TO_PED(
 		metadata,
 		Channel.empty(),
-		META_TO_BAMS.out.bams.map{meta,bam,bai->meta}
+		META_TO_BAMS.out.bams.map{meta,_bam,_bai,_fasta,_fai,_dict->meta}
 		)
 	versions = versions.mix(META_TO_PED.out.versions)
 
@@ -240,37 +250,49 @@ workflow {
 		.map{bed->[[id:bed.baseName],bed]}
 	
 
-	bams_list10   = META_TO_BAMS.out.bams.collect(flat:false)
+	bams_list10   = META_TO_BAMS.out.bams
+		.map{meta,bam,bai,fasta,fai,dict->[meta,bam,bai]}
+		.collect(flat:false)
 		.flatMap{fractionate(it,10)}
 		.flatMap{meta,bam,bai->[bam,bai]}
 		.collect(flat:true,sort:true)
 		.map{files->[[id:"list10"],files]}
 
-	bams_list100   = META_TO_BAMS.out.bams.collect(flat:false)
+	bams_list100   = META_TO_BAMS.out.bams
+		.map{meta,bam,bai,fasta,fai,dict->[meta,bam,bai]}
+		.collect(flat:false)
 		.flatMap{fractionate(it,100)}
 		.flatMap{meta,bam,bai->[bam,bai]}
 		.collect(flat:true,sort:true)
 		.map{files->[[id:"list100"],files]}
 
-	bams_list250   = META_TO_BAMS.out.bams.collect(flat:false)
+	bams_list250   = META_TO_BAMS.out.bams
+		.map{meta,bam,bai,fasta,fai,dict->[meta,bam,bai]}
+		.collect(flat:false)
 		.flatMap{fractionate(it,250)}
 		.flatMap{meta,bam,bai->[bam,bai]}
 		.collect(flat:true,sort:true)
 		.map{files->[[id:"list250"],files]}
 
-	bams_list500   = META_TO_BAMS.out.bams.collect(flat:false)
+	bams_list500   = META_TO_BAMS.out.bams
+		.map{meta,bam,bai,fasta,fai,dict->[meta,bam,bai]}
+		.collect(flat:false)
 		.flatMap{fractionate(it,500)}
 		.flatMap{meta,bam,bai->[bam,bai]}
 		.collect(flat:true,sort:true)
 		.map{files->[[id:"list500"],files]}
 	
-	bams_list1000   = META_TO_BAMS.out.bams.collect(flat:false)
+	bams_list1000   = META_TO_BAMS.out.bams
+		.map{meta,bam,bai,fasta,fai,dict->[meta,bam,bai]}
+		.collect(flat:false)
 		.flatMap{fractionate(it,1000)}
 		.flatMap{meta,bam,bai->[bam,bai]}
 		.collect(flat:true,sort:true)
 		.map{files->[[id:"list1000"],files]}
 
-	bams_listALL   = META_TO_BAMS.out.bams.collect(flat:false)
+	bams_listALL   = META_TO_BAMS.out.bams
+		.map{meta,bam,bai,fasta,fai,dict->[meta,bam,bai]}
+		.collect(flat:false)
 		.flatMap{fractionate(it,-1)}
 		.flatMap{meta,bam,bai->[bam,bai]}
 		.collect(flat:true,sort:true)
@@ -323,13 +345,17 @@ workflow {
 		with_gnomad : parseBoolean(params.with_gnomad)
 		]
 	
+	pedigree_ch = META_TO_PED.out.pedigree_gatk.first()
+
+
 	ITER_10(
 		metadata.plus([id:"list10"]).plus(other_params),
 		PREPARE_ONE_REFERENCE.out.fasta,
 		PREPARE_ONE_REFERENCE.out.fai,
 		PREPARE_ONE_REFERENCE.out.dict,
+		all_references.first(),
 		SNPEFF_DOWNLOAD.out.database,
-		META_TO_PED.out.pedigree_gatk,
+		pedigree_ch,
 		GNOMAD_INPUT.out.vcf.first(),
 		jvarkit_filter,
 		bed,
@@ -345,8 +371,9 @@ workflow {
 		PREPARE_ONE_REFERENCE.out.fasta,
 		PREPARE_ONE_REFERENCE.out.fai,
 		PREPARE_ONE_REFERENCE.out.dict,
+		all_references,
 		SNPEFF_DOWNLOAD.out.database,
-		META_TO_PED.out.pedigree_gatk,
+		pedigree_ch,
 		GNOMAD_INPUT.out.vcf.first(),
 		jvarkit_filter,
 		ITER_10.out.bed,
@@ -360,8 +387,9 @@ workflow {
 		PREPARE_ONE_REFERENCE.out.fasta,
 		PREPARE_ONE_REFERENCE.out.fai,
 		PREPARE_ONE_REFERENCE.out.dict,
+		all_references,
 		SNPEFF_DOWNLOAD.out.database,
-		META_TO_PED.out.pedigree_gatk,
+		pedigree_ch,
 		GNOMAD_INPUT.out.vcf.first(),
 		jvarkit_filter,
 		ITER_100.out.bed,
@@ -376,8 +404,9 @@ workflow {
 		PREPARE_ONE_REFERENCE.out.fasta,
 		PREPARE_ONE_REFERENCE.out.fai,
 		PREPARE_ONE_REFERENCE.out.dict,
+		all_references,
 		SNPEFF_DOWNLOAD.out.database,
-		META_TO_PED.out.pedigree_gatk,
+		pedigree_ch,
 		GNOMAD_INPUT.out.vcf.first(),
 		jvarkit_filter,
 		ITER_250.out.bed,
@@ -391,8 +420,9 @@ workflow {
 		PREPARE_ONE_REFERENCE.out.fasta,
 		PREPARE_ONE_REFERENCE.out.fai,
 		PREPARE_ONE_REFERENCE.out.dict,
+		all_references,
 		SNPEFF_DOWNLOAD.out.database,
-		META_TO_PED.out.pedigree_gatk,
+		pedigree_ch,
 		GNOMAD_INPUT.out.vcf.first(),
 		jvarkit_filter,
 		ITER_500.out.bed,
@@ -406,8 +436,9 @@ workflow {
 		PREPARE_ONE_REFERENCE.out.fasta,
 		PREPARE_ONE_REFERENCE.out.fai,
 		PREPARE_ONE_REFERENCE.out.dict,
+		all_references,
 		SNPEFF_DOWNLOAD.out.database,
-		META_TO_PED.out.pedigree_gatk,
+		pedigree_ch,
 		GNOMAD_INPUT.out.vcf.first(),
 		jvarkit_filter,
 		ITER_1000.out.bed,
@@ -452,6 +483,7 @@ workflow {
 
 	BCFTOOLS_QUERY(BCFTOOLS_INDEX2.out.vcf.map{meta,vcf,_tbi->[meta,vcf]})
 	versions = versions.mix(BCFTOOLS_QUERY.out.versions)
+
 	ch1 = BCFTOOLS_QUERY.out.output
 		.map{meta,f->f}
 		.splitCsv(header:false,sep:'\t')
@@ -463,13 +495,9 @@ workflow {
 			ref: v[3]
 			]}
 		.combine(META_TO_BAMS.out.bams
-			.filter{meta,bam,bai->meta.status=="case"}
-			.map{meta,bam,bai->[bam,bai]}
+			.filter{meta,bam,bai,fasta,fai,dict->meta.status=="case"}
 			)
-		.groupTuple()
-
-
-	
+		.filter{"A"=="B"} //TODO, handle multi fasta
 
 	IGV_REPORT(
 		PREPARE_ONE_REFERENCE.out.fasta,

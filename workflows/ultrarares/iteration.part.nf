@@ -45,6 +45,7 @@ take:
 	fasta
 	fai
 	dict
+	all_references
 	snpeff_db // [meta,directory,name]
 	pedigree_ch // [meta,pedigree]
 	gnomad_vcf //[meta,vcf,tbi]
@@ -61,7 +62,7 @@ main:
 		dict,
 		[[id:"no_dbsnp"],[],[]],
 		pedigree_ch,
-		[[id:"no_extra_ref"],[]],
+		all_references,
 		bam_files.combine(bed_in)
 			.map{meta1,hts_files,_meta2,bed->[meta1.plus(id:bed.baseName),hts_files,bed]}
 		)

@@ -42,14 +42,21 @@ include { SNPEFF_APPLY                             } from '../../../modules/snpe
 include { JVARKIT_VCF_FLATTEN                      } from '../../../modules/jvarkit/vcfflatten'
 include { JVARKIT_VCFGNOMAD                        } from '../../../modules/jvarkit/vcfgnomad'
 include { JVARKIT_VCFSTATS                         } from '../../../modules/jvarkit/vcfstats'
+include { VCF_BIOALCIDAEJDK                        } from '../../../modules/jvarkit/vcf.bioalcidaejdk'
+include { JVARKIT_VCF_TO_TABLE as VCF_TO_TABLE_TXT } from '../../../modules/jvarkit/vcf2table'
+include { JVARKIT_VCF_TO_TABLE as VCF_TO_TABLE_HTML} from '../../../modules/jvarkit/vcf2table'
+include { JVARKIT_VCF_TO_XLS                       } from '../../../modules/jvarkit/vcf2xls'
 include { GROUP_BY_GENE                            } from '../../../modules/jvarkit/groupbygene'
 include { BCFTOOLS_INDEX                           } from '../../../modules/bcftools/index'
+include { BCFTOOLS_COUNT                           } from '../../../modules/bcftools/count'
 include { BCFTOOLS_CONTRAST as CONTRAST1           } from '../../../modules/bcftools/contrast'
 include { BCFTOOLS_CONTRAST as CONTRAST2           } from '../../../modules/bcftools/contrast'
 include { ALPHAMISSENSE_DOWNLOAD                   } from '../../../modules/alphamissense/download'
 include { ALPHAMISSENSE_ANNOTATE                   } from '../../../modules/alphamissense/annotate'
+include { CADD_APPLY                               } from '../../../modules/cadd/apply'
 include { COMPILE_VERSIONS                         } from '../../../modules/versions/main.nf'
 include { MULTIQC                                  } from '../../../modules/multiqc'
+//include { VEP                                      } from '../../../subworkflows/vep'
 
 
 workflow  {
@@ -122,6 +129,22 @@ workflow  {
 			vcf = CONTRAST1.out.vcf
 			}
 
+		if(params.cadd!=null && parseBoolean(params.with_cadd)) {
+			cadd = [[id:"cadd"],file("${params.cadd}"),file("${params.cadd}.tbi")]
+			CADD_APPLY(
+				PREPARE_ONE_REFERENCE.out.fasta,
+				PREPARE_ONE_REFERENCE.out.fai,
+				PREPARE_ONE_REFERENCE.out.dict,
+				cadd,
+				vcf
+				)
+			versions = versions.mix(CADD_APPLY.out.versions)
+			vcf = CADD_APPLY.out.vcf
+			}
+
+		if(parseBoolean(params.with_vep)) {
+			
+		}
 
 
 		BCFTOOLS_INDEX(vcf)
@@ -141,6 +164,7 @@ workflow  {
 			}
 
 		
+
 
 		BCFTOOLS_CONCAT(
 			vcf.map{_meta,vcffile,tbi->[vcffile,tbi]}
@@ -165,10 +189,40 @@ workflow  {
 			versions = versions.mix(CONTRAST2.out.versions)
 			}
 
+		BCFTOOLS_COUNT(BCFTOOLS_CONCAT.out.vcf.map{meta,vcf,_tbi->[meta,vcf]})
+		versions = versions.mix(BCFTOOLS_COUNT.out.versions)
+
+		vcf_for_summary = BCFTOOLS_CONCAT.out.vcf
+			.join(BCFTOOLS_COUNT.out.count)
+			.map{meta,vcf,tbi,num->[meta.plus(count:(num as int)),vcf]}
+			.filter{meta,_vcf->meta.count <= (params.max_variants_for_summary as int) && meta.count>0}
+
+		VCF_TO_TABLE_TXT(
+			[[id:"noped"],[]],
+			vcf_for_summary
+			)
+		versions = versions.mix(VCF_TO_TABLE_TXT.out.versions)
+
+		VCF_TO_TABLE_HTML(
+			[[id:"noped"],[]],
+			vcf_for_summary
+			)
+		versions = versions.mix(VCF_TO_TABLE_HTML.out.versions)
+
+		VCF_BIOALCIDAEJDK(
+			[[id:"script"],file("${moduleDir}/display.jjs1.code")],
+			[[id:"noped"],[]],
+			vcf_for_summary
+			)
+		versions = versions.mix(VCF_BIOALCIDAEJDK.out.versions)
+
+		JVARKIT_VCF_TO_XLS( vcf_for_summary )
+		versions = versions.mix(JVARKIT_VCF_TO_XLS.out.versions)
+
 
 		GROUP_BY_GENE(
-			[[id:"cases"],(params.cases==null?file(params.cases):([]))],
-			[[id:"controls"],(params.controls==null?file(params.controls):([]))],
+			[[id:"cases"],(params.cases!=null?file(params.cases):([]))],
+			[[id:"controls"],(params.controls!=null?file(params.controls):([]))],
 			BCFTOOLS_CONCAT.out.vcf.map{m,f,t->[m,f]}
 			)
 		versions = versions.mix(GROUP_BY_GENE.out.versions)

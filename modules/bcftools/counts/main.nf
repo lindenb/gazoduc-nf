@@ -26,9 +26,6 @@ SOFTWARE.
 
 */
 
-/**
- * emit vcf with message EMPTY or VARIANT
- */
 process BCFTOOLS_COUNTS {
     label "process_single"
     tag "${meta.id}"
