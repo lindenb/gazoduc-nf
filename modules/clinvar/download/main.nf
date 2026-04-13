@@ -50,6 +50,8 @@ script:
 	}
     def local_vcf = task.ext.local_vcf?:"NO_FILE" 
     def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
+    def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar "
+
 """
 set -o pipefail
 set -x
@@ -60,15 +62,15 @@ if test -f "${local_vcf}" && test -f "${local_vcf}.tbi"
 then
  
 bcftools view -O v "${local_vcf}" |\\
-        jvarkit  ${jvm} vcfsetdict -R "${dict}"  -n SKIP |\\
+        ${jvarkit} vcfsetdict -R "${dict}"  -n SKIP |\\
         bcftools view -O b -o TMP/jeter.bcf
 
 elif ${!url.isEmpty()}
 then
 
-curl -L  "${url}" |\\
-        bcftools view -O v  |\\
-        jvarkit  ${jvm}  vcfsetdict -R "${dict}"  -n SKIP |\\
+    curl -o TMP/jeter.vcf.gz -L  "${url}" 
+
+    ${jvarkit} vcfsetdict -R "${dict}"  -n SKIP TMP/jeter.vcf.gz |\\
         bcftools view -O b -o TMP/jeter.bcf
 
 fi
@@ -101,6 +103,7 @@ fi
 
 cat << END_VERSIONS > versions.yml
 "${task.process}":
+        url : "${url}"
         bcftools: "\$(bcftools version | awk '(NR==1) {print \$NF;}')"
 END_VERSIONS
 """

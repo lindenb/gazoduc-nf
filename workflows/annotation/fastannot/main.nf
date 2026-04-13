@@ -55,6 +55,9 @@ include { ALPHAMISSENSE_DOWNLOAD                   } from '../../../modules/alph
 include { ALPHAMISSENSE_ANNOTATE                   } from '../../../modules/alphamissense/annotate'
 include { CADD_APPLY                               } from '../../../modules/cadd/apply'
 include { COMPILE_VERSIONS                         } from '../../../modules/versions/main.nf'
+include { CLINVAR_DOWNLOAD                         } from '../../../modules/clinvar/download'
+include { CLINVAR_ANNOTATE                         } from '../../../modules/clinvar/annotate'
+include { SIMPLE_VEP                               } from '../../../modules/vep/simple'
 include { MULTIQC                                  } from '../../../modules/multiqc'
 //include { VEP                                      } from '../../../subworkflows/vep'
 
@@ -97,7 +100,21 @@ workflow  {
 			VCF_TO_CONTIGS.out.vcf
 			)
 		versions = versions.mix(SPLIT_N_VARIANTS.out.versions)
-		
+		vcf = SPLIT_N_VARIANTS.out.vcf.flatMap{flatMapByIndex(it,1)}.map{_meta,vcf->[[id:makeKey(vcf)],vcf]}
+
+
+		if(parseBoolean(params.with_vep) && params.vep_directory!=null) {
+			SIMPLE_VEP(
+				PREPARE_ONE_REFERENCE.out.fasta,
+				PREPARE_ONE_REFERENCE.out.fai,
+				[[id:"vepdir"],file( params.vep_directory)],
+				vcf
+				)
+			versions = versions.mix(SIMPLE_VEP.out.versions)
+			vcf = SIMPLE_VEP.out.vcf
+			}
+
+
 		//vcf2inter_ch.splitCsv(header:false,sep:'\t').view()
 		SNPEFF_DOWNLOAD(
 				PREPARE_ONE_REFERENCE.out.fai
@@ -105,9 +122,11 @@ workflow  {
 				)
 		versions = versions.mix(SNPEFF_DOWNLOAD.out.versions)
 
+
+
 		SNPEFF_APPLY(
 			SNPEFF_DOWNLOAD.out.database,
-			SPLIT_N_VARIANTS.out.vcf.flatMap{flatMapByIndex(it,1)}.map{_meta,vcf->[[id:makeKey(vcf)],vcf]}
+			vcf
 			)
 		versions = versions.mix(SNPEFF_APPLY.out.versions)
 		vcf = SNPEFF_APPLY.out.vcf
@@ -142,10 +161,10 @@ workflow  {
 			vcf = CADD_APPLY.out.vcf
 			}
 
-		if(parseBoolean(params.with_vep)) {
-			
-		}
 
+
+
+		
 
 		BCFTOOLS_INDEX(vcf)
 		versions = versions.mix(BCFTOOLS_INDEX.out.versions)
@@ -163,7 +182,20 @@ workflow  {
 			vcf = ALPHAMISSENSE_ANNOTATE.out.vcf
 			}
 
-		
+
+		if(parseBoolean(params.with_clinvar)) {
+			CLINVAR_DOWNLOAD(
+				PREPARE_ONE_REFERENCE.out.dict,
+				)
+			versions = versions.mix(CLINVAR_DOWNLOAD.out.versions)
+
+			CLINVAR_ANNOTATE(
+				CLINVAR_DOWNLOAD.out.vcf,
+				vcf
+				)
+			versions = versions.mix(CLINVAR_ANNOTATE.out.versions)
+			vcf = CLINVAR_ANNOTATE.out.vcf
+			}
 
 
 		BCFTOOLS_CONCAT(
