@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="SPLIT_N_VARIANTS"  xmlns:xi="http://www.w3.org/2003/XInclude">
+<input>
+	<tuple>
+		<val name="meta1">
+			
+		</val>
+	</tuple>	
+</input>
+</process>

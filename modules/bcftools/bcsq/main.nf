@@ -32,33 +32,30 @@ input:
 	tuple val(meta1),path(fasta)
 	tuple val(meta2),path(fai)
    	tuple val(meta3),path(gff3),path(gff3_idx) 
-    tuple val(meta ),path(vcf),path(tbi)
+    tuple val(meta ),path(vcf)
 
 output:
-    tuple val(meta ),path("*.bcf") ,path("*.csi"),emit:vcf
+    tuple val(meta ),path("*.vcf.gz"),emit:vcf
     path("versions.yml"),emit:versions
 script:
     def prefix=task.ext.prefix?:"${meta.id}.bcsq"
     def args1 = task.ext.args1?:"--local-csq  --force --ncsq 10000"
+    def args2 = task.ext.args2?:""
 """
 hostname 1>&2
 mkdir -p TMP
               
 bcftools csq \\
     --threads ${task.cpus} \\
-    -O b \\
     ${args1} \\
+    ${args2} \\
     --fasta-ref "${fasta}" \\
     --gff-annot "${gff3}" \\
-    -o TMP/${prefix}.bcf \\
+    -O z \\
+    -o TMP/${prefix}.vcf.gz \\
     "${vcf}"
 
-bcftools index \\
-    --threads ${task.cpus} \\
-    --force TMP/${prefix}.bcf
-
-mv TMP/${prefix}.bcf ./
-mv TMP/${prefix}.bcf.csi ./
+mv TMP/${prefix}.vcf.gz ./
 
 cat << END_VERSIONS > versions.yml
 "${task.process}":
@@ -68,6 +65,6 @@ END_VERSIONS
 stub:
     def prefix = task.ext.prefix?:"${meta.id}.bcsq"
 """
-touch versions.yml ${prefix}.bcf ${prefix}.bcf.csi
+touch versions.yml ${prefix}.vcf.gz 
 """
 }

@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xsl:stylesheet
+        version="1.0"
+        xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+ >
+<xsl:output method="text" encoding="UTF-8" />
+
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+
+<xsl:template match="/">
+
+<xsl:apply-templates select="schema"/>
+
+</xsl:template>
+
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+
+<xsl:template match="schema">
+
+<xsl:text># </xsl:text><xsl:apply-templates select="@name"/>
+<xsl:text>
+</xsl:text>
+
+<xsl:apply-templates select="description"/>
+<xsl:apply-templates select="params"/>
+
+<xsl:text>
+
+## Custom Tool Arguments
+
+A pipeline might not always support every possible argument or option of a particular tool used in pipeline.
+Fortunately, nextflow  some freedom to users to insert additional parameters that the pipeline does not include by default.
+
+
+## Credits
+
+ * Pierre Lindenbaum
+
+## Contributions and Support
+
+If you would like to contribute to this pipeline, please submit a pull-request
+</xsl:text>
+
+</xsl:template>
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<xsl:template match="description">
+<xsl:text>
+</xsl:text>
+<xsl:apply-templates select="*|text()"/>
+<xsl:text>
+</xsl:text>
+</xsl:template>
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+
+
+<xsl:template match="params">
+<xsl:text>
+
+## Parameters
+
+</xsl:text>
+<xsl:apply-templates select="section"/>
+<xsl:text>
+</xsl:text>
+</xsl:template>
+
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+
+
+<xsl:template match="section">
+<xsl:text>
+
+### </xsl:text>
+<xsl:apply-templates select="@name"/>
+<xsl:text>
+</xsl:text>
+
+<xsl:apply-templates select="description"/>
+<xsl:apply-templates select="help_text"/>
+
+
+<xsl:text>
+| Name | Required |Type | Help |
+|======|==========|=====|======|
+</xsl:text>
+
+<xsl:apply-templates select="param" mode="table"/>
+<xsl:text>
+
+</xsl:text>
+<xsl:apply-templates select="param" mode="list"/>
+
+
+<xsl:text>
+</xsl:text>
+
+</xsl:template>
+
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+
+<xsl:template match="param" mode="table">
+<xsl:text>| `--</xsl:text>
+<xsl:apply-templates select="@name"/>
+<xsl:text>` | </xsl:text>
+<xsl:apply-templates select="@required"/>
+<xsl:text> | </xsl:text>
+<xsl:apply-templates select="type"/>
+<xsl:text> | </xsl:text>
+<xsl:apply-templates select="help_text"/>
+<xsl:text> |
+</xsl:text>
+</xsl:template>
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+
+<xsl:template match="param" mode="list">
+<xsl:text>`--</xsl:text>
+<xsl:apply-templates select="@name"/>
+<xsl:text>` : </xsl:text>
+
+<xsl:if test="@required='true'">
+<xsl:text>**required**</xsl:text>
+</xsl:if>
+
+
+<xsl:if test="type">
+<xsl:text> (</xsl:text>
+<xsl:apply-templates select="type"/>
+<xsl:text>)</xsl:text>
+</xsl:if>
+
+<xsl:if test="pattern">
+<xsl:text>
+&#xA0;&#xA0;&#xA0;&#xA0;Pattern : `</xsl:text>
+<xsl:apply-templates select="pattern"/>
+<xsl:text>`
+</xsl:text>
+</xsl:if>
+
+<xsl:text>
+&#xA0;&#xA0;&#xA0;&#xA0;</xsl:text>
+<xsl:value-of select="description"/>
+
+<xsl:if test="help_text">
+<xsl:text>
+</xsl:text>
+<xsl:apply-templates select="help_text"/>
+<xsl:text>
+</xsl:text>
+<xsl:apply-templates select="help_text"/>
+</xsl:if>
+
+<xsl:text>
+</xsl:text>
+</xsl:template>
+
+
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+
+<xsl:template match="b">
+<xsl:text>**</xsl:text>
+<xsl:apply-templates select="*|text()"/>
+<xsl:text>**</xsl:text>
+</xsl:template>
+
+
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+
+<xsl:template match="i">
+<xsl:text>*</xsl:text>
+<xsl:apply-templates select="*|text()"/>
+<xsl:text>*</xsl:text>
+</xsl:template>
+
+
+
+</xsl:stylesheet>
+
+

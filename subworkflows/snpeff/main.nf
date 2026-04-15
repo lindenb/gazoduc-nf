@@ -29,12 +29,14 @@ include { SNPEFF_APPLY                             } from '../../modules/snpeff/
 workflow SNPEFF {
     take:
         metadata
-        snpeff_dictory // meta,snpeff_dictory /* null but not empty */
+        snpeff_directory // meta,snpeff_dictory /* null but not empty */
         vcfs
     main:
         versions = Channel.empty()
         multiqc = Channel.empty()
-        SNPEFF_DOWNLOAD(snpeff_dictory)
+        
+        SNPEFF_DOWNLOAD(snpeff_directory)
+        SNPEFF_DOWNLOAD.out.versions.view()
         versions = versions.mix(SNPEFF_DOWNLOAD.out.versions)
 
         SNPEFF_APPLY(
@@ -44,8 +46,9 @@ workflow SNPEFF {
         versions = versions.mix(SNPEFF_APPLY.out.versions)
 	    vcfs = 	SNPEFF_APPLY.out.vcf
 
+
     emit:
-        vcf = SNPEFF_APPLY.out.vcf
+        vcf = vcfs
         multiqc
         versions
 }

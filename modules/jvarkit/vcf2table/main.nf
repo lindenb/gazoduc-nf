@@ -36,8 +36,8 @@ process JVARKIT_VCF_TO_TABLE {
 		path("versions.yml"),emit:versions
 	script:
 		def args1 = task.ext.args1?:""
-        def args2 = task.ext.args2?:""
-		def jvm = task.ext.jvm?:"-Djava.io.tmpdir=TMP -Xmx${task.memory.giga}G"
+        def args2 = task.ext.args2?:( "${task.process}".toLowerCase().contains("html")?"--format html":"")
+	def jvm = task.ext.jvm?:"-Djava.io.tmpdir=TMP -Xmx${task.memory.giga}G"
         def prefix = task.ext.prefix?:"${meta.id}.table"
         def suffix = args2.contains("html") || "${task.process}".toLowerCase().contains("html")?"html":"txt"
 """

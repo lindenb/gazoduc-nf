@@ -52,7 +52,10 @@ process JVARKIT_VCFFILTERSO {
         --accession ${accessions} |\\
 	    bcftools view ${args3} -O z -o TMP/jeter.vcf.gz
     
-    mv TMP/jeter.vcf.gz ./${prefix}.vcf.gz
+if test \$(bcftools query -f "\\n" TMP/jeter.vcf.gz |wc -l) -gt 0
+then
+	mv TMP/jeter.vcf.gz ${prefix}.vcf.gz
+fi
 
 cat << END_VERSIONS > versions.yml
 "${task.process}":

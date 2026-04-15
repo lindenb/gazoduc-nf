@@ -31,8 +31,9 @@ include { samplesheetToList                        } from 'plugin/nf-schema'
 include { BCFTOOLS_CONCAT                          } from '../../../modules/bcftools/concat3'
 include {runOnComplete                             } from '../../../modules/utils/functions.nf'
 include {makeKey                                   } from '../../../modules/utils/functions.nf'
-include {flatMapByIndex                            } from '../../../modules/utils/functions.nf'
-include {parseBoolean                              } from '../../../modules/utils/functions.nf'
+include { isBlank                                  } from '../../../modules/utils/functions.nf'
+include { flatMapByIndex                           } from '../../../modules/utils/functions.nf'
+include { parseBoolean                             } from '../../../modules/utils/functions.nf'
 include { PREPARE_ONE_REFERENCE                    } from '../../../subworkflows/samtools/prepare.one.ref'
 include { VCF_INPUT                                } from '../../../subworkflows/nf/vcf_input'
 include { VCF_TO_CONTIGS                           } from '../../../subworkflows/bcftools/vcf2contigs'
@@ -47,6 +48,7 @@ include { JVARKIT_VCF_TO_TABLE as VCF_TO_TABLE_TXT } from '../../../modules/jvar
 include { JVARKIT_VCF_TO_TABLE as VCF_TO_TABLE_HTML} from '../../../modules/jvarkit/vcf2table'
 include { JVARKIT_VCF_TO_XLS                       } from '../../../modules/jvarkit/vcf2xls'
 include { GROUP_BY_GENE                            } from '../../../modules/jvarkit/groupbygene'
+include { FUNCTIONAL_ANNOT_SNV                     } from '../../../subworkflows/annotsnv/functional'
 include { BCFTOOLS_INDEX                           } from '../../../modules/bcftools/index'
 include { BCFTOOLS_COUNT                           } from '../../../modules/bcftools/count'
 include { BCFTOOLS_CONTRAST as CONTRAST1           } from '../../../modules/bcftools/contrast'
@@ -59,8 +61,6 @@ include { CLINVAR_DOWNLOAD                         } from '../../../modules/clin
 include { CLINVAR_ANNOTATE                         } from '../../../modules/clinvar/annotate'
 include { SIMPLE_VEP                               } from '../../../modules/vep/simple'
 include { MULTIQC                                  } from '../../../modules/multiqc'
-//include { VEP                                      } from '../../../subworkflows/vep'
-
 
 workflow  {
 		versions = Channel.empty()
@@ -94,7 +94,6 @@ workflow  {
 		VCF_TO_CONTIGS( metadata,VCF_INPUT.out.vcf )
 		versions = versions.mix(VCF_TO_CONTIGS.out.versions)
 
-	
 		SPLIT_N_VARIANTS(
 			[[id:"bed"],(params.bed?file(params.bed):([]))],
 			VCF_TO_CONTIGS.out.vcf
@@ -103,40 +102,34 @@ workflow  {
 		vcf = SPLIT_N_VARIANTS.out.vcf.flatMap{flatMapByIndex(it,1)}.map{_meta,vcf->[[id:makeKey(vcf)],vcf]}
 
 
-		if(parseBoolean(params.with_vep) && params.vep_directory!=null) {
-			SIMPLE_VEP(
-				PREPARE_ONE_REFERENCE.out.fasta,
-				PREPARE_ONE_REFERENCE.out.fai,
-				[[id:"vepdir"],file( params.vep_directory)],
+		FUNCTIONAL_ANNOT_SNV(
+			metadata.plus(
+				with_vep: (params.vep_directory!=null && parseBoolean(params.with_vep)),
+				with_snpeff : (params.snpeff_database_directory!=null && parseBoolean(params.with_snpeff)),
+				with_bcftools_csq : (params.gff3!=null && parseBoolean(params.with_bcftools_csq)),
+				with_filterso : !isBlank(params.soacn)
+				),
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+			PREPARE_ONE_REFERENCE.out.dict,
+			[[id:"vepdir"],(params.vep_directory==null?([]):file( params.vep_directory))],
+			Channel.of([[id:"snpeff"],(params.snpeff_database_directory==null?([]):file(params.snpeff_database_directory))]),
+			[[id:"gff3"],(params.gff3!=null?file(params.gff3):([])), (params.gff3!=null?file(params.gff3+".tbi"):([])) ],
+			vcf
+			)
+		vcf = FUNCTIONAL_ANNOT_SNV.out.vcf
+		versions = versions.mix(FUNCTIONAL_ANNOT_SNV.out.versions)
+		multiqc = multiqc.mix(FUNCTIONAL_ANNOT_SNV.out.multiqc)
+
+		if(!isBlank(params.gnomad)) {
+			JVARKIT_VCFGNOMAD(
+				[[id:"gnomad"],file(params.gnomad),file(params.gnomad+".tbi")],
 				vcf
 				)
-			versions = versions.mix(SIMPLE_VEP.out.versions)
-			vcf = SIMPLE_VEP.out.vcf
+			versions = versions.mix(JVARKIT_VCFGNOMAD.out.versions)
+			vcf = JVARKIT_VCFGNOMAD.out.vcf
 			}
-
-
-		//vcf2inter_ch.splitCsv(header:false,sep:'\t').view()
-		SNPEFF_DOWNLOAD(
-				PREPARE_ONE_REFERENCE.out.fai
-                        .map{meta,_fai->[meta,file(params.snpeff_database_directory)]}
-				)
-		versions = versions.mix(SNPEFF_DOWNLOAD.out.versions)
-
-
-
-		SNPEFF_APPLY(
-			SNPEFF_DOWNLOAD.out.database,
-			vcf
-			)
-		versions = versions.mix(SNPEFF_APPLY.out.versions)
-		vcf = SNPEFF_APPLY.out.vcf
-
-		JVARKIT_VCFGNOMAD(
-			[[id:"gnomad"],file(params.gnomad),file(params.gnomad+".tbi")],
-			vcf
-			)
-		versions = versions.mix(JVARKIT_VCFGNOMAD.out.versions)
-		vcf = JVARKIT_VCFGNOMAD.out.vcf
+		
 
 		if(params.cases!=null && params.controls!=null) {
 			CONTRAST1(
@@ -182,7 +175,11 @@ workflow  {
 			vcf = ALPHAMISSENSE_ANNOTATE.out.vcf
 			}
 
-
+		 /**
+		  *
+		  * CLINVAR
+		  *
+		  */
 		if(parseBoolean(params.with_clinvar)) {
 			CLINVAR_DOWNLOAD(
 				PREPARE_ONE_REFERENCE.out.dict,
@@ -197,7 +194,9 @@ workflow  {
 			vcf = CLINVAR_ANNOTATE.out.vcf
 			}
 
-
+		/**
+		 * Concat all VCF chunks
+		 */
 		BCFTOOLS_CONCAT(
 			vcf.map{_meta,vcffile,tbi->[vcffile,tbi]}
 				.flatMap()

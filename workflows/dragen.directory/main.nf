@@ -22,18 +22,32 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include {MULTIQC                     } from '../../modules/multiqc'
-include {COMPILE_VERSIONS            } from '../../modules/versions/main.nf'
-include {runOnComplete               } from '../../modules/utils/functions.nf'
-include {isBlank                     } from '../../modules/utils/functions.nf'
-include {DRAGEN_SCAN_DIRECTORY       } from '../../modules/dragen/scan.directory'
-include {PREPARE_ONE_REFERENCE       } from '../../subworkflows/samtools/prepare.one.ref'
-include {DOWNLOAD_GNOMAD_SV          } from '../../modules/gnomad_sv/download.vcf/main.nf'
-include {MANTA_MERGER                } from '../../modules/jvarkit/mantamerger'
-include {BCFTOOLS_QUERY              } from '../../modules/bcftools/query'
-include {BEDTOOLS_SLOP               } from '../../modules/bedtools/slop'
-include {SAMTOOLS_COVERAGE           } from '../../modules/samtools/coverage'
-include {BCFTOOLS_MERGE              } from '../../modules/bcftools/merge'
+include { MULTIQC                           } from '../../modules/multiqc'
+include { COMPILE_VERSIONS                  } from '../../modules/versions/main.nf'
+include { runOnComplete                     } from '../../modules/utils/functions.nf'
+include { isBlank                           } from '../../modules/utils/functions.nf'
+include { makeKey                           } from '../../modules/utils/functions.nf'
+include { parseBoolean                      } from '../../modules/utils/functions.nf'
+include { DRAGEN_SCAN_DIRECTORY             } from '../../modules/dragen/scan.directory'
+include { PREPARE_ONE_REFERENCE             } from '../../subworkflows/samtools/prepare.one.ref'
+include { DOWNLOAD_GNOMAD_SV                } from '../../modules/gnomad_sv/download.vcf/main.nf'
+include { TRUVARI                           } from '../../subworkflows/truvari'
+include { BCFTOOLS_QUERY                    } from '../../modules/bcftools/query'
+include { BEDTOOLS_SLOP                     } from '../../modules/bedtools/slop'
+include { SAMTOOLS_COVERAGE                 } from '../../modules/samtools/coverage'
+include { BCFTOOLS_MERGE                    } from '../../modules/bcftools/merge3'
+include { BCFTOOLS_CONCAT                   } from '../../modules/bcftools/concat3'
+include { BCFTOOLS_VIEW                     } from '../../modules/bcftools/view'
+include { BCFTOOLS_VIEW  as BCFTOOLS_VIEW2  } from '../../modules/bcftools/view'
+include { BCFTOOLS_NORM                     } from '../../modules/bcftools/norm'
+include { BCFTOOLS_INDEX as BCFTOOLS_INDEX1 } from '../../modules/bcftools/index'
+include { BCFTOOLS_INDEX as BCFTOOLS_INDEX2 } from '../../modules/bcftools/index'
+include { FUNCTIONAL_ANNOT_SNV              } from '../../subworkflows/annotsnv/functional'
+include { JVARKIT_VCFGNOMAD                 } from '../../modules/jvarkit/vcfgnomad'
+include { JVARKIT_VCFGNOMADSV               } from '../../modules/jvarkit/vcfgnomadsv'
+include { SPLIT_BED_PER_CHROMOSOME          } from '../../modules/bed/splitchr'
+include { JVARKIT_VCF_FLATTEN               } from '../../modules/jvarkit/vcfflatten'
+include { GROUP_BY_GENE                     } from '../../modules/jvarkit/groupbygene'
 
 workflow {
     versions = Channel.empty()
@@ -52,17 +66,21 @@ workflow {
     versions = versions.mix(DRAGEN_SCAN_DIRECTORY.out.versions)
 
     dispatch = DRAGEN_SCAN_DIRECTORY.out.json
-        .map{_meta,json->json}.splitJson().branch{v->
-        ploidy: v.type=="ploidy"
-        snv: v.type=="vcf"
-        sv : v.type=="sv"
-        bam: v.type=="bam" && v.bam.endsWith(".cram")
-        other:true
-        }
+        .map{_meta,json->json}
+        .splitJson()
+        .branch{v->
+            ploidy: v.type=="ploidy"
+            snv: v.type=="vcf"
+            sv : v.type=="sv"
+            bam: v.type=="bam" && v.bam.endsWith(".cram")
+            other:true
+            }
 
     PLOIDY(dispatch.ploidy.map{[[id:it.id],file(it.vcf)]}) 
     versions = versions.mix(PLOIDY.out.versions)
-
+    
+    MERGE_PLOIDY(PLOIDY.out.tsv.map{_meta,tsv->tsv}.collect().map{files->[[id:"ploidy"],files.sort()]})
+    versions = versions.mix(MERGE_PLOIDY.out.versions)
 
 
   /***************************************************
@@ -76,7 +94,6 @@ workflow {
 		)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
-
     PREPARE_BED(
         PREPARE_ONE_REFERENCE.out.fasta,
         PREPARE_ONE_REFERENCE.out.fai,
@@ -87,33 +104,111 @@ workflow {
     versions = versions.mix(PREPARE_BED.out.versions)
 
 
-    BCFTOOLS_MERGE(
-        PREPARE_BED.out.bed,
-        dispatch.snv
-            .map{[file(it.vcf),file(it.tbi)]}
-            .filter{f,_t->f.parent!=null  && f.parent.name!="VCF"}
-            .flatMap()
-            .collect()
-            .map{f->[[id:"snv"],f.sort()]}
-        )
-    versions = versions.mix(BCFTOOLS_MERGE.out.versions)
+    SPLIT_BED_PER_CHROMOSOME(PREPARE_BED.out.bed)
+    versions = versions.mix(SPLIT_BED_PER_CHROMOSOME.out.versions)
 
-    ANNOT_SNV(
+    dispatch2_ch = SPLIT_BED_PER_CHROMOSOME.out.beds
+        .flatMap{meta,beds->beds}
+        .map{bed->[[id:makeKey(bed)],bed]}
+        .combine(
+            dispatch.snv
+                .map{[[id:makeKey(it.vcf)],file(it.vcf),file(it.tbi)]}
+                .filter{_m,f,_t->f.parent!=null  && f.parent.name!="VCF"}
+            ).multiMap{ meta1,bed,_meta2,vcf,tbi ->
+                bed: [meta1,bed]
+                vcf: [[id:makeKey([bed,vcf]), bed_id:meta1.id],vcf,tbi]
+            }
+
+    BCFTOOLS_VIEW(
+         dispatch2_ch.bed,
+         [[id:"nosample"],[]],
+         dispatch2_ch.vcf
+        )
+    versions = versions.mix(BCFTOOLS_VIEW.out.versions)
+    vcf_ch = BCFTOOLS_VIEW.out.vcf
+       
+
+    if(parseBoolean(params.with_norm)) {
+        BCFTOOLS_NORM(
+            PREPARE_ONE_REFERENCE.out.fasta,
+            PREPARE_ONE_REFERENCE.out.fai,
+            BCFTOOLS_VIEW.out.vcf
+            )
+        versions = versions.mix(BCFTOOLS_NORM.out.versions)
+        vcf_ch = BCFTOOLS_NORM.out.vcf
+        }
+
+    BCFTOOLS_INDEX1(vcf_ch)
+    versions = versions.mix(BCFTOOLS_INDEX1.out.versions)
+    vcf_ch  = BCFTOOLS_INDEX1.out.vcf
+
+    BCFTOOLS_MERGE(
+        vcf_ch
+            .flatMap{meta,vcf,tbi->[ [[id:meta.bed_id],vcf] ,[[id:meta.bed_id],tbi] ] }
+            .groupTuple()
+            .map{meta,files->[meta,files.sort()]}
+            )
+    versions = versions.mix(BCFTOOLS_MERGE.out.versions)
+    vcf_ch = BCFTOOLS_MERGE.out.vcf
+
+    FUNCTIONAL_ANNOT_SNV(
+        metadata.plus(
+				with_vep: (params.vep_directory!=null ),
+				with_snpeff : (params.snpeff_database_directory!=null),
+				with_bcftools_csq : (params.gff3!=null),
+				with_filterso : true
+				),
         PREPARE_ONE_REFERENCE.out.fasta,
         PREPARE_ONE_REFERENCE.out.fai,
         PREPARE_ONE_REFERENCE.out.dict,
-        PREPARE_BED.out.bed,
-        BCFTOOLS_MERGE.out.vcf
+        [[id:"vepdir"],(params.vep_directory==null?([]):file( params.vep_directory))],
+        Channel.of([[id:"snpeff"],(params.snpeff_database_directory==null?([]):file(params.snpeff_database_directory))]),
+        [[id:"gff3"],(params.gff3!=null?file(params.gff3):([])), (params.gff3!=null?file(params.gff3+".tbi"):([])) ],
+        vcf_ch.map{meta,vcf,_tbi->[meta,vcf]}
         )
-     versions = versions.mix(ANNOT_SNV.out.versions)
+    versions = versions.mix(FUNCTIONAL_ANNOT_SNV.out.versions)
+    vcf_ch = FUNCTIONAL_ANNOT_SNV.out.vcf
 
-    
+    if(params.gnomad!=null && (metadata.with_gnomad==null || parseBoolean(metadata.with_gnomad))) {
+        gnomad_vcf = [[id:"gnomad"], file(params.gnomad), file(params.gnomad+".tbi")]
+        JVARKIT_VCFGNOMAD(
+            gnomad_vcf,
+            vcf_ch
+            )
+        versions = versions.mix(JVARKIT_VCFGNOMAD.out.versions)
+        vcf_ch = JVARKIT_VCFGNOMAD.out.vcf
+        }
+     
+    BCFTOOLS_INDEX2(vcf_ch)
+    versions = versions.mix(BCFTOOLS_INDEX2.out.versions)
+    vcf_ch = BCFTOOLS_INDEX2.out.vcf
 
+    BCFTOOLS_CONCAT(
+        vcf_ch.flatMap{_meta,vcf,tbi->[vcf,tbi]}
+            .collect()
+            .map{files->[[id:"snv"],files.sort()]}
+         )
+    versions = versions.mix(BCFTOOLS_CONCAT.out.versions)
+    vcf_ch = BCFTOOLS_CONCAT.out.vcf
+
+    JVARKIT_VCF_FLATTEN(vcf_ch.map{meta,vcf,_tbi->[meta,vcf]} )
+    versions = versions.mix(JVARKIT_VCF_FLATTEN.out.versions)
+
+    GROUP_BY_GENE(
+            [[id:"nocase"],[]],
+            [[id:"nocontrol"],[]],
+            vcf_ch.map{meta,vcf,_tbi->[meta,vcf]}
+            )
+    versions = versions.mix(GROUP_BY_GENE.out.versions)
+
+    if(parseBoolean(params.with_sv)) {
     DOWNLOAD_GNOMAD_SV(
         PREPARE_ONE_REFERENCE.out.dict
         )
      versions = versions.mix(DOWNLOAD_GNOMAD_SV.out.versions)
 
+    vcf_ch = dispatch.sv.map{[[id:it.id],file(it.vcf),file(it.tbi)]}
+    /*
     ANNOT_SV(
         PREPARE_ONE_REFERENCE.out.fasta,
         PREPARE_ONE_REFERENCE.out.fai,
@@ -123,25 +218,40 @@ workflow {
         dispatch.sv.map{[[id:it.id],file(it.vcf),file(it.tbi)]}
         )
     versions = versions.mix(ANNOT_SV.out.versions)
+    */
 
+    TRUVARI(
+		metadata,
+		PREPARE_ONE_REFERENCE.out.fasta,
+		PREPARE_ONE_REFERENCE.out.fai,
+		PREPARE_ONE_REFERENCE.out.dict,
+		vcf_ch
+		)
+    vcf_ch = TRUVARI.out.vcf
+    versions = versions.mix(TRUVARI.out.versions)
 
-    MANTA_MERGER(
-        PREPARE_BED.out.bed,
-        dispatch.sv
-            .map{[file(it.vcf),file(it.tbi)]}
-            .flatMap()
-            .collect()
-            .map{f->[[id:"manta"],f.sort()]}
+    BCFTOOLS_VIEW2(
+        PREPARE_BED.out.bed ,
+        [[id:"nosample"],[]],
+        vcf_ch
         )
-    versions = versions.mix(MANTA_MERGER.out.versions)
+    versions = versions.mix(BCFTOOLS_VIEW2.out.versions)
+    vcf_ch = BCFTOOLS_VIEW2.out.vcf
 
-    BCFTOOLS_QUERY(MANTA_MERGER.out.vcf.map{m,vcf,_tbi->[m,vcf]})
+    JVARKIT_VCFGNOMADSV(
+        DOWNLOAD_GNOMAD_SV.out.vcf,
+        vcf_ch
+        )
+    versions = versions.mix(JVARKIT_VCFGNOMADSV.out.versions)
+    vcf_ch = JVARKIT_VCFGNOMADSV.out.vcf
+
+    BCFTOOLS_QUERY( vcf_ch.map{m,vcf,_tbi->[m,vcf]})
     versions = versions.mix(BCFTOOLS_QUERY.out.versions)
     
     BEDTOOLS_SLOP(
         PREPARE_ONE_REFERENCE.out.fai,
         BCFTOOLS_QUERY.out.output
-    )
+        )
     versions = versions.mix(BEDTOOLS_SLOP.out.versions)
 
     regions_ch = BEDTOOLS_SLOP.out.bed
@@ -163,7 +273,7 @@ workflow {
                 .map{bams,meta->[meta,bams]}
         )
     versions = versions.mix(SAMTOOLS_COVERAGE.out.versions)
-
+    }
     /*
     MERGE_VARIANTS(
         ANNOT_SNV.out.vcf.map{meta,vcf,tbi->vcf}.collect().map{[[id:"snv"],it.sort()]}.mix(
@@ -207,6 +317,27 @@ then
 fi
 
 touch versions.yml
+"""
+}
+
+process MERGE_PLOIDY {
+label "process_single"
+input:
+    tuple val(meta),path(ploidy)
+output:
+    tuple val(meta),path("*.tsv"),optional:true,emit:tsv
+    path("versions.yml"),emit:versions
+script:
+    def prefix = task.ext.prefix?:"${meta.id}"
+"""
+cat ${ploidy} |\\
+    sort -T . -t '\t' -k1,1 > ${prefix}.tsv
+touch versions.yml
+"""
+stub:
+    def prefix = task.ext.prefix?:"${meta.id}"
+"""
+touch versions.yml ${prefix}.tsv
 """
 }
 
@@ -262,67 +393,6 @@ touch versions.yml
 }
 
 
-process ANNOT_SNV {
-tag "${vcf.name}"
-conda "${moduleDir}/../../conda/bioinfo.01.yml"
-label "process_single"
-label "array100"
-afterScript "rm -rf TMP"
-input:
-    tuple val(meta1),path(fasta)
-    tuple val(meta2),path(fai)
-    tuple val(meta3),path(dict)
-    tuple val(meta4),path(bed)
-    tuple val(meta ), path(vcf),path(vcfidx)
-output:
-    tuple val(meta ), path("*.vcf.gz"),path("*.vcf.gz.tbi"),optional:true,emit:vcf
-    path("versions.yml"),emit:versions
-script:
-  def prefix = task.ext.prefix?:vcf.baseName+".annot"
-  def gnomadAF = 0.001
-  def gnomadPop = "AF_nfe"
-  def soacn = "SO:0001818,SO:0001629"
-  def jvm = "-Xmx${task.memory.giga}G  -Djava.io.tmpdir=TMP"
-  def rename = false
-"""
-hostname 1>&2
-mkdir -p TMP
-
-bcftools view -m2 -M 3 --apply-filters '.,PASS' --regions-file "${bed}" "${vcf}" |\\
-    bcftools norm  -f ${fasta} --multiallelics -any -O v |\\
-    snpEff ${jvm} eff \\
-        -dataDir "${params.snpeff_database_directory}" \\
-        -nodownload -noNextProt -noMotif -noInteraction -noLog -noStats -chr chr -i vcf -o vcf "${params.snpeff_db}" |\\
-    jvarkit ${jvm}  vcffilterso  --acn "${soacn}" |\\
-    jvarkit ${jvm} vcfgnomad  --bufferSize 10000 \\
-            --gnomad "${params.gnomad}" \\
-            --fields "${gnomadPop}" \\
-            --max-af "${gnomadAF}"  |\\
-    bcftools view --apply-filters '.,PASS' > TMP/jeter.vcf
-
-
-bcftools query -f '.' TMP/jeter.vcf > TMP/count.txt
-
-if test -f TMP/count.txt
-then
-    if ${rename?true:false}
-    then
-        bcftools query -l TMP/jeter.vcf > TMP/jeter.a
-        bcftools query -l TMP/jeter.vcf | md5sum | cut -d ' ' -f 1 > TMP/jeter.b
-        paste  TMP/jeter.a  TMP/jeter.b >  TMP/jeter.c
-
-        bcftools reheader --samples TMP/jeter.c -T TMP/x  TMP/jeter.vcf  |\\
-        bcftools view -O z -o "${prefix}.vcf.gz"
-    else
-        bcftools view -O z -o "${prefix}.vcf.gz" TMP/jeter.vcf
-    fi
-    bcftools index -f -t "${prefix}.vcf.gz"
-fi
-
-touch versions.yml
-"""
-}
-
 
 
 process ANNOT_SV {
@@ -344,7 +414,7 @@ output:
 script:
   def prefix = task.ext.prefix?:vcf.baseName+".annot"
   def gnomadAF = 0.001
-  def gnomadPop = "POPMAX_AF"
+  def gnomadPop = "GRPMAX_AF" //"POPMAX_AF"
   def jvm = "-Xmx${task.memory.giga}G  -Djava.io.tmpdir=TMP"
 """
 hostname 1>&2
@@ -352,7 +422,7 @@ mkdir -p TMP
 
 
 bcftools view --apply-filters '.,PASS' -e 'SVTYPE=="BND" || SVTYPE=="INS" ' --regions-file "${tabix}" "${vcf}" |\\
-    java -jar ${jvm} ${HOME}/jvarkit.jar vcfgnomadsv \\
+    java -jar ${jvm} \${HOME}/jvarkit.jar vcfgnomadsv \\
             --gnomad "${gnomad_vcf}" \\
             --population "${gnomadPop}" \\
             --max-af "${gnomadAF}"  |\\
@@ -361,6 +431,7 @@ bcftools view --apply-filters '.,PASS' -e 'SVTYPE=="BND" || SVTYPE=="INS" ' --re
 
 
 bcftools query -f '.' TMP/jeter.vcf > TMP/count.txt
+rm TMP/count.txt
 
 if test -f TMP/count.txt
 then

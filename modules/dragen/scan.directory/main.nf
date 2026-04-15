@@ -33,6 +33,7 @@ output:
     path("versions.yml"),emit:versions
 script:
     def prefix = task.ext.prefix?:"${meta.id}"
+    def cmd = task.ext.cmd?:"cat"
     def dir = directory.toRealPath().toString()
     def grep_cmd =  "grep -F '/germline_seq/' " 
 """
@@ -41,43 +42,43 @@ find "${dir}" -type f -name "dragenlicenceUsageAndCoverage.txt"  > jeter.txt
 if test -s jeter.txt
 then
 
-find "${dir}" -type f -name "*.cram" |\\
+find "${dir}" -type f -name "*.cram" | ${cmd} |\\
     awk  -F '/' '{printf("{\\"type\\":\\"bam\\",\\"id\\":\\"%s\\",\\"bam\\":\\"%s\\",\\"bai\\":\\"%s.crai\\"}\\n",\$(NF - 1),\$0,\$0);}' > lines.txt
 
-find "${dir}" -type f -name "*.bam" ||\\
+find "${dir}" -type f -name "*.bam" | ${cmd} |\\
     awk -F '/' '{printf("{\\"type\\":\\"bam\\",\\"id\\":\\"%s\\",\\"bam\\":\\"%s\\",\\"bai\\":\\"%s.bai\\"}\\n",\$(NF - 1),\$0,\$0);}' >> lines.txt
 
-find "${dir}" -type f -name "*.cnv_sv.vcf.gz" |\\
+find "${dir}" -type f -name "*.cnv_sv.vcf.gz" |${cmd} |\\
     awk -F '/' '{printf("{\\"type\\":\\"cnv_sv\\",\\"id\\":\\"%s\\",\\"vcf\\":\\"%s\\",\\"tbi\\":\\"%s.tbi\\"}\\n",\$(NF - 1),\$0,\$0);}' >> lines.txt
 
-find "${dir}" -type f -name "*.sv.vcf.gz" |\\
+find "${dir}" -type f -name "*.sv.vcf.gz" | ${cmd} |\\
     awk -F '/' '{printf("{\\"type\\":\\"sv\\",\\"id\\":\\"%s\\",\\"vcf\\":\\"%s\\",\\"tbi\\":\\"%s.tbi\\"}\\n",\$(NF- 1 ),\$0,\$0);}' >> lines.txt
 
-find "${dir}" -type f -name "*.hard-filtered.vcf.gz" |\\
+find "${dir}" -type f -name "*.hard-filtered.vcf.gz" |${cmd} |\\
     awk -F '/' '{printf("{\\"type\\":\\"vcf\\",\\"id\\":\\"%s\\",\\"vcf\\":\\"%s\\",\\"tbi\\":\\"%s.tbi\\"}\\n",\$(NF - 1 ),\$0,\$0);}' >> lines.txt
 
-find "${dir}" -type f -name "*.ploidy.vcf.gz" |\\
+find "${dir}" -type f -name "*.ploidy.vcf.gz" |${cmd} |\\
     awk -F '/' '{printf("{\\"type\\":\\"ploidy\\",\\"id\\":\\"%s\\",\\"vcf\\":\\"%s\\",\\"tbi\\":\\"%s.tbi\\"}\\n",\$(NF- 1 ),\$0,\$0);}' >> lines.txt
 
 else
 
 
-find "${dir}" -type f -name "*.cram" | ${grep_cmd} | \\
+find "${dir}" -type f -name "*.cram" | ${cmd} | ${grep_cmd} |\\
     awk  -F '/' '{printf("{\\"type\\":\\"bam\\",\\"id\\":\\"%s\\",\\"bam\\":\\"%s\\",\\"bai\\":\\"%s.crai\\"}\\n",\$(NF - 2),\$0,\$0);}' > lines.txt
 
-find "${dir}" -type f -name "*.bam" | ${grep_cmd} |\\
+find "${dir}" -type f -name "*.bam" | ${cmd} | ${grep_cmd} |\\
     awk -F '/' '{printf("{\\"type\\":\\"bam\\",\\"id\\":\\"%s\\",\\"bam\\":\\"%s\\",\\"bai\\":\\"%s.bai\\"}\\n",\$(NF - 2),\$0,\$0);}' >> lines.txt
 
-find "${dir}" -type f -name "*.cnv_sv.vcf.gz" | ${grep_cmd} |\\
+find "${dir}" -type f -name "*.cnv_sv.vcf.gz" | ${cmd} | ${grep_cmd} |\\
     awk -F '/' '{printf("{\\"type\\":\\"cnv_sv\\",\\"id\\":\\"%s\\",\\"vcf\\":\\"%s\\",\\"tbi\\":\\"%s.tbi\\"}\\n",\$(NF - 2),\$0,\$0);}' >> lines.txt
 
-find "${dir}" -type f -name "*.sv.vcf.gz" | ${grep_cmd} |\\
+find "${dir}" -type f -name "*.sv.vcf.gz" | ${cmd} | ${grep_cmd} |\\
     awk -F '/' '{printf("{\\"type\\":\\"sv\\",\\"id\\":\\"%s\\",\\"vcf\\":\\"%s\\",\\"tbi\\":\\"%s.tbi\\"}\\n",\$(NF - 2 ),\$0,\$0);}' >> lines.txt
 
-find "${dir}" -type f -name "*.hard-filtered.vcf.gz" | ${grep_cmd} |\\
+find "${dir}" -type f -name "*.hard-filtered.vcf.gz" |${cmd} | ${grep_cmd} |\\
     awk -F '/' '{printf("{\\"type\\":\\"vcf\\",\\"id\\":\\"%s\\",\\"vcf\\":\\"%s\\",\\"tbi\\":\\"%s.tbi\\"}\\n",\$(NF - 2 ),\$0,\$0);}' >> lines.txt
 
-find "${dir}" -type f -name "*.ploidy.vcf.gz" | ${grep_cmd} |\\
+find "${dir}" -type f -name "*.ploidy.vcf.gz" | ${cmd} | ${grep_cmd} |\\
     awk -F '/' '{printf("{\\"type\\":\\"ploidy\\",\\"id\\":\\"%s\\",\\"vcf\\":\\"%s\\",\\"tbi\\":\\"%s.tbi\\"}\\n",\$(NF - 2 ),\$0,\$0);}' >> lines.txt
 
 

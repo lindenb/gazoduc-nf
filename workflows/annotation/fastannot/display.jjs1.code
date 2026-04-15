@@ -25,6 +25,8 @@ print("\t");
 print("genotypes");
 println();
 
+final Set<String> set = new HashSet<>();
+
 while(iter.hasNext()) {
 	final VariantContext ctx= iter.next();
 	print(ctx.getContig());
@@ -35,11 +37,31 @@ while(iter.hasNext()) {
 	print("\t");
 	print(ctx.isFiltered()?ctx.getFilters().stream().collect(Collectors.joining(",")):".");
 	print("\t");
-	print( tools.getAnnPredictions(ctx).stream().map(P->P.getGeneName()).collect(Collectors.toSet()).stream().collect(Collectors.joining(",")) );
+	
+	set.clear();
+	tools.getAnnPredictions(ctx).stream().map(P->P.getGeneName()).forEach(S->set.add(S));
+	tools.getVepPredictions(ctx).stream().map(P->P.getSymbol()).forEach(S->set.add(S));
+	tools.getBcftoolsPredictions(ctx).stream().map(P->P.getGeneName()).forEach(S->set.add(S));
+	set.remove("");
+	
+	print(String.join(",", set) );	
 	print("\t");
-	print( tools.getAnnPredictions(ctx).stream().map(P->P.getSOTermsString()).collect(Collectors.toSet()).stream().collect(Collectors.joining(",")) );	
+
+
+	set.clear();
+	tools.getAnnPredictions(ctx).stream().flatMap(P->P.getSOTermsStrings().stream()).forEach(S->set.add(S));
+	tools.getVepPredictions(ctx).stream().flatMap(P->P.getSOTermsStrings().stream()).forEach(S->set.add(S));
+	tools.getBcftoolsPredictions(ctx).stream().flatMap(P->Arrays.stream(P.getSOTermsString().split("&"))).forEach(S->set.add(S));
+	set.remove("");
+
+	print(String.join(",", set) );	
 	print("\t");
-	print( tools.getAnnPredictions(ctx).stream().map(P->"tHGVSp: "+P.getHGVSp()+" AApos:"+P.getAAPos()).collect(Collectors.toSet()).stream().collect(Collectors.joining(",")) );
+
+
+
+	print( tools.getAnnPredictions(ctx).stream()
+		.filter(P->!((P.getHGVSp()==null || P.getHGVSp().isEmpty()) && (P.getAAPos()==null || P.getAAPos().isEmpty())))
+		.map(P->"tHGVSp: "+P.getHGVSp()+" AApos:"+P.getAAPos()).collect(Collectors.toSet()).stream().collect(Collectors.joining(",")) );
 	print("\t");
     print( ctx.getAttributeAsString("ALPHAMISSENSE_CLASS",".") );
     print("\t");
