@@ -49,6 +49,12 @@ include { SPLIT_BED_PER_CHROMOSOME          } from '../../modules/bed/splitchr'
 include { JVARKIT_VCF_FLATTEN               } from '../../modules/jvarkit/vcfflatten'
 include { GROUP_BY_GENE                     } from '../../modules/jvarkit/groupbygene'
 
+String toSex(String s) {
+    if(s=="XY") return "male";
+    if(s=="XX") return "female";
+    throw new IllegalArgumentException("BAD SEX : ${s}.");
+    }
+
 workflow {
     versions = Channel.empty()
     multiqc = Channel.empty()
@@ -62,7 +68,11 @@ workflow {
         log.warn("undefined --fasta");
         exit -1
         }
-    DRAGEN_SCAN_DIRECTORY([metadata,file(params.base)])
+    bases_ch = Channel.of(params.base.split(":"))
+        .map{s->[[id:s.md5()],file(s)]}
+        
+
+    DRAGEN_SCAN_DIRECTORY(bases_ch)
     versions = versions.mix(DRAGEN_SCAN_DIRECTORY.out.versions)
 
     dispatch = DRAGEN_SCAN_DIRECTORY.out.json
@@ -73,15 +83,74 @@ workflow {
             snv: v.type=="vcf"
             sv : v.type=="sv"
             bam: v.type=="bam" && v.bam.endsWith(".cram")
+            ploidy_estimation_metrics : v.type == "ploidy_estimation_metrics"
             other:true
             }
+    //dispatch.bam.view()
+    
+    ploidy_estimation_ch = dispatch.ploidy_estimation_metrics
+        .map{json->[[id:json.id],file(json.metrics)]}
+        .splitCsv(header:false,sep:',')
+    
+    ch1 = ploidy_estimation_ch
+        .filter{_json,row->row[2]=="Ploidy estimation"}
+        .map{json,row->[json,[sex:toSex(row[3])]]}
+        .mix(
+            ploidy_estimation_ch
+                .filter{_json,row->row[2]=="Autosomal median coverage"}
+                .map{json,row->[json,[coverage:row[3]]]}
+            )
+            .groupTuple()
+            .map{meta,array->
+                def m2 = [:]
+               m2 = m2.plus(meta);
+                for(def i=0;i< array.size();++i) {
+                    m2 = m2.plus(array[i]);
+                    }
+                return m2;
+                }.map{meta->[[id:meta.id],meta]}
 
+    bams_ch = dispatch.bam.map{meta->[[id:meta.id],meta]}
+    snv_ch  = dispatch.snv.map{meta->[[id:meta.id],meta]}
+    sv_ch   = dispatch.sv.map{meta->[[id:meta.id],meta]}
+
+    samplesheets = Channel.empty()
+   
+    MAKE_N3(
+            ch1.map{meta->"samples:${meta.id} rdf:type foaf:Person ;  foaf:gender \"${meta.sex}\" ; foaf:name \"${meta.id}\" ."}
+            .toSortedList()
+            .map{lines->[[id:"statements"],lines]}
+        )
+
+
+    samplesheets = samplesheets.mix(
+            bams_ch.join(ch1)
+                .map{meta0,m1,m2->"${meta0.id},${file(m1.bam)},${file(m1.bai)},${m2.sex},${m2.coverage}"}
+                .toSortedList()
+                .map{lines->[[id:"bam_files",header:"sample,bam,bai,sex,coverage"],lines]}
+            )
+       
+    samplesheets = samplesheets.mix(
+            snv_ch.join(ch1)
+                .map{meta0,m1,m2->"${meta0.id},${file(m1.vcf)},${file(m1.tbi)},${m2.sex}"}
+                .toSortedList()
+                .map{lines->[[id:"snv_files",header:"sample,vcf,tbi,sex"],lines]}
+            )  
+          
+    samplesheets = samplesheets.mix(
+            sv_ch.join(ch1)
+                .map{meta0,m1,m2->"${meta0.id},${file(m1.vcf)},${file(m1.tbi)},${m2.sex}"}
+                .toSortedList()
+                .map{lines->[[id:"sv_files",header:"sample,vcf,tbi,sex"],lines]}
+            )
+    MAKE_SAMPLESHEET(samplesheets)
+                
+    if("A"=="B") {
     PLOIDY(dispatch.ploidy.map{[[id:it.id],file(it.vcf)]}) 
     versions = versions.mix(PLOIDY.out.versions)
     
     MERGE_PLOIDY(PLOIDY.out.tsv.map{_meta,tsv->tsv}.collect().map{files->[[id:"ploidy"],files.sort()]})
     versions = versions.mix(MERGE_PLOIDY.out.versions)
-
 
   /***************************************************
    *
@@ -94,250 +163,56 @@ workflow {
 		)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
-    PREPARE_BED(
-        PREPARE_ONE_REFERENCE.out.fasta,
-        PREPARE_ONE_REFERENCE.out.fai,
-        PREPARE_ONE_REFERENCE.out.dict,
-        [[id:"gtf"],file(params.gtf)],
-        [[id:"genes"],file(params.genes)]
-        )
-    versions = versions.mix(PREPARE_BED.out.versions)
-
-
-    SPLIT_BED_PER_CHROMOSOME(PREPARE_BED.out.bed)
-    versions = versions.mix(SPLIT_BED_PER_CHROMOSOME.out.versions)
-
-    dispatch2_ch = SPLIT_BED_PER_CHROMOSOME.out.beds
-        .flatMap{meta,beds->beds}
-        .map{bed->[[id:makeKey(bed)],bed]}
-        .combine(
-            dispatch.snv
-                .map{[[id:makeKey(it.vcf)],file(it.vcf),file(it.tbi)]}
-                .filter{_m,f,_t->f.parent!=null  && f.parent.name!="VCF"}
-            ).multiMap{ meta1,bed,_meta2,vcf,tbi ->
-                bed: [meta1,bed]
-                vcf: [[id:makeKey([bed,vcf]), bed_id:meta1.id],vcf,tbi]
-            }
-
-    BCFTOOLS_VIEW(
-         dispatch2_ch.bed,
-         [[id:"nosample"],[]],
-         dispatch2_ch.vcf
-        )
-    versions = versions.mix(BCFTOOLS_VIEW.out.versions)
-    vcf_ch = BCFTOOLS_VIEW.out.vcf
-       
-
-    if(parseBoolean(params.with_norm)) {
-        BCFTOOLS_NORM(
-            PREPARE_ONE_REFERENCE.out.fasta,
-            PREPARE_ONE_REFERENCE.out.fai,
-            BCFTOOLS_VIEW.out.vcf
-            )
-        versions = versions.mix(BCFTOOLS_NORM.out.versions)
-        vcf_ch = BCFTOOLS_NORM.out.vcf
-        }
-
-    BCFTOOLS_INDEX1(vcf_ch)
-    versions = versions.mix(BCFTOOLS_INDEX1.out.versions)
-    vcf_ch  = BCFTOOLS_INDEX1.out.vcf
-
-    BCFTOOLS_MERGE(
-        vcf_ch
-            .flatMap{meta,vcf,tbi->[ [[id:meta.bed_id],vcf] ,[[id:meta.bed_id],tbi] ] }
-            .groupTuple()
-            .map{meta,files->[meta,files.sort()]}
-            )
-    versions = versions.mix(BCFTOOLS_MERGE.out.versions)
-    vcf_ch = BCFTOOLS_MERGE.out.vcf
-
-    FUNCTIONAL_ANNOT_SNV(
-        metadata.plus(
-				with_vep: (params.vep_directory!=null ),
-				with_snpeff : (params.snpeff_database_directory!=null),
-				with_bcftools_csq : (params.gff3!=null),
-				with_filterso : true
-				),
-        PREPARE_ONE_REFERENCE.out.fasta,
-        PREPARE_ONE_REFERENCE.out.fai,
-        PREPARE_ONE_REFERENCE.out.dict,
-        [[id:"vepdir"],(params.vep_directory==null?([]):file( params.vep_directory))],
-        Channel.of([[id:"snpeff"],(params.snpeff_database_directory==null?([]):file(params.snpeff_database_directory))]),
-        [[id:"gff3"],(params.gff3!=null?file(params.gff3):([])), (params.gff3!=null?file(params.gff3+".tbi"):([])) ],
-        vcf_ch.map{meta,vcf,_tbi->[meta,vcf]}
-        )
-    versions = versions.mix(FUNCTIONAL_ANNOT_SNV.out.versions)
-    vcf_ch = FUNCTIONAL_ANNOT_SNV.out.vcf
-
-    if(params.gnomad!=null && (metadata.with_gnomad==null || parseBoolean(metadata.with_gnomad))) {
-        gnomad_vcf = [[id:"gnomad"], file(params.gnomad), file(params.gnomad+".tbi")]
-        JVARKIT_VCFGNOMAD(
-            gnomad_vcf,
-            vcf_ch
-            )
-        versions = versions.mix(JVARKIT_VCFGNOMAD.out.versions)
-        vcf_ch = JVARKIT_VCFGNOMAD.out.vcf
-        }
-     
-    BCFTOOLS_INDEX2(vcf_ch)
-    versions = versions.mix(BCFTOOLS_INDEX2.out.versions)
-    vcf_ch = BCFTOOLS_INDEX2.out.vcf
-
-    BCFTOOLS_CONCAT(
-        vcf_ch.flatMap{_meta,vcf,tbi->[vcf,tbi]}
-            .collect()
-            .map{files->[[id:"snv"],files.sort()]}
-         )
-    versions = versions.mix(BCFTOOLS_CONCAT.out.versions)
-    vcf_ch = BCFTOOLS_CONCAT.out.vcf
-
-    JVARKIT_VCF_FLATTEN(vcf_ch.map{meta,vcf,_tbi->[meta,vcf]} )
-    versions = versions.mix(JVARKIT_VCF_FLATTEN.out.versions)
-
-    GROUP_BY_GENE(
-            [[id:"nocase"],[]],
-            [[id:"nocontrol"],[]],
-            vcf_ch.map{meta,vcf,_tbi->[meta,vcf]}
-            )
-    versions = versions.mix(GROUP_BY_GENE.out.versions)
-
-    if(parseBoolean(params.with_sv)) {
-    DOWNLOAD_GNOMAD_SV(
-        PREPARE_ONE_REFERENCE.out.dict
-        )
-     versions = versions.mix(DOWNLOAD_GNOMAD_SV.out.versions)
-
-    vcf_ch = dispatch.sv.map{[[id:it.id],file(it.vcf),file(it.tbi)]}
-    /*
-    ANNOT_SV(
-        PREPARE_ONE_REFERENCE.out.fasta,
-        PREPARE_ONE_REFERENCE.out.fai,
-        PREPARE_ONE_REFERENCE.out.dict,
-        PREPARE_BED.out.tabix,
-        DOWNLOAD_GNOMAD_SV.out.vcf,
-        dispatch.sv.map{[[id:it.id],file(it.vcf),file(it.tbi)]}
-        )
-    versions = versions.mix(ANNOT_SV.out.versions)
-    */
-
-    TRUVARI(
-		metadata,
-		PREPARE_ONE_REFERENCE.out.fasta,
-		PREPARE_ONE_REFERENCE.out.fai,
-		PREPARE_ONE_REFERENCE.out.dict,
-		vcf_ch
-		)
-    vcf_ch = TRUVARI.out.vcf
-    versions = versions.mix(TRUVARI.out.versions)
-
-    BCFTOOLS_VIEW2(
-        PREPARE_BED.out.bed ,
-        [[id:"nosample"],[]],
-        vcf_ch
-        )
-    versions = versions.mix(BCFTOOLS_VIEW2.out.versions)
-    vcf_ch = BCFTOOLS_VIEW2.out.vcf
-
-    JVARKIT_VCFGNOMADSV(
-        DOWNLOAD_GNOMAD_SV.out.vcf,
-        vcf_ch
-        )
-    versions = versions.mix(JVARKIT_VCFGNOMADSV.out.versions)
-    vcf_ch = JVARKIT_VCFGNOMADSV.out.vcf
-
-    BCFTOOLS_QUERY( vcf_ch.map{m,vcf,_tbi->[m,vcf]})
-    versions = versions.mix(BCFTOOLS_QUERY.out.versions)
-    
-    BEDTOOLS_SLOP(
-        PREPARE_ONE_REFERENCE.out.fai,
-        BCFTOOLS_QUERY.out.output
-        )
-    versions = versions.mix(BEDTOOLS_SLOP.out.versions)
-
-    regions_ch = BEDTOOLS_SLOP.out.bed
-        .map{_meta,bed->bed}
-        .splitCsv(sep:'\t',header:false)
-        .filter{ctg,_start,_end->ctg.matches("(chr)?[XY0-9]+")}
-        .map{ctg,start,end->[interval:"${ctg}:${start}-${end}",id:"${ctg}_${start}_${end}"]}
-
-    
-    SAMTOOLS_COVERAGE(
-        PREPARE_ONE_REFERENCE.out.fasta,
-        PREPARE_ONE_REFERENCE.out.fai,
-        dispatch.bam
-                .map{[file(it.bam),file(it.bai)]}
-                .flatMap()
-                .collect()
-                .map{f->[f.sort()]}
-                .combine(regions_ch)
-                .map{bams,meta->[meta,bams]}
-        )
-    versions = versions.mix(SAMTOOLS_COVERAGE.out.versions)
     }
-    /*
-    MERGE_VARIANTS(
-        ANNOT_SNV.out.vcf.map{meta,vcf,tbi->vcf}.collect().map{[[id:"snv"],it.sort()]}.mix(
-                ANNOT_SV.out.vcf.map{meta,vcf,tbi->vcf}.collect().map{[[id:"sv"],it.sort()]}
-                )
-    )*/
-    /*
-    BCFTOOLS_QUERY(MERGE_VARIANTS.out.vcf
-        .filter{meta,_f,_t->meta.id=="sv"}
-        .map{meta,f,_t->[meta,f]}
-    )
-    versions = versions.mix(BCFTOOLS_QUERY.out.versions)
-    */
 }
-process PLOIDY {
-label "process_single"
-label "array100"
+
+
+process MAKE_SAMPLESHEET {
 tag "${meta.id}"
-afterScript "rm -rf TMP"
-conda   "${moduleDir}/../../conda/bioinfo.01.yml"
-input:
-    tuple val(meta),path(vcf)
-output:
-    tuple val(meta),path("*.tsv"),optional:true,emit:tsv
-    path("versions.yml"),emit:versions
-script:
-    def prefix = task.ext.prefix?:vcf.name
-"""
-mkdir -p TMP
-
-bcftools view --header-only "${vcf}" |\\
-    awk -F '=' '
-        BEGIN {P="";} 
-        /^##estimatedSexKaryotype=/ {P=\$2;}
-        END {if(P!="XX" && P="XY") {printf("${meta.id}\t%s\\n",P);}}
-        ' > TMP/jeter.txt
-
-if test -s TMP/jeter.txt
-then
-    mv TMP/jeter.txt "${prefix}.ploidy.tsv"
-fi
-
-touch versions.yml
-"""
-}
-
-process MERGE_PLOIDY {
 label "process_single"
 input:
-    tuple val(meta),path(ploidy)
+    tuple val(meta),val(L)
 output:
-    tuple val(meta),path("*.tsv"),optional:true,emit:tsv
+    tuple val(meta),path("*.csv"),optional:true,emit:csv
     path("versions.yml"),emit:versions
 script:
     def prefix = task.ext.prefix?:"${meta.id}"
 """
-cat ${ploidy} |\\
-    sort -T . -t '\t' -k1,1 > ${prefix}.tsv
+cat << EOF > ${prefix}.csv
+${meta.header}
+${L.join("\n")}
+EOF
+
 touch versions.yml
 """
 stub:
     def prefix = task.ext.prefix?:"${meta.id}"
 """
-touch versions.yml ${prefix}.tsv
+touch versions.yml ${prefix}.csv
+"""
+}
+
+process MAKE_N3 {
+label "process_single"
+tag "${meta.id}"
+input:
+    tuple val(meta),val(L)
+output:
+    tuple val(meta),path("*.n3"),optional:true,emit:n3
+    path("versions.yml"),emit:versions
+script:
+    def prefix = task.ext.prefix?:"${meta.id}"
+"""
+cat << EOF > ${prefix}.csv
+${L.join("\n")}
+EOF
+
+touch versions.yml
+"""
+stub:
+    def prefix = task.ext.prefix?:"${meta.id}"
+"""
+touch versions.yml ${prefix}.csv
 """
 }
 
@@ -395,82 +270,3 @@ touch versions.yml
 
 
 
-process ANNOT_SV {
-tag "${vcf.name}"
-conda "${moduleDir}/../../conda/bioinfo.01.yml"
-label "process_single"
-label "array100"
-afterScript "rm -rf TMP"
-input:
-    tuple val(meta1),path(fasta)
-    tuple val(meta2),path(fai)
-    tuple val(meta3),path(dict)
-    tuple val(meta4),path(tabix),path(tabixidx),path(hdr)
-    tuple val(meta5),path(gnomad_vcf),path(gnomad_vcf_tbi)
-    tuple val(meta ), path(vcf),path(vcfidx)
-output:
-    tuple val(meta ), path("*.vcf.gz"),path("*.vcf.gz.tbi"),optional:true,emit:vcf
-    path("versions.yml"),emit:versions
-script:
-  def prefix = task.ext.prefix?:vcf.baseName+".annot"
-  def gnomadAF = 0.001
-  def gnomadPop = "GRPMAX_AF" //"POPMAX_AF"
-  def jvm = "-Xmx${task.memory.giga}G  -Djava.io.tmpdir=TMP"
-"""
-hostname 1>&2
-mkdir -p TMP
-
-
-bcftools view --apply-filters '.,PASS' -e 'SVTYPE=="BND" || SVTYPE=="INS" ' --regions-file "${tabix}" "${vcf}" |\\
-    java -jar ${jvm} \${HOME}/jvarkit.jar vcfgnomadsv \\
-            --gnomad "${gnomad_vcf}" \\
-            --population "${gnomadPop}" \\
-            --max-af "${gnomadAF}"  |\\
-    bcftools annotate -a "${tabix}" -c 'CHROM,POS,END,EXON' -O u -h ${hdr} |\\
-    bcftools view --apply-filters '.,PASS' > TMP/jeter.vcf
-
-
-bcftools query -f '.' TMP/jeter.vcf > TMP/count.txt
-rm TMP/count.txt
-
-if test -f TMP/count.txt
-then
-    bcftools query -l TMP/jeter.vcf > TMP/jeter.a
-    bcftools query -l TMP/jeter.vcf | md5sum | cut -d ' ' -f 1 > TMP/jeter.b
-    paste  TMP/jeter.a  TMP/jeter.b >  TMP/jeter.c
-
-    bcftools reheader --samples TMP/jeter.c -T TMP/x  TMP/jeter.vcf  |\\
-       bcftools view -O z -o "${prefix}.vcf.gz" 
-    bcftools index -f -t "${prefix}.vcf.gz"
-fi
-
-touch versions.yml
-"""
-}
-
-/*
-
-process MERGE_VARIANTS {
-tag "${meta.id}"
-conda "${moduleDir}/../../conda/bioinfo.01.yml"
-label "process_single"
-afterScript "rm -rf TMP"
-input:
-    tuple val(meta ), path("VCF/*")
-output:
-    tuple val(meta ), path("*.vcf.gz"),path("*.vcf.gz.tbi"),emit:vcf
-script:
-  def jvm = "-Xmx${task.memory.giga}G  -Djava.io.tmpdir=TMP"
-  def prefix  = "${meta.id}.digest"
-"""
-mkdir -p TMP
-find VCF/ -name "*.vcf.gz" | sort | uniq > TMP/jeter.list
-jvarkit ${jvm} vcfconcat --merge  TMP/jeter.list > TMP/jeter.vcf
-jvarkit ${jvm} vcfmulti2one TMP/jeter.vcf --discard_hom_ref  --discard_no_call  TMP/jeter.vcf > TMP/jeter2.vcf 
-mv TMP/jeter2.vcf  TMP/jeter.vcf
-
-bcftools sort --max-mem ${task.memory.giga}G -T TMP/sort  -O u TMP/jeter.vcf |\\
-    bcftools view -O z -o "${prefix}.vcf.gz"
-bcftools index -f -t "${prefix}.vcf.gz"
-"""
-}*/

@@ -60,6 +60,10 @@ find "${dir}" -type f -name "*.hard-filtered.vcf.gz" |${cmd} |\\
 find "${dir}" -type f -name "*.ploidy.vcf.gz" |${cmd} |\\
     awk -F '/' '{printf("{\\"type\\":\\"ploidy\\",\\"id\\":\\"%s\\",\\"vcf\\":\\"%s\\",\\"tbi\\":\\"%s.tbi\\"}\\n",\$(NF- 1 ),\$0,\$0);}' >> lines.txt
 
+find "${dir}" -type f -name "*_metrics.csv" |${cmd} |\\
+    awk -F '/' '{N=split(\$0,a,/\\./); printf("{\\"type\\":\\"%s\\",\\"id\\":\\"%s\\",\\"metrics\\":\\"%s\\"}\\n",a[N-1], \$(NF- 1 ),\$0,\$0);}' >> lines.txt
+
+
 else
 
 
@@ -80,6 +84,9 @@ find "${dir}" -type f -name "*.hard-filtered.vcf.gz" |${cmd} | ${grep_cmd} |\\
 
 find "${dir}" -type f -name "*.ploidy.vcf.gz" | ${cmd} | ${grep_cmd} |\\
     awk -F '/' '{printf("{\\"type\\":\\"ploidy\\",\\"id\\":\\"%s\\",\\"vcf\\":\\"%s\\",\\"tbi\\":\\"%s.tbi\\"}\\n",\$(NF - 2 ),\$0,\$0);}' >> lines.txt
+
+find "${dir}" -type f -name "*_metrics.csv" |${cmd} |\\
+    awk -F '/' '{N=split(\$0,a,/\\./); printf("{\\"type\\":\\"%s\\",\\"id\\":\\"%s\\",\\"metrics\\":\\"%s\\"}\\n",a[N-1],\$(NF - 2 ),\$0);}' >> lines.txt
 
 
 fi
