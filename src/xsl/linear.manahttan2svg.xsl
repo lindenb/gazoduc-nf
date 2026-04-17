@@ -96,11 +96,11 @@ text.contiglabel {
 	}
 text.maintitle {
 	font-size:24px;
-	text-align:middle;
+	text-anchor:middle;
 	}
 text.subtitle {
 	font-size:12px;
-	text-align:middle;
+	text-anchor:middle;
 	}
 circle.pt {
 	fill:green;
@@ -126,7 +126,6 @@ text.ylab {
 </style>
 
 <text x="{100 + (number($width) div 2.0)}" y="50" class="maintitle">
-	<title><xsl:value-of select="$title"/></title>
 	<xsl:value-of select="$title"/>
 </text>
 

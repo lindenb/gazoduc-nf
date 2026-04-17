@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="fastannot"  xmlns:xi="http://www.w3.org/2001/XInclude">
+<description>This workflow annots of a VCF file.</description>
+<mermaid><![CDATA[
+    graph TD
+    accTitle: todo
+    accDescr: todo
+
+  VCF-->workflow;
+  gnomad-->workflow;
+  cadd-->workflow;
+  workflow-->annot_vcf;
+  annot_vcf-->vcf2table_html;
+  annot_vcf-->vcf2table_txt;
+  annot_vcf-->vcfstats;
+  vcfstats-->multiqc;
+]]></mermaid>
+<params>
+    <section name="input/output">
+        <xi:include href="../../../src/xml/metadata.xml" xpointer="xpointer(/metadata/param[@name='fasta'])"/>
+        <xi:include href="../../../src/xml/metadata.xml" xpointer="xpointer(/metadata/param[@name='prefix'])"/>
+        <xi:include href="../../../src/xml/metadata.xml" xpointer="xpointer(/metadata/param[@name='help'])"/>
+        <xi:include href="../../../src/xml/metadata.xml" xpointer="xpointer(/metadata/param[@name='outdir'])"/>
+        <param name="vcf">
+            <description>Input indexed VCF file</description>
+        </param>
+    </section>
+    <section name="Annotations">
+        <param name="with_alphamissense">
+            <description>Download alpha-missense (<a>https://github.com/google-deepmind/alphamissense</a>) and insert the class and the value of the prediction.</description>
+            <type>boolean</type>
+            <default>true</default>
+        </param>
+
+        <param name="with_cadd">
+            <description>Add CADD annotations</description>
+            <type>boolean</type>
+            <default>true</default>
+        </param>
+
+         <param name="with_clinvar">
+            <description>Add CLINVAR annotations</description>
+            <type>boolean</type>
+            <default>true</default>
+        </param>
+
+        <param name="with_vep">
+            <description>Add VEP annotations</description>
+            <type>boolean</type>
+            <default>true</default>
+        </param>
+
+        <param name="with_snpeff">
+            <description>Add SNPEFF annotations</description>
+            <type>boolean</type>
+            <default>true</default>
+        </param>
+
+        <param name="with_bcftools_csq">
+            <description>Add <code>bcftools csq</code> annotations</description>
+            <type>boolean</type>
+            <default>true</default>
+        </param>
+
+
+        <param name="with_filterso">
+            <description>Apply <code>jvarkit vcffilterso</code></description>
+            <type>boolean</type>
+            <default>true</default>
+        </param>
+
+         <param name="vcffilterso_args">
+            <description>extra parameters for <code>jvarkit vcffilterso</code>. Default value <code>--filterout BAD_SO</code> keep the variants in the VCF but adds a FILTER.</description>
+            <type>string</type>
+            <default>--filterout BAD_SO</default>
+        </param>
+        
+        <param name="vcfgnomad_bcftools_args">
+             <description>extra parameters for <code>bcftools</code> after invoking <code>jvarkit vcfgnomad</code></description>
+             <type>string</type>
+            <default></default>
+        </param>
+
+    </section>
+</params>
+</schema>

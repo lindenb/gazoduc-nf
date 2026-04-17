@@ -2,6 +2,7 @@
 <xsl:stylesheet
         version="1.0"
         xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+	xmlns:d="http://exslt.org/dates-and-times"
  >
 <xsl:output method="text" encoding="UTF-8" />
 
@@ -25,6 +26,21 @@
 <xsl:text>
 </xsl:text>
 
+<xsl:if test="mermaid">
+
+<xsl:text>
+
+## Workflow
+
+```mermaid
+</xsl:text>
+<xsl:value-of select="mermaid"/>
+<xsl:text>
+```
+</xsl:text>
+
+</xsl:if>
+
 <xsl:apply-templates select="description"/>
 <xsl:apply-templates select="params"/>
 
@@ -44,6 +60,16 @@ Fortunately, nextflow  some freedom to users to insert additional parameters tha
 
 If you would like to contribute to this pipeline, please submit a pull-request
 </xsl:text>
+
+
+   <xsl:if test="function-available('d:date-time')">
+       <xsl:text>
+This documentation was generated on : </xsl:text>
+        <xsl:value-of select="d:date-time()"/>
+<xsl:text>.
+</xsl:text>
+   </xsl:if>
+
 
 </xsl:template>
 <!-- ========================================================================================== -->
@@ -152,7 +178,7 @@ If you would like to contribute to this pipeline, please submit a pull-request
 
 <xsl:text>
 &#xA0;&#xA0;&#xA0;&#xA0;</xsl:text>
-<xsl:value-of select="description"/>
+<xsl:apply-templates select="description"/>
 
 <xsl:if test="help_text">
 <xsl:text>
@@ -165,6 +191,17 @@ If you would like to contribute to this pipeline, please submit a pull-request
 
 <xsl:text>
 </xsl:text>
+</xsl:template>
+
+
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+
+<xsl:template match="code">
+<xsl:text>`</xsl:text>
+<xsl:apply-templates select="*|text()"/>
+<xsl:text>`</xsl:text>
 </xsl:template>
 
 
@@ -189,6 +226,28 @@ If you would like to contribute to this pipeline, please submit a pull-request
 <xsl:text>*</xsl:text>
 </xsl:template>
 
+<xsl:template match="a">
+
+<xsl:choose>
+<xsl:when test="@href">
+<xsl:text>[</xsl:text>
+<xsl:apply-templates select="*|text()"/>
+<xsl:text>](</xsl:text>
+<xsl:value-of select="@href"/>
+<xsl:text>)</xsl:text>
+</xsl:when>
+
+<xsl:otherwise>
+<xsl:text>[</xsl:text>
+<xsl:apply-templates select="*|text()"/>
+<xsl:text>](</xsl:text>
+<xsl:apply-templates select="*|text()"/>
+<xsl:text>)</xsl:text>
+</xsl:otherwise>
+
+</xsl:choose>
+
+</xsl:template>
 
 
 </xsl:stylesheet>
