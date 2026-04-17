@@ -121,7 +121,7 @@ workflow  {
 		versions = versions.mix(FUNCTIONAL_ANNOT_SNV.out.versions)
 		multiqc = multiqc.mix(FUNCTIONAL_ANNOT_SNV.out.multiqc)
 
-		if(!isBlank(params.gnomad)) {
+		if(!isBlank(params.gnomad) && parseBoolean(params.with_gnomad)) {
 			JVARKIT_VCFGNOMAD(
 				[[id:"gnomad"],file(params.gnomad),file(params.gnomad+".tbi")],
 				vcf
@@ -130,7 +130,9 @@ workflow  {
 			vcf = JVARKIT_VCFGNOMAD.out.vcf
 			}
 		
-
+		/**
+		 * Apply BCFTOOLS contrast
+		 */
 		if(params.cases!=null && params.controls!=null) {
 			CONTRAST1(
 				[[id:"cases"],file(params.cases)],
@@ -141,6 +143,9 @@ workflow  {
 			vcf = CONTRAST1.out.vcf
 			}
 
+		/**
+		 * Add CADD annotation
+		 */
 		if(params.cadd!=null && parseBoolean(params.with_cadd)) {
 			cadd = [[id:"cadd"],file("${params.cadd}"),file("${params.cadd}.tbi")]
 			CADD_APPLY(
@@ -154,15 +159,16 @@ workflow  {
 			vcf = CADD_APPLY.out.vcf
 			}
 
-
-
-
-		
-
+		/**
+		 * Index VCF
+		 */
 		BCFTOOLS_INDEX(vcf)
 		versions = versions.mix(BCFTOOLS_INDEX.out.versions)
 		vcf = BCFTOOLS_INDEX.out.vcf
 
+		/**
+		 * Add ALPHAMISSENSE
+		 */
 		if(parseBoolean(params.with_alphamissense)) {
 			ALPHAMISSENSE_DOWNLOAD(PREPARE_ONE_REFERENCE.out.dict)
 			versions = versions.mix(ALPHAMISSENSE_DOWNLOAD.out.versions)

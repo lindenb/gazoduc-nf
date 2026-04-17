@@ -60,6 +60,7 @@ fi
 test ! -s TMP/bad.txt
 
 gatk --java-options "${jvm}" HaplotypeCaller \\
+    --native-pair-hmm-threads ${task.cpus} \\
     ${optional_bed?"-L ${optional_bed}":""} \\
     ${dbsnp?"--dbsnp \"${dbsnp}\"":""} \\
     ${pedigree?"--pedigree \"${pedigree}\"":""} \\

@@ -51,7 +51,8 @@ find BAMS/ -name "*.bam" -o -name "*.cram" > TMP/jeter.list
 test -s TMP/jeter.list
 
 gatk --java-options "${jvm}" HaplotypeCaller \\
-    ${args1} \\
+	--native-pair-hmm-threads ${task.cpus} \\
+	${args1} \\
 	-I TMP/jeter.list \\
 	-L ${vcf} \\
     ${dbsnp?"--dbsnp \"${dbsnp}\"":""} \\
