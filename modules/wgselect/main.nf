@@ -45,6 +45,7 @@ input:
 	tuple val(meta11), path(exclude_samples)
 	tuple val(meta12), path(cases)
 	tuple val(meta13), path(controls)
+	tuple val(meta14), path(alphamissense_tabix),path(alphamissense_tabix_tbi)
 	tuple val(meta  ), path(vcf),path(vcfidx),path(bed)
 	
 output:
@@ -83,6 +84,9 @@ script:
 	def with_setid = parseBoolean(task.ext.with_setid?:!isBlank(id_format))
 	def filterjdk_args = task.ext.filterjdk_args?:""
 	def with_norm =  parseBoolean(task.ext.with_norm?:true)
+	/** alpha missense */
+	def alphamissense_treshold = ((task.ext.alphamissense_treshold?:-1) as double)
+	def with_alphamissense = parseBoolean(task.ext.with_alphamissense?:true)
 """
 hostname 1>&2
 set -x
@@ -457,6 +461,26 @@ touch TMP/variant_list.txt
 
 	    fi
 
+    # ALPHAMISSENSE #############################################################################################
+	if ${alphamissense_tabix && with_alphamissense}
+	then
+		bcftools annotate -a "${alphamissense_tabix}" \\
+                -H '##INFO=<ID=AM_PATHOGENOCITY,Number=1,Type=Float,Description="alphamissense pathogenocity ${alphamissense_tabix}.">' \\
+                -H '##INFO=<ID=AM_CLASS,Number=1,Type=String,Description="alphamissense class ${alphamissense_tabix}.">' \\
+                -c "CHROM,POS,REF,ALT,-,-,-,-,AM_PATHOGENOCITY,AM_CLASS" \\
+                 --merge-logic "AM_PATHOGENOCITY:max,AM_CLASS:unique" \\
+                -O v -o  TMP/jeter2.vcf TMP/jeter1.vcf
+
+
+		if ${alphamissense_treshold >= 0}
+		then
+			mv TMP/jeter2.vcf TMP/jeter1.vcf
+			bcftools view -i 'INFO/AM_PATHOGENOCITY >= ${alphamissense_treshold}' -O v -o TMP/jeter2.vcf TMP/jeter1.vcf
+		fi
+
+		countIt "alphamissense" TMP/jeter1.vcf TMP/jeter2.vcf
+		mv TMP/jeter2.vcf TMP/jeter1.vcf
+	fi
 
     # CONTRAST #############################################################################################
 

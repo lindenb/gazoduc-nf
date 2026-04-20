@@ -301,6 +301,7 @@ text.ylab {
 </xsl:template>
 
 <xsl:template match="rec" mode="circle">
+<g>
 <circle r="5" class="pt">
 	<xsl:attribute name="cx">
 		<xsl:value-of select="((number(@f2) + number(@f1)) div 2.0)*number($width)"/>
@@ -326,7 +327,26 @@ text.ylab {
 		<xsl:value-of select="score"/>
 	</title>
 </circle>
+<xsl:if test="string-length(label) &gt; 0">
+<text class="label">
+	<xsl:attribute name="x">
+                <xsl:value-of select="3 + ((number(@f2) + number(@f1)) div 2.0)*number($width)"/>
+        </xsl:attribute>
+	<xsl:attribute name="y">
 
+
+                <xsl:call-template name="Ypix">
+                        <xsl:with-param name="y">
+                                <xsl:value-of select="number(score/text())"/>
+                        </xsl:with-param>
+                </xsl:call-template>
+
+
+        </xsl:attribute>
+	<xsl:value-of select="label"/>
+</text>
+</xsl:if>
+</g>
 </xsl:template>
 
 <xsl:template name="Ypix">

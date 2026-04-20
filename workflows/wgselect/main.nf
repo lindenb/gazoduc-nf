@@ -224,6 +224,14 @@ workflow {
 		exclude_samples =  [[id:"exclude_samples"],file("${params.no_exclude_samples}")]
 	}
 
+	if( parseBoolean(params.with_alphamissense) && params.local_alphamissense!=null) {
+		alphamissense =  [[id:"alphamissense"],file("${params.local_alphamissense}"),file("${params.local_alphamissense}.tbi")]
+		}
+	else
+		{
+		alphamissense =  [[id:"noalphamissense"],[],[]]
+		}
+		
 	WGSELECT(
 		PREPARE_ONE_REFERENCE.out.fasta,
 		PREPARE_ONE_REFERENCE.out.fai,
@@ -238,6 +246,7 @@ workflow {
 		exclude_samples,
 		cases_ch,
 		controls_ch,
+		alphamissense,
 		vcfs.map{meta,vcffile,tbi->[meta,vcffile,tbi,[]]}
 		)
 	versions = versions.mix(WGSELECT.out.versions)

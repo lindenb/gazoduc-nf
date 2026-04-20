@@ -21,4 +21,22 @@
 		<type>boolean</type>
 		<default>false</default>
 	</param>
+
+
+
+	<param name="vcf" id="vcf1">
+		<help_text>Source of VCF file</help_text>
+		<type>string</type>
+		 <description>One or more VCF file to process. Input can be a <code>vcf.gz</code> or a <code>bcf</code> file. <code>vcf.gz</code> must have a <code>tbi</code> index, while <code>bcf</code> must have a <code>csi</code> index.
+		 Input can be the a simple path to the VCF file, or a file with the suffix <code>.list</code> with the full path to the VCF files(s). Or a <code>.csv</code> or a <code>.tsv</code< file with the following required header: <code>vcf</code>.</description>
+	</param>
+
+
+	<parma name="soacn" id="soacn1">
+		<description>comma separated of Sequence ontology terms used to keep variant. eg:<code>SO:0001629,SO:0001818</code> for 'protein_altering' and 'splicing'</description>
+		<type>string</type>
+		<default>SO:0001629,SO:0001818</default>
+	</param>
+
+
 </metadata>
