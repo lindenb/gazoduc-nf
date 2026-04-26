@@ -33,6 +33,7 @@ process JVARKIT_VCFGNOMADSV {
 		tuple val(meta ),path(vcf)
 	output:
 		tuple val(meta ),path("*.vcf.gz"),optional:true,emit:vcf
+		tuple val(meta ),path("*.mf.bed.gz"),optional:true,emit:manifest
 		path("versions.yml"),emit:versions
 	script:
 		def max_af = task.ext.max_af?:1.0
@@ -40,6 +41,7 @@ process JVARKIT_VCFGNOMADSV {
 		def args1 = task.ext.args1?:""
 		def args2 = task.ext.args2?:""
 		def args3 = task.ext.args3?:""
+		def with_manifest = task.ext.with_manifest?:true
 		def prefix  = task.ext.prefix?:"${meta.id}.gnomadsv"
 		def jvm = " -XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
 		def jvarkit = "java ${jvm} -jar \${HOME}/jvarkit.jar" //TODO fix me
@@ -50,6 +52,7 @@ process JVARKIT_VCFGNOMADSV {
 	bcftools view  ${args1} "${vcf}" |\\
 	${jvarkit} vcfgnomadsv \\
 		${args2} \\
+		${with_manifest?"--manifest TMP/mf.bed":""} \\
 		--min-af ${min_af} \\
 		--max-af ${max_af} \\
 		--gnomad "${gnomadvcf}" |\\
@@ -58,6 +61,11 @@ process JVARKIT_VCFGNOMADSV {
     if test \$(bcftools query -f "\\n" TMP/jeter.vcf.gz |wc -l) -gt 0
 	then
 		mv TMP/jeter.vcf.gz ${prefix}.vcf.gz
+	fi
+
+   if test -s TMP/mf.bed
+	then
+		gzip --best < TMP/mf.bed > ${prefix}.mf.bed.gz
 	fi
 
 cat << END_VERSIONS > versions.yml
@@ -70,6 +78,7 @@ END_VERSIONS
 stub:
 	def prefix = "${meta.prefix}"
 """
-touch versions.yml ${prefix}.vcf.gz ${prefix}.vcf.gz.tbi
+touch versions.yml ${prefix}.vcf.gz  ${prefix}.mf.bed
+gzip ${prefix}.mf.bed
 """
 }

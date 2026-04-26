@@ -462,7 +462,7 @@ touch TMP/variant_list.txt
 	    fi
 
     # ALPHAMISSENSE #############################################################################################
-	if ${alphamissense_tabix && with_alphamissense}
+	if ${(alphamissense_tabix?true:false) && with_alphamissense}
 	then
 		bcftools annotate -a "${alphamissense_tabix}" \\
                 -H '##INFO=<ID=AM_PATHOGENOCITY,Number=1,Type=Float,Description="alphamissense pathogenocity ${alphamissense_tabix}.">' \\

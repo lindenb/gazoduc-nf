@@ -39,7 +39,7 @@ process MERGE_GENOTYPES {
     hostname 1>&2
     ulimit -s unlimited || true
     mkdir -p TMP
-    find VCFS/ -name "*.bcf" | sort > TMP/jeter.list
+    find VCFS/ -name "*.bcf" -o -name "*.vcf.gz" | sort > TMP/jeter.list
     test -s TMP/jeter.list
 
     bcftools merge --force-single --threads ${task.cpus} -m id -O b9 -o TMP/${prefix}.bcf --file-list TMP/jeter.list

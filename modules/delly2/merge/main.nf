@@ -46,7 +46,7 @@ process MERGE_DELLY {
 
     # see https://github.com/dellytools/delly/issues/158
 
-    find VCFS -name "*.bcf" > TMP/jeter.tsv
+    find VCFS -name "*.bcf" -o -name "*.vcf.gz" > TMP/jeter.tsv
     test -s TMP/jeter.tsv    
 
     delly merge -o TMP/merged.bcf TMP/jeter.tsv 1>&2

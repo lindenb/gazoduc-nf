@@ -135,7 +135,7 @@ main:
         .map{bam_path,meta1,bam,bai,fasta,fai,dict,meta2->[meta2.plus(meta1),bam,bai,fasta,fai,dict]}
         
         
-    // merge fixed sample, append meta.id
+    // merge fixed sample, append meta.id and fasta_id
     bams_out = ch2.with_sample
         .mix(fixed_sample_ch)
         .map{meta,bam,bai,fasta,fai,dict->[
@@ -146,7 +146,14 @@ main:
             fai,
             dict
             ]}
-    
+        .map{meta,bam,bai,fasta,fai,dict->[
+		meta.plus(fasta_id: fasta.toRealPath().toString().md5()),
+		bam,
+		bai,
+		fasta,
+		fai,
+		dict
+	    ]}    
 
 
     if(metadata.with_test_unique_id==null || metadata.with_test_unique_id==true) {

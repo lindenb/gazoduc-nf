@@ -294,9 +294,9 @@ workflow {
 		versions = versions.mix(QQMAN.out.versions)
 		multiqc = multiqc.mix(QQMAN.out.manhattan)
 		multiqc = multiqc.mix(QQMAN.out.qqplot)
-	}
+		}
 
-
+	
 
 	def gtf    = [[id:"gtf"], file(params.gtf), file(params.gtf+".tbi") ]
 	def gff3    = [[id:"gff3"], file(params.gff3), file(params.gff3+".tbi") ]
