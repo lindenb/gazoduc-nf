@@ -52,6 +52,11 @@ main:
         bam,bai,fasta,fai,dict
         ]}
 
+
+   // bams_ch.map{meta,bam,bai,fasta,fai,dict->fasta}.unique().collect().view{"fast ${it}"}
+   // bams_ch.map{meta,bam,bai,fasta,fai,dict->fasta}.unique().count().view{"count ${it}"}
+
+
     all_dict =  bams_ch
          .map{meta,bam,bai,fasta,fai,dict->[
             [id:meta.fasta_id, fasta_id:meta.fasta_id],

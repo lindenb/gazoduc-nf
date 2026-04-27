@@ -1,0 +1,108 @@
+print("contig");
+print("\t");
+print("start");
+print("\t");
+print("end");
+print("\t");
+print("svlen");
+print("\t");
+print("svtype");
+print("\t");
+print("interval");
+print("\t");
+print("extended.interval");
+print("\t");
+print("filters");
+print("\t");
+print("gnomad_af");
+print("\t");
+print("gene");
+print("\t");
+print("features");
+print("\t");
+print("genotypes");
+print("\t");
+print("n-genotypes");
+print("\t");
+print("samples");
+println();
+
+final Set<String> set = new HashSet<>();
+
+
+while(iter.hasNext()) {
+	final VariantContext ctx= iter.next();
+    final int svlen = ctx.getLengthOnReference();
+	print(ctx.getContig());
+	print("\t");
+	print(ctx.getStart());
+	print("\t");
+	print(ctx.getEnd());
+    print("\t");
+    print(svlen);
+    print("\t");
+    print(ctx.getAttributeAsString("SVTYPE",""));
+    print("\t");
+    print(ctx.getContig()+":"+ctx.getStart()+"-"+ctx.getEnd());
+    print("\t");
+    print(ctx.getContig()+":"+ java.lang.Math.max(1,ctx.getStart() - svlen*2) +"-"+(ctx.getEnd()+svlen*2));
+    print("\t");
+    print(ctx.isFiltered()?ctx.getFilters().stream().collect(Collectors.joining(",")):".");
+    print("\t");
+
+    final List<Double> af = new ArrayList<>();
+    if(ctx.hasAttribute("GNOMAD_GRPMAX_AF")) {
+        af.addAll(ctx.getAttributeAsDoubleList("GNOMAD_GRPMAX_AF", 0.0));
+        }
+     if(ctx.hasAttribute("POPMAX_AF")) {
+        af.addAll(ctx.getAttributeAsDoubleList("POPMAX_AF", 0.0));
+        }
+    Collections.sort(af);
+    if(af.isEmpty()) {
+        print(".");
+        }
+    else
+        {
+        print(af.get(af.size()-1));
+        }
+    print("\t");
+    if(ctx.hasAttribute("gene_name")) {
+        print(String.join(",",ctx.getAttributeAsStringList("gene_name",".").stream().collect(Collectors.toSet())) );
+        }
+    else
+        {
+        print(".");
+        }
+    set.clear();
+    print("\t");
+    if(ctx.hasAttribute("in_exon")) set.add("in_exon");
+    if(ctx.hasAttribute("in_gene")) set.add("in_gene");
+    if(ctx.hasAttribute("in_protein_coding")) set.add("in_protein_coding");
+    if(ctx.hasAttribute("in_upstream")) set.add("in_upstream");
+    if(ctx.hasAttribute("in_downstream")) set.add("in_downstream");
+    if(ctx.hasAttribute("in_intron")) set.add("in_intron");
+    if(ctx.hasAttribute("in_cds")) set.add("in_cds");
+    print(String.join(",",set));
+    print("\t");
+    
+    set.clear();
+    for(Genotype g: ctx.getGenotypes()) {
+        if(!g.hasAltAllele()) continue;
+        set.add(g.getSampleName());
+        print(g.getSampleName()+ " "+ g.getType().name() +
+            " highqual-ref-pairs:"+ g. 	getExtendedAttribute("DR",".")+
+            " highqual-alt-pairs:"+ g. 	getExtendedAttribute("DV",".")+
+            " highqual-ref-junctions:"+ g. 	getExtendedAttribute("RR",".")+
+            " highqual-alt-junctions:"+ g. 	getExtendedAttribute("RV",".")+
+            " highqual-reads-left:"+ g. 	getExtendedAttribute("RCL",".")+
+            " highqual-reads-right:"+ g. 	getExtendedAttribute("RCR",".")+
+           " filter:"+ g. 	getFilters()+
+            "; ");
+
+        }
+    print("\t");
+    print(set.size());
+    print("\t");
+    print(String.join(",",set));
+    println();
+    }

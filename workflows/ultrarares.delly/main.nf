@@ -66,6 +66,13 @@ include { DOWNLOAD_EXCLUDE                         } from '../../modules/delly2/
 include { ANNOTATION as ANNOTATION1                } from './annot.part.nf'
 include { ANNOTATION as ANNOTATION2                } from './annot.part.nf'
 include { SORT_VCF                                 } from '../../modules/gatk/sortvcf'
+include { JVARKIT_VCF_FLATTEN                      } from '../../modules/jvarkit/vcfflatten'
+include { BCFTOOLS_CONTRAST                        } from '../../modules/bcftools/contrast'
+include { VCF_BIOALCIDAEJDK                        } from '../../modules/jvarkit/vcf.bioalcidaejdk'
+include { JVARKIT_VCFSTATS                         } from '../../modules/jvarkit/vcfstats'
+
+
+
 
 List fractionate(List Lsrc,int count) {
 	try {
@@ -154,6 +161,19 @@ workflow {
 	versions = versions.mix(META_TO_BAMS.out.versions)
 
 	
+	/***************************************************
+	*
+	*  MAKE PEDIGREE
+	*
+	*/
+	META_TO_PED(
+			metadata,
+			Channel.empty(),
+			META_TO_BAMS.out.bams.map{meta,_bam,_bai,_fasta,_fai,_dict->meta}
+			)
+	versions = versions.mix(META_TO_PED.out.versions)
+
+
 	DOWNLOAD_EXCLUDE(
 		PREPARE_ONE_REFERENCE.out.dict
 		)
@@ -235,7 +255,7 @@ workflow {
 		]
 
 
-	if(params.steps.split("[,]").contains("10")) {
+	if("${params.steps}".split("[,]").contains("10")) {
 		ITER_10(
 			metadata.plus([id:"list10"]).plus(other_params),
 			PREPARE_ONE_REFERENCE.out.fasta,
@@ -251,7 +271,7 @@ workflow {
 		vcf_ch = ITER_10.out.vcf
 		}
 
-	if(params.steps.split("[,]").contains("100")) {
+	if("${params.steps}".split("[,]").contains("100")) {
 		ITER_100(
 			metadata.plus([id:"list100°"]).plus(other_params),
 			PREPARE_ONE_REFERENCE.out.fasta,
@@ -267,7 +287,7 @@ workflow {
 		vcf_ch = ITER_100.out.vcf
 		}
 
-	if(params.steps.split("[,]").contains("250")) {
+	if("${params.steps}".split("[,]").contains("250")) {
 		ITER_250(
 			metadata.plus([id:"list250°"]).plus(other_params),
 			PREPARE_ONE_REFERENCE.out.fasta,
@@ -283,7 +303,7 @@ workflow {
 		vcf_ch = ITER_250.out.vcf
 		}
 
-	if(params.steps.split("[,]").contains("500")) {
+	if("${params.steps}".split("[,]").contains("500")) {
 		ITER_500(
 			metadata.plus([id:"list500"]).plus(other_params),
 			PREPARE_ONE_REFERENCE.out.fasta,
@@ -299,7 +319,7 @@ workflow {
 		vcf_ch = ITER_500.out.vcf
 		}
 
-	if(params.steps.split("[,]").contains("1000")) {
+	if("${params.steps}".split("[,]").contains("1000")) {
 		ITER_1000(
 			metadata.plus([id:"list1000"]).plus(other_params),
 			PREPARE_ONE_REFERENCE.out.fasta,
@@ -343,7 +363,7 @@ workflow {
 			[ [id:"gnomadsv"], (params.gnomad_sv!=null?file(params.gnomad_sv):([])),  (params.gnomad_sv!=null?file("${params.gnomad_sv}.tbi"):([]))],
 			[ [id:"gtf"], (params.gtf!=null?file(params.gtf):([])) ],
 			jvarkit_filter,
-			vcf_ch
+			vcf_ch.map{meta,vcf,tbi->[meta,vcf]}
 			)
 	versions = versions.mix(ANNOTATION2.out.versions)
 	vcf_ch = ANNOTATION2.out.vcf
@@ -355,16 +375,57 @@ workflow {
 
 
 	VCF_TO_HTML(
-		[[id:"noped"],[]]
-		vcf_ch
+		[[id:"noped"],[]],
+		vcf_ch.map{meta,vcf,_tbi->[meta,vcf]}
 		)
 	versions = versions.mix(VCF_TO_HTML.out.versions)
 	VCF_TO_TXT(
-		[[id:"noped"],[]]
-		vcf_ch
+		[[id:"noped"],[]],
+		vcf_ch.map{meta,vcf,_tbi->[meta,vcf]}
 		)
 	versions = versions.mix(VCF_TO_TXT.out.versions)
 
+
+	JVARKIT_VCF_FLATTEN(vcf_ch.map{meta,vcf,_tbi->[meta,vcf]} )
+	versions = versions.mix(JVARKIT_VCF_FLATTEN.out.versions)
+
+	BCFTOOLS_CONTRAST(
+		META_TO_PED.out.cases,
+		META_TO_PED.out.controls,
+		JVARKIT_VCF_FLATTEN.out.vcf
+		)
+	versions = versions.mix(BCFTOOLS_CONTRAST.out.versions)
+
+	VCF_BIOALCIDAEJDK(
+		[[id:"digest"],file("${moduleDir}/digest1.code")],
+		[[id:"noped"],[]],
+		vcf_ch.map{meta,vcf,tbi->[meta,vcf]}
+		)
+	versions = versions.mix(VCF_BIOALCIDAEJDK.out.versions)
+
+
+	JVARKIT_VCFSTATS(
+		META_TO_PED.out.sample2collection,
+		vcf_ch
+		)
+	versions = versions.mix(JVARKIT_VCFSTATS.out.versions)
+
+	multiqc = multiqc.mix(
+		JVARKIT_VCFSTATS.out.json
+			.flatMap{meta,jsons->jsons}
+			.map{js->[[id:js.toString().md5()],js]}
+		)
+
+	COMPILE_VERSIONS(versions.collect().map{it.sort()})
+
+	MULTIQC(
+		[[id:"noconfig"],[]],
+		multiqc.map{meta,f->f}
+			.mix(COMPILE_VERSIONS.out.multiqc)
+			.collect()
+			.map{files->[[id:"delly2"],files.sort()]}
+		)
+	
 
 	if("A"=="B") {
 

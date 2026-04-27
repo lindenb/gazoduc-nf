@@ -25,7 +25,8 @@ SOFTWARE.
 nextflow.enable.dsl=2
 
 
-include {MERGE_VERSION} from '../../modules/version/version.merge.02.nf'
+include { MERGE_VERSION               } from '../../modules/version/version.merge.02.nf'
+include { DOWNLOAD_CHROM_INFO         }  from '../../modules/ucsc/download.chrominfo'
 include {escapeXml;runOnComplete;moduleLoad;dumpParams} from '../../modules/utils/functions.nf'
 
 
@@ -211,31 +212,6 @@ process SCAN_VCF {
 
 
 
-
-process DOWNLOAD_CHROM_INFO {
-executor "local"
-input:
-	val(genomeId)
-output:
-	path("chromInfo.txt"),emit:output
-	path("version.xml"),emit:version
-script:
-	def genome = params.genomes[genomeId]
-	def url = "https://hgdownload.cse.ucsc.edu/goldenpath/${genome.ucsc_name}/database/chromInfo.txt.gz"
-"""
-wget -O "chromInfo.txt.gz" "${url}"
-gunzip chromInfo.txt.gz
-
-###############################################################################
-cat << EOF > version.xml
-<properties id="${task.process}">
-	<entry key="name">${task.process}</entry>
-	<entry key="description">download chrominfo</entry>
-	<entry key="url">${url}</entry>
-</properties>
-EOF
-"""
-}
 
 
 process MERGE_BED {

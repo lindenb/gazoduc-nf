@@ -43,9 +43,10 @@ main:
 
     //add fasta-id if needed
     bams_ch = bams_ch.map{meta,bam,bai,fasta,fai,dict->[
-        meta.plus(fasta_id: (isBlank(meta.fasta_id) ? fasta.toRealPath().toString().md5() : meta.fasta_id)),
+        meta.plus(fasta_id:   fasta.toRealPath().toString().md5() ),
         bam,bai,fasta,fai,dict
         ]}
+    //bams_ch.view()
 
     all_dict =  bams_ch
          .map{meta,bam,bai,fasta,fai,dict->[
@@ -54,6 +55,9 @@ main:
             ]}
         .groupTuple()
         .map{meta,dicts->[meta,dicts.sort()[0]]}
+        .view()
+
+    //all_dict.count().view{C->"## number of dictionaries : "+C}
 
 
     dispatch1_ch = exclude_bed_ch
