@@ -25,13 +25,17 @@ SOFTWARE.
 nextflow.enable.dsl=2
 
 
-include {  runOnComplete                   } from '../../modules/utils/functions.nf'
-include {  parseBoolean                   } from '../../modules/utils/functions.nf'
-include { isBlank                          } from '../../modules/utils/functions.nf'
-include { removeCommonSuffixes             } from '../../modules/utils/functions.nf'
-include { DOWNLOAD_CYTOBAND                } from '../../modules/ucsc/download.cytobands'
-include { DOWNLOAD_REFGENE                 } from '../../modules/ucsc/download.refgene'
-include { FAI_TO_BUILD                     } from '../../modules/samtools/fai2build'
+include { runOnComplete                            } from '../../modules/utils/functions.nf'
+include { parseBoolean                             } from '../../modules/utils/functions.nf'
+include { isBlank                                  } from '../../modules/utils/functions.nf'
+include { removeCommonSuffixes                     } from '../../modules/utils/functions.nf'
+include { DOWNLOAD_CYTOBAND                        } from '../../modules/ucsc/download.cytobands'
+include { DOWNLOAD_REFGENE                         } from '../../modules/ucsc/download.refgene'
+include { FAI_TO_BUILD                             } from '../../modules/samtools/fai2build'
+include { JVARKIT_VCF_TO_TABLE as VCF_TO_HTML      } from '../../modules/jvarkit/vcf2table'
+include { JVARKIT_VCF_TO_TABLE as VCF_TO_TXT       } from '../../modules/jvarkit/vcf2table'
+include { MULTIQC                                  } from '../../modules/multiqc'
+include { COMPILE_VERSIONS                         } from '../../modules/versions/main.nf'
 
 
 workflow {
@@ -39,6 +43,8 @@ workflow {
 	def versions = Channel.empty()
 	def multiqc = Channel.empty()
 
+
+	def pedigree = [[id:"pedigree"],(isBlank(params.pedigree)?file("${params.pedigree}"):([]))];
 	
 	if(params.json==null) {
 		log.error("undefined --json");
@@ -155,6 +161,10 @@ workflow {
 			if(obj.info_columns==null) {
 				obj.info_columns = "${params.info_columns}"
 				}
+			
+			if(obj.vcf==null && !isBlank(params.vcf)) {
+				obj.vcf = "${params.vcf}"
+				}
 
 			return obj;
 			}}
@@ -196,6 +206,7 @@ workflow {
 		
 
 		minibam_ch = targets_ch
+		minivcf_ch = targets_ch
 		
 		
 
@@ -242,20 +253,19 @@ workflow {
 				bams: [meta1.findAll{k,v->!k.matches("(bams|vcf|fasta|fai|dict)")}, meta1.bams.collect{O->file(O.bam)},meta1.bams.collect{O->file(O.bai)}]
 				vcf:[[id:meta1.id], (isBlank(meta1.vcf)?([]):file("${meta1.vcf}")), (isBlank(meta1.vcf)?([]):file("${meta1.vcf}${meta1.vcf.endsWith(".bcf")?".csi":".tbi"}"))]
 				}
-			
-		
 
 	
-	APPLY_IGVREPORT(
-		targets_ch.fasta,
-		targets_ch.fai,
-		targets_ch.dict,
-		targets_ch.cytobands,
-		targets_ch.refgene,
-		targets_ch.vcf,
-		targets_ch.bams
-		)
-	versions = versions.mix(APPLY_IGVREPORT.out.versions)
+		APPLY_IGVREPORT(
+			targets_ch.fasta,
+			targets_ch.fai,
+			targets_ch.dict,
+			targets_ch.cytobands,
+			targets_ch.refgene,
+			targets_ch.vcf,
+			pedigree,
+			targets_ch.bams
+			)
+		versions = versions.mix(APPLY_IGVREPORT.out.versions)
 	
 	
 	if(parseBoolean(params.with_minibam)) {
@@ -292,15 +302,59 @@ workflow {
 			minibams_ch =  Channel.empty()
 		}
 
+	
+	if(parseBoolean(params.with_minivcf)) {
+		MAKE_MINIVCF(
+			minivcf_ch
+			.filter{meta->!isBlank(meta.vcf)}
+			.map{meta->[[id:removeCommonSuffixes(file("${meta.vcf}"))], file("${meta.vcf}"), file("${meta.vcf}${meta.vcf.endsWith(".bcf")?".csi":".tbi"}"), "${meta.contig}\t${(meta.start as int)-1}\t${meta.end}" ]}
+			.groupTuple()
+			.map{meta,vcfs,tbis,beds->[meta,bams.sort()[0],vcfs.sort()[0],tbis.sort()[0],beds.sort()]}
+			)
+		versions = versions.mix(MAKE_MINIVCF.out.versions)
+		minivcf_ch = MAKE_MINIVCF.out.vcf
+
+	
+
+		VCF_TO_HTML(
+			pedigree,
+			minivcf_ch
+			)
+		versions = versions.mix(VCF_TO_HTML.out.versions)
+		VCF_TO_TXT(
+			pedigree,
+			minivcf_ch
+			)
+		versions = versions.mix(VCF_TO_TXT.out.versions)
+		minivcf_ch = minivcf_ch.mix(VCF_TO_HTML.out.table)
+		minivcf_ch = minivcf_ch.mix(VCF_TO_TXT.out.table)
+		}
+	else
+		{
+		minivcf_ch =  Channel.empty()
+		}
+		
 
 
 	ZIPIT(
 			APPLY_IGVREPORT.out.html.map{meta,f->f}.collect().map{files->[[id:"pages"],files.sort()]},
 			APPLY_IGVREPORT.out.row.map{meta,f->f}.collect().map{files->[[id:"rows"],files.sort()]},
-			minibams_ch.map{meta,f->f}.collect().map{files->[[id:"bams"],files.sort()]}
+			minibams_ch.map{meta,f->f}.collect().map{files->[[id:"bams"],files.sort()]},
+			minivcf_ch.map{meta,f->f}.collect().map{files->[[id:"vcfs"],files.sort()]}
 		)
 	versions = versions.mix(ZIPIT.out.versions)
 
+
+
+	COMPILE_VERSIONS(versions.collect().map{it.sort()})
+
+	MULTIQC(
+		[[id:"noconfig"],[]],
+		multiqc.map{meta,f->f}
+			.mix(COMPILE_VERSIONS.out.multiqc)
+			.collect()
+			.map{files->[[id:"igvregport"],files.sort()]}
+		)
 	}
 
 runOnComplete(workflow)
@@ -311,7 +365,7 @@ process APPLY_IGVREPORT {
 tag "${meta.interval}"
 label "process_single"
 conda "${moduleDir}/../../conda/igv-reports.yml"
-//afterScript "rm -rf TMP"
+afterScript "rm -rf TMP"
 input:
 	tuple val(meta1),path(fasta)
 	tuple val(meta2),path(fai)
@@ -319,6 +373,7 @@ input:
 	tuple val(meta4),path(cytoband)
 	tuple val(meta5),path(refgene)
 	tuple val(meta6),path(vcf),path(vcfidx)
+	tuple val(meta7),path(pedigree)
 	tuple val(meta ),path(bams),path(bai)
 output:
 	tuple val(meta),path("*.report.html"),emit:html
@@ -412,6 +467,7 @@ if ${vcf?true:false}
 then
 	bcftools view --regions "${meta.contig}:${meta.start}-${meta.end}" "${vcf}" |\\
 			${jvarkit} vcf2table \\
+				${pedigree?"--pedigree \"${pedigree}\"":""} \\ 
 				--format html \\
 				--no-html-header  > TMP/footer.html
 fi
@@ -452,15 +508,18 @@ input:
 	tuple val(meta ),path("PAGES/*")
 	tuple val(meta2),path("ROWS/*")
 	tuple val(meta3),path("BAMS/*")
+	tuple val(meta4),path("VCFS/*")
 output:
 	tuple val(meta),path("*.zip"),emit:zip
 	path("versions.yml"),emit:versions
 script:
 	def prefix=task.ext.prefix?:"archive"
 """
-mkdir -p archive/pages archive/bams
+mkdir -p archive/pages archive/bams archive/vcfs
 
 cp -v BAMS/*.bam  archive/bams || true
+cp -v VCFS/*.vcf.gz  VCFS/*.html VCF/*.txt archive/vcfs || true
+
 
 cat << EOF > archive/index.html
 <!DOCTYPE html>
@@ -508,7 +567,6 @@ output:
 	path("versions.yml"),emit:versions
 script:
 	def prefix = task.ext.prefix?:"${meta.id}.minibam"
-	def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g  -XX:-UsePerfData -Djava.io.tmpdir=TMP"
 	def extend =  task.ext.extend?:150
 """
 hostname 1>&2
@@ -526,6 +584,42 @@ bedtools slop -b ${extend} -g ${fai} -i TMP/jeter.bed |\\
 samtools view --reference ${fasta} --threads ${task.cpus} -L TMP/jeter2.bed -M -o TMP/jeter.bam "${bam}"
 
 mv TMP/jeter.bam "${prefix}.bam"
+
+touch versions.yml
+"""
+}
+
+
+process MAKE_MINIVCF {
+tag "${meta.id}"
+label "process_single"
+conda "${moduleDir}/../../conda/bioinfo.01.yml"
+afterScript "rm -rf TMP"
+input:
+	
+	tuple val(meta ),path(vcf),path(tbi),val(beds)
+output:
+	tuple val(meta),path("*.vcf.gz"),emit:vcf
+	path("versions.yml"),emit:versions
+script:
+	def prefix = task.ext.prefix?:"${meta.id}.minivcf"
+	def extend =  task.ext.extend?:10
+"""
+hostname 1>&2
+mkdir -p TMP
+
+cat << EOF > TMP/jeter.bed
+${beds.join("\n")}
+EOF
+
+
+awk -F '\t' '{OFS="\t";B=int(\$2)-${extend};E=int(\$3)+${extend};if(B<0) B=0; printf("%s\t%d\t%d\\n",\$1,B,E);}' TMP/jeter.bed |\\
+	sort -t '\t' -k1,1 -k2,2   |\\
+	bedtools merge > TMP/jeter2.bed
+
+bcftools view --threads ${task.cpus} --regions-file TMP/jeter2.bed -O z9 -o TMP/jeter.vcf.gz "${bam}"
+
+mv TMP/jeter.vcf.gz "${prefix}.vcf.gz"
 
 touch versions.yml
 """
