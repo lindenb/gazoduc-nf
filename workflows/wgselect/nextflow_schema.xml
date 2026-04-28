@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="wgselect"  xmlns:xi="http://www.w3.org/2001/XInclude">
+<description>Filter VCF file for common, low qualoty variants</description>
+
+<params>
+    <section name="input/output">
+        <xi:include href="../../src/xml/metadata.xml" xpointer="xpointer(/metadata/param[@id='fasta'])"/>
+        <xi:include href="../../src/xml/metadata.xml" xpointer="xpointer(/metadata/param[@id='prefix'])"/>
+        <xi:include href="../../src/xml/metadata.xml" xpointer="xpointer(/metadata/param[@id='help'])"/>
+        <xi:include href="../../src/xml/metadata.xml" xpointer="xpointer(/metadata/param[@id='outdir'])"/>
+        <xi:include href="../../src/xml/metadata.xml" xpointer="xpointer(/metadata/param[@id='vcf1'])"/>
+    </section>
+    <section name="Filtering">
+        <param name="with_alphamissense">
+            <description>Add alphamissense annotation</description>
+            <type>boolean</type>
+            <default>false</default>
+        </param>
+
+         <param name="alphamissense_treshold">
+            <description>Discard variant where alphamissense score is lower than 'x'.</description>
+            <type>double</type>
+            <default>-1</default>
+        </param>
+
+        <xi:include href="../../src/xml/metadata.xml" xpointer="xpointer(/metadata/param[@id='soacn1'])"/> 
+
+    </section>
+</params>
+</schema>

@@ -44,7 +44,7 @@ workflow {
 	def multiqc = Channel.empty()
 
 
-	def pedigree = [[id:"pedigree"],(isBlank(params.pedigree)?file("${params.pedigree}"):([]))];
+	def pedigree = [[id:"pedigree"],(isBlank(params.pedigree)?([]):file("${params.pedigree}"))];
 	
 	if(params.json==null) {
 		log.error("undefined --json");
@@ -307,9 +307,9 @@ workflow {
 		MAKE_MINIVCF(
 			minivcf_ch
 			.filter{meta->!isBlank(meta.vcf)}
-			.map{meta->[[id:removeCommonSuffixes(file("${meta.vcf}"))], file("${meta.vcf}"), file("${meta.vcf}${meta.vcf.endsWith(".bcf")?".csi":".tbi"}"), "${meta.contig}\t${(meta.start as int)-1}\t${meta.end}" ]}
+			.map{meta->[[id:removeCommonSuffixes(file("${meta.vcf}").name)], file("${meta.vcf}"), file("${meta.vcf}${meta.vcf.endsWith(".bcf")?".csi":".tbi"}"), "${meta.contig}\t${(meta.start as int)-1}\t${meta.end}" ]}
 			.groupTuple()
-			.map{meta,vcfs,tbis,beds->[meta,bams.sort()[0],vcfs.sort()[0],tbis.sort()[0],beds.sort()]}
+			.map{meta,vcfs,tbis,beds->[meta,vcfs.sort()[0],tbis.sort()[0],beds.sort()]}
 			)
 		versions = versions.mix(MAKE_MINIVCF.out.versions)
 		minivcf_ch = MAKE_MINIVCF.out.vcf
@@ -467,7 +467,7 @@ if ${vcf?true:false}
 then
 	bcftools view --regions "${meta.contig}:${meta.start}-${meta.end}" "${vcf}" |\\
 			${jvarkit} vcf2table \\
-				${pedigree?"--pedigree \"${pedigree}\"":""} \\ 
+				${pedigree?"--pedigree \"${pedigree}\"":""} \\
 				--format html \\
 				--no-html-header  > TMP/footer.html
 fi
@@ -484,7 +484,7 @@ mv TMP/jeter2.html ${prefix}.report.html
 
 cat << EOF > ${prefix}.row.html
 <tr>
-	<td><a href="pages/${prefix}.report.html"></a></td>
+	<td><a href="pages/${prefix}.report.html"><code>${meta.contig}:${meta.start}-${meta.end}</code></a></td>
 	<td><![CDATA[${meta.title}]]></td>
 	<td><![CDATA[${meta.description}]]></td>
 </tr>
@@ -523,9 +523,12 @@ cp -v VCFS/*.vcf.gz  VCFS/*.html VCF/*.txt archive/vcfs || true
 
 cat << EOF > archive/index.html
 <!DOCTYPE html>
-<html><head><meta charset=\\"UTF-8\\"><title>${prefix}: IGV reports</title></head>
+<html><head><meta charset="UTF-8"><title>${prefix}: IGV reports</title></head>
 <body>
 <table>
+ <thead>
+	<tr><th>PAGE</th><th>title</th><th>Comment</th></tr>
+ </thead>
  <tbody>
 EOF
 
@@ -578,7 +581,7 @@ EOF
 
 
 bedtools slop -b ${extend} -g ${fai} -i TMP/jeter.bed |\\
-	sort -t '\t' -k1,1 -k2,2   |\\
+	sort -t '\t' -k1,1 -k2,2n   |\\
 	bedtools merge > TMP/jeter2.bed
 
 samtools view --reference ${fasta} --threads ${task.cpus} -L TMP/jeter2.bed -M -o TMP/jeter.bam "${bam}"
@@ -614,10 +617,10 @@ EOF
 
 
 awk -F '\t' '{OFS="\t";B=int(\$2)-${extend};E=int(\$3)+${extend};if(B<0) B=0; printf("%s\t%d\t%d\\n",\$1,B,E);}' TMP/jeter.bed |\\
-	sort -t '\t' -k1,1 -k2,2   |\\
+	sort -t '\t' -k1,1 -k2,2n   |\\
 	bedtools merge > TMP/jeter2.bed
 
-bcftools view --threads ${task.cpus} --regions-file TMP/jeter2.bed -O z9 -o TMP/jeter.vcf.gz "${bam}"
+bcftools view --threads ${task.cpus} --regions-file TMP/jeter2.bed -O z9 -o TMP/jeter.vcf.gz "${vcf}"
 
 mv TMP/jeter.vcf.gz "${prefix}.vcf.gz"
 
