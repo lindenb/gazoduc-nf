@@ -22,12 +22,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include {SAMTOOLS_DICT         } from '../../../modules/samtools/dict'
-include {SAMTOOLS_FAIDX        } from '../../../modules/samtools/faidx'
-include {FAI2BED               } from '../../../modules/samtools/fai2bed'
-include {SCATTER_TO_BED        } from '../../../subworkflows/gatk/scatterintervals2bed'
-include {BEDTOOLS_COMPLEMENT   } from '../../../modules/bedtools/complement'
-include {k1_signature          } from '../../../modules/utils/k1.nf'
+include { SAMTOOLS_DICT         } from '../../../modules/samtools/dict'
+include { SAMTOOLS_FAIDX        } from '../../../modules/samtools/faidx'
+include { FAI2BED               } from '../../../modules/samtools/fai2bed'
+include { SCATTER_TO_BED        } from '../../../subworkflows/gatk/scatterintervals2bed'
+include { BEDTOOLS_COMPLEMENT   } from '../../../modules/bedtools/complement'
+include { FAI_TO_BUILD          } from '../../../modules/samtools/fai2build'
 
 /**
  * from a FASTA Channel, create fai, dict, scatter (bed for ACGT bases only )
@@ -60,6 +60,7 @@ main:
 	versions = versions.mix(FAI_TO_BUILD.out.versions)
 
 	build_ch  = FAI_TO_BUILD.out.csv
+		.map{meta,f->f}
 		.splitCsv(header:true,sep:',')
 		.map{[it.id,it]}
 
@@ -147,53 +148,3 @@ emit:
 	complement_bed
 }
 
-process FAI_TO_BUILD {
-label "process_single"
-tag "${meta.id} ${fai.name}"
-conda "${moduleDir}/../../../conda/bioinfo.02.yml"
-afterScript "rm -rf TMP"
-input:
-	tuple val(meta),path(fai)
-output:
-	path("*.csv"),emit:csv
-	path("versions.yml"),emit:versions
-script:	
-	def k1 = k1_signature()
-    def prefix = task.ext.prefix?:"${meta.id}"
-"""
-mkdir -p TMP
-
-echo "id"          > TMP/jeter1.txt
-echo "${meta.id}"  > TMP/jeter2.txt
-
-echo "ucsc_name" >> TMP/jeter1.txt
-
-cat << EOF | sort -t '\t' -k1,1 > TMP/jeter.a
-1:${k1.hg19}\thg19\t9606
-1:${k1.hg38}\thg38\t9606
-1:${k1.canFam3}\tcanFam3\t9612
-1:${k1.canFam4}\tcanFam4\t9612
-RF01:3302\trotavirus_rf\t10912
-EOF
-
-awk -F '\t' '{printf("%s:%s\\n",\$1,\$2);}' '${fai}' |\\
-	sed 's/^chr//' |\\
-	sort -t '\t' -k1,1 -T TMP > TMP/jeter.b
-
-join -t '\t' -1 1 -2 1 -o 1.2 TMP/jeter.a TMP/jeter.b |\\
-	awk -F '\t' 'BEGIN {B="undefined"} {B=\$1;} END {printf("%s\\n",B);}' >> TMP/jeter2.txt
-
-echo "taxon_id" >> TMP/jeter1.txt
-join -t '\t' -1 1 -2 1 -o 1.3 TMP/jeter.a TMP/jeter.b |\\
-	awk -F '\t' 'BEGIN {B=""} {B=\$1;} END {printf("%s\\n",B);}' >> TMP/jeter2.txt
-
-echo "chr_prefix" >> TMP/jeter1.txt
-awk -F '\t' 'BEGIN {B="false"} /^chr/{B="true";} END {printf("%s\\n",B);}' '${fai}' >> TMP/jeter2.txt
-
-paste -sd, TMP/jeter1.txt >  TMP/samplesheet.csv
-paste -sd, TMP/jeter2.txt >> TMP/samplesheet.csv
-
-mv TMP/samplesheet.csv "${prefix}.samplesheet.csv"
-touch versions.yml
-"""
-}

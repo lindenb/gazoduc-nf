@@ -25,246 +25,290 @@ SOFTWARE.
 nextflow.enable.dsl=2
 
 
-include { dumpParams;runOnComplete         } from '../../modules/utils/functions.nf'
+include {  runOnComplete                   } from '../../modules/utils/functions.nf'
+include {  parseBoolean                   } from '../../modules/utils/functions.nf'
+include { isBlank                          } from '../../modules/utils/functions.nf'
+include { removeCommonSuffixes             } from '../../modules/utils/functions.nf'
 include { DOWNLOAD_CYTOBAND                } from '../../modules/ucsc/download.cytobands'
 include { DOWNLOAD_REFGENE                 } from '../../modules/ucsc/download.refgene'
-include { PREPARE_ONE_REFERENCE            } from '../../subworkflows/samtools/prepare.one.ref'
+include { FAI_TO_BUILD                     } from '../../modules/samtools/fai2build'
 
-if( params.help ) {
-    dumpParams(params);
-    exit 0
-}  else {
-    dumpParams(params);
-}
-
-def toLoc(def row) {
-	if(row.size()==1) {
-		}
-	else if(row.size()==2) {
-		return row;
-		}
-	}
 
 workflow {
-	 def metadata = [
-		id : file(params.fasta).simpleName,
-		name: file(params.fasta).simpleName
-	 	]
-	PREPARE_ONE_REFERENCE(
-			metadata.plus(
-				skip_scatter : true
-				),
-			Channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
-			)
-  	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
+	def metadata = [id : "igv_report"]
+	def versions = Channel.empty()
+	def multiqc = Channel.empty()
 
-	 
-	bams_ch = Channel.fromPath(params.samplesheet).
-		splitCsv(sep:',',header:true).
 	
-	input_ch = Channel.fromPath(params.input).
-		splitCsv(sep:',',header:true).
+	if(params.json==null) {
+		log.error("undefined --json");
+		System.exit(-1);
+		}
 	
-	ch1 = bams_ch.combine(input_ch)
-		.filter{meta1,meta2->meta1.sample==meta2.sample}
-		.map{meta1,meta2->meta1.plus(meta2)}
-		.map{meta->{
-			def contig = meta.contig;
-			def start = meta.start;
-			def end = meta.end;
-			return [
-				[id:"${contig}_${start}_${end}",contig:"${contig}",start:(start as int),end:(end as int)],
-				[file(meta.bam),file(meta,bai)]
-				]
+	bams_ch = Channel.empty()
+	if(params.samplesheet!=null) {
+		bams_ch  = Channel.fromPath(params.samplesheet)
+			.splitCsv(header:true,sep:',')
+			.map{row->{
+				if(isBlank(row.bam)) {
+					throw new IllegalArgumentException("property 'bam' missing in ${params.samplesheet} : ${row}");
+					}
+				def bai = row.bai
+				if(isBlank(bai)) {
+					bai = "${row.bam}${row.bam.endsWith(".cram")?".crai":".bai"}";
+					}
+				def sample = row.sample
+				if(isBlank(sample)) {
+					sample = row.id
+					if(isBlank(sample)) {
+						sample = removeCommonSuffixes(file(row.bam).name);
+						}
+					}
+				
+				def id = row.id
+				if(isBlank(id)) {
+					id = "${row}".md5();
+					}
+				return [id:"${id}",sample:"${sample}",bam:"${row.bam}",bai:"${bai}"];
+				}
+			}.collect()
+		}
+
+	dispatch1 = Channel.fromPath(params.json)
+		.splitJson()
+		.map{obj1->{
+			def obj = obj1.clone();
+			// check object contains fasya
+			if(isBlank(obj.fasta)) {
+				if(isBlank(params.fasta)) {
+					throw new IllegalArgumentException("undefined '--fasta' ");
+					}
+				obj.fasta = "${params.fasta}"
+				log.warn("missing property 'fasta' in ${obj} , using default ${params.fasta}");
+				}
+			obj.fasta_id = file(params.fasta).toRealPath().toString().md5();
+
+			if(isBlank(obj.fai)) {
+				obj.fai = "${obj.fasta}.fai"
+				}
+			if(isBlank(obj.dict)) {
+				obj.dict = "${file(obj.fasta).getParent()}/${file(obj.fasta).getBaseName()}.dict";
+				}
+			
+			if(!isBlank(obj.interval)) {
+				def tokens = "${obj.interval}".split(":");
+				if(tokens.size()!=2)  throw new IllegalArgumentException("property 'interval' should contain a colon ${obj}");
+				obj.contig = "${tokens[0]}";
+				tokens = "${tokens[1]}".split("[\\-]");
+				if(tokens.size()==1) {
+					obj.start = (tokens[0] as int);
+					obj.end = obj.start;
+					}
+				else if(tokens.size()==2) {
+					obj.start = (tokens[0] as int);
+					obj.end = (tokens[1] as int);
+					}
+				else
+					{
+ 					throw new IllegalArgumentException("multiple hyphen in interal of ${obj}");
+					}
+				}
+
+			if(isBlank(obj.contig)) {
+				throw new IllegalArgumentException("undefined property 'contig' in ${obj} ");
+				}
+				
+			if(obj.position!=null && obj.start==null && obj.end==null) {
+				if(!(obj.position instanceof Number)) throw new IllegalArgumentException("property 'position' is not a number ");
+				obj.start = obj.position;
+				obj.end = obj.position;
+				}
+			else if(obj.position==null && obj.start!=null && obj.end!=null) {
+				if(!(obj.start instanceof Number)) throw new IllegalArgumentException("property 'start' is not a number in ${obj}");
+				if(!(obj.end instanceof Number)) throw new IllegalArgumentException("property 'end' is not a number in ${obj}");
+				if(obj.start> obj.end) throw new IllegalArgumentException("property 'start'> 'end' in ${obj}");
+				}
+			else 
+				{
+				throw new IllegalArgumentException("need 'position' or start/end in ${obj} ");
+				}
+
+			if(obj.interval==null) {
+				obj.id = "${obj.contig}:${obj.start}-${obj.end}"
+				}
+
+			if(isBlank(obj.title)) {
+				obj.title="${obj.interval}"
+				}
+			if(isBlank(obj.description)) {
+				obj.description="${obj.interval}"
+				}
+
+			if(isBlank(obj.id)) {
+				obj.id = "${obj}".md5();
+				}
+
+			if(obj.flanking==null) {
+				obj.flanking  = "${params.flanking}"
+				}
+
+			if(obj.info_columns==null) {
+				obj.info_columns = "${params.info_columns}"
+				}
+
+			return obj;
+			}}
+			.branch{row->
+					with_bam : row.bams!=null && (row.bams instanceof List) && row.bams.size()>1
+					without_bam : true
+				}
+
+		targets_ch = dispatch1.without_bam.map{obj->{
+			if(params.samplesheet==null) throw new IllegalArgumentException("--samplesheet is undefined and there is no property 'bams' in ${obj}");
+			return obj;
+			}}.combine(bams_ch.map{files->[files]}) //protect from combine
+			.map{obj,array->obj.plus(bams:array)}
+			.mix(dispatch1.with_bam)
+			
+
+		targets_ch = targets_ch.map{obj1->
+			def obj = obj1.clone();
+			if(obj.bams==null) throw new IllegalArgumentException("missing property 'bams' in ${obj} ");
+			if(!(obj.bams instanceof List)) throw new IllegalArgumentException("'bams' is not an instance of List in ${obj} ");
+			def i=0;
+			for(i=0;i< obj.bams.size();i++) {
+				def bam_i = obj.bams[i];
+				if(!(bam_i instanceof Map)) throw new IllegalArgumentException("'${bam_i}' is not an instance of Map in ${obj} ");
+				if(isBlank(bam_i.bam)) throw new IllegalArgumentException("property 'bam' is missing in ${bam_i} ");
+				if(isBlank(bam_i.bai)) {
+					bam_i.bai = "${bam_i.bam}${bam_i.bam.endsWith(".cram")?".crai":".bai"}";
+					}
+				
+				if(isBlank(bam_i.sample)) {
+					bam_i.sample = removeCommonSuffixes(file(bam_i.bam).name);
+					}
+				if(isBlank(bam_i.id)) {
+					bam_i.id = bam_i.sample;
+					}
+				}
+			return obj;
 			}
-		.groupTuple()
-		.map{meta,files->[meta,files.flatten().sort()]}
+		
 
-	/*
-      FIND_COVERAGE_AT_LOC(
-			PREPARE_ONE_REFERENCE.out.fasta,
-			PREPARE_ONE_REFERENCE.out.fai,
-			PREPARE_ONE_REFERENCE.out.dict,
-			bams_ch.map{meta->[file(meta.bam),file(meta.bai)]}
-				.flatMap()
-				.collect()
-				.map{files->[[id:"bams"],files.sort()]},
-			ch1.map{meta,f->meta}.unique()
-			)
-		ch2 = MERGE_COVERAGE_AT_LOC(file(params.sample2collection), FIND_COVERAGE_AT_LOC.out.tsv)
-		*/
+		minibam_ch = targets_ch
+		
+		
+
+		all_references = targets_ch
+			.map{obj->[obj.fasta_id,file(obj.fasta),file(obj.fai),file(obj.dict)]}
+			.groupTuple()
+			.map{ref_id,fastas,fais,dicts->[[id:ref_id,fasta_id:ref_id],fastas.sort()[0],fais.sort()[0],dicts.sort()[0]]}
+
+		FAI_TO_BUILD(all_references.map{meta,_fasta,fai,_dict->[meta,fai]})
+		versions = versions.mix(FAI_TO_BUILD.out.versions)
+		
+	
+
+		all_references = FAI_TO_BUILD.out.csv
+			.splitCsv(header:true,sep:',')
+			.join(all_references)
+			.map{meta,row,fasta,fai,dict->[row.plus(meta),fasta,fai,dict]}
+
+		all_references
+			.combine(targets_ch) 
+			.filter{meta,fasta,fai,dict, json_obj->[]}
 
 		
-		DOWNLOAD_CYTOBAND(
-			PREPARE_ONE_REFERENCE.out.fasta,
-			PREPARE_ONE_REFERENCE.out.fai,
-			PREPARE_ONE_REFERENCE.out.dict
-			)
-		DOWNLOAD_REFGENE(
-			PREPARE_ONE_REFERENCE.out.fasta,
-			PREPARE_ONE_REFERENCE.out.fai,
-			PREPARE_ONE_REFERENCE.out.dict
-			)
 
-		APPLY_IGVREPORT(
-			PREPARE_ONE_REFERENCE.out.fasta,
-			PREPARE_ONE_REFERENCE.out.fai,
-			PREPARE_ONE_REFERENCE.out.dict,
-			DOWNLOAD_CYTOBAND.out.bed,
-			DOWNLOAD_REFGENE.out.bed,
-			ch4
-			)
+
+		DOWNLOAD_CYTOBAND(all_references.map{meta,_fasta,_fai,dict->[meta,dict]})
+		versions = versions.mix(DOWNLOAD_CYTOBAND.out.versions)
 		
-		ch5 = report_ch.output.map{[[it[0],it[1]],it[2]]}.
-			mix(ch2.output.map{[[it[0][0],it[0][1]],it[2]]}).
-			groupTuple().
-			map{[it[0][0],it[0][1],it[1].sort()]}
+		DOWNLOAD_REFGENE(all_references.map{meta,_fasta,_fai,dict->[meta,dict]})
+		versions = versions.mix(DOWNLOAD_REFGENE.out.versions)
 
-		ch6 = MAKE_DIRECTORY(ch5)
 
-		ZIPIT(ch6.output.collect(),ch6.tsv.collect())
+		targets_ch  = targets_ch
+			.combine(DOWNLOAD_CYTOBAND.out.tabix)
+			.filter{meta1,meta2,tabix1,tbi1->meta1.fasta_id==meta2.fasta_id}
+			.combine(DOWNLOAD_REFGENE.out.tabix)
+			.filter{meta1,meta2,tabix1,tbi1,meta3,tabix2,tbi2->meta1.fasta_id==meta3.fasta_id}
+			.multiMap{meta1,meta2,tabix1,tbi1,meta3,tabix2,tbi2->
+				fasta: [[id:meta1.fasta_id,ucsc_name: meta1.ucsc_name],file(meta1.fasta)]
+				fai: [[id:meta1.fasta_id,ucsc_name: meta1.ucsc_name],file(meta1.fai)]
+				dict: [[id:meta1.fasta_id,ucsc_name: meta1.ucsc_name],file(meta1.dict)]
+				cytobands : [meta2, tabix1]
+				refgene : [meta3, tabix2]
+				bams: [meta1.findAll{k,v->!k.matches("(bams|vcf|fasta|fai|dict)")}, meta1.bams.collect{O->file(O.bam)},meta1.bams.collect{O->file(O.bai)}]
+				vcf:[[id:meta1.id], (isBlank(meta1.vcf)?([]):file("${meta1.vcf}")), (isBlank(meta1.vcf)?([]):file("${meta1.vcf}${meta1.vcf.endsWith(".bcf")?".csi":".tbi"}"))]
+				}
+			
+		
+
+	
+	APPLY_IGVREPORT(
+		targets_ch.fasta,
+		targets_ch.fai,
+		targets_ch.dict,
+		targets_ch.cytobands,
+		targets_ch.refgene,
+		targets_ch.vcf,
+		targets_ch.bams
+		)
+	versions = versions.mix(APPLY_IGVREPORT.out.versions)
+	
+	
+	if(parseBoolean(params.with_minibam)) {
+			dispatch2_ch = minibam_ch
+				.flatMap{meta->
+					def i=0;
+					def L=[];
+					for(i=0;i< meta.bams.size();i++) {
+						def sam = meta.bams[i];
+						def row = [[id:sam.sample, fasta_id:meta.fasta_id],file(sam.bam),file(sam.bai),file(meta.fasta),file(meta.fai),"${meta.contig}\t${(meta.start as int)-1}\t${meta.end}"];
+						L.add(row);
+						}
+					return L;
+					}
+				.groupTuple()
+				.map{meta,bams,bais,fastas,fais,beds->[meta,bams.sort()[0],bais.sort()[0],fastas.sort()[0],fais.sort()[0],beds.sort()]}
+				.multiMap{meta,bam,bai,fasta,fai,beds->
+					fasta: [[id:"fasta"],fasta]
+					fai: [[id:"fai"],fai]
+					bam: [meta,bam,bai]
+					bed: [[id:"bed"],beds]
+					}
+			MAKE_MINIBAM(
+				dispatch2_ch.fasta,
+				dispatch2_ch.fai,
+				dispatch2_ch.bam,
+				dispatch2_ch.bed
+				)
+			versions = versions.mix(MAKE_MINIBAM.out.versions)
+			minibams_ch = MAKE_MINIBAM.out.bam
+			}
+	else	
+		{
+			minibams_ch =  Channel.empty()
+		}
+
+
+
+	ZIPIT(
+			APPLY_IGVREPORT.out.html.map{meta,f->f}.collect().map{files->[[id:"pages"],files.sort()]},
+			APPLY_IGVREPORT.out.row.map{meta,f->f}.collect().map{files->[[id:"rows"],files.sort()]},
+			minibams_ch.map{meta,f->f}.collect().map{files->[[id:"bams"],files.sort()]}
+		)
+	versions = versions.mix(ZIPIT.out.versions)
 
 	}
 
 runOnComplete(workflow)
 
 
-process FIND_COVERAGE_AT_LOC {
-label "process_single"
-tag "${meta.id}"
-afterScript "rm -rf TMP"
-conda "${moduleDir}/../../conda/bioinfo.01.yml"
-input:
-	tuple val(meta1),path(fasta)
-	tuple val(meta2),path(fai)
-	tuple val(meta3),path(dict)
-	tuple val(meta4),path("BAMS/*")
-	val(meta)
-output:
-	tuple val(meta),path("*.tsv"),emit:tsv
-script:
-	def prefix = task.ext.prefix?:meta.id;
-"""
-mkdir -p TMP
-find BAMS -name "*.bam" -o -name "*.cram" | sort -V > TMP/jeter.list
-
-
-jvarkit -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP findallcoverageatposition -p "${meta.contig}:${meta.start}" -R ${fasta}  < TMP/jeter.list > TMP/jeter.tsv
-mv TMP/jeter.tsv "${prefix}.tsv"
-"""
-}
-
-process MERGE_COVERAGE_AT_LOC {
-label "process_single"
-tag "${key[0]}:${key[1]}"
-afterScript "rm -rf TMP"
-conda "${moduleDir}/../../conda/bioinfo.01.yml"
-input:
-	path(sample2collection)
-	tuple val(key),path("COV/*")
-output:
-	tuple val(key),path("pages.tsv"),path("index.html"),emit:output
-script:
-	def contig = key[0];
-	def pos = key[1];
-	def per_page=20
-	def max_score_0 = params.max_score_0?:-1;
-"""
-mkdir -p TMP
-export LC_ALL=C
-
-find COV -type l -name "*.tsv" -exec cat '{}' ';' 2> /dev/null |\\
-	grep "#" -m1 > TMP/merged.tsv
-
-find COV -type l -name "*.tsv" -exec cat '{}' ';' |\\
-	grep -v "#" |\\
-	sort -T TMP |\\
-	uniq |\\
-	sort -t \$'\\t' -k5,5  -T TMP >> TMP/merged.tsv
-
-head TMP/merged.tsv 1>&2
-
-echo -e "SAMPLE\tCollection" > TMP/groups.txt
-
-if ${sample2collection.name.contains(".")}
-then
-	sort -T TMP -t \$'\\t' -k1,1 '${sample2collection}' --unique >> TMP/groups.txt
-fi
-
-
-join --header \\
-	-o '1.1,1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.9,1.10,1.11,1.12,1.13,1.14,1.15,1.16,1.17,1.18,1.19,1.20,1.21,1.22,2.2' \\
-	-t \$'\\t' \\
-	-a 1 -1 5 -2 1 \\
-	-e undefined  TMP/merged.tsv TMP/groups.txt > TMP/joined.tsv
-
-mv TMP/joined.tsv TMP/merged.tsv
-
-NROWS=`tail -n +2 TMP/merged.tsv | wc -l`
-
-# order on the number of base that is NOT the reference
-# Z is the sum of the other bases
-# N0 is the number of samples with Z==0
-awk -F '\t' 'BEGIN {N0=0;} (NR==1) {print;next;} {Z=0;A=int(\$16);C=int(\$17);G=int(\$18);T=int(\$19);Z=A+C+G+T; if(\$4=="A") Z-=A; if(\$4=="C") Z-=C; if(\$4=="G") Z-=G; if(\$4=="T") Z-=T; if(Z==0) {N0++;if(${max_score_0}>-1 && N0 > ${max_score_0}) next;} printf("%d\t%s\\n",Z,\$0);}'  TMP/merged.tsv > TMP/jeter1.txt
-# save header 
-head -n1 TMP/jeter1.txt  >  TMP/jeter2.txt
-
-# sort on order in the first field
-tail -n +2  TMP/jeter1.txt |\\
-	LC_ALL=C sort -T TMP -t '\t' -k1,1nr -k6,6V | cut -f 2- >> TMP/jeter2.txt
-
-awk -F '\t' -vT=\${NROWS} '(NR==1) {printf("%s\tPAGE\tNPAGES\\n",\$0);next;} {printf("%s\t%d\t%d\\n",\$0,1+((NR-1)/${per_page}),1+(int(T)/${per_page}));}' TMP/jeter2.txt > TMP/merged2.tsv
-
-mv TMP/merged2.tsv TMP/merged.tsv
-
-
-cat << '__EOF__' > TMP/jeter.awk
-BEGIN {
-	printf("<!DOCTYPE html>\\n<html><head><meta charset=\\"UTF-8\\"><title>${contig}:${pos}</title></head><body><h1>${contig}:${pos}</h1><table border=\\"1\\">");
-	}
-
-NR == 1 {
-    printf("<thead><tr>");
-    printf("<th>Position</th>");
-    printf("<th>REF</th>");
-    printf("<th>Sample</th>");
-    printf("<th>Collection</th>");
-    printf("<th>DEPTH</th>");
-    printf("<th>A</th>");
-    printf("<th>C</th>");
-    printf("<th>G</th>");
-    printf("<th>T</th>");
-    printf("</tr></thead><tbody>\\n");
-}
-
-NR > 1 {
-    printf("<tr>");
-    printf("<td>%s:%s</td>",\$2,\$3);
-    printf("<td>%s</td>",\$4);
-    printf("<td><a href=\\"page%s.html\\">%s</a></td>",\$24,\$5);
-    printf("<td>%s</td>",\$23);
-    printf("<td>%s</td>",\$6);
-    printf("<td>%s</td>",\$16);
-    printf("<td>%s</td>",\$17);
-    printf("<td>%s</td>",\$18);
-    printf("<td>%s</td>",\$19);
-    printf("<tr>\\n");
-}
-
-END {
-	printf("</tbody></table></body></html>\\n");
-	}
-__EOF__
-
-tail -n +2 TMP/merged.tsv | cut -f1,24,25 > pages.tsv
-
-awk -f TMP/jeter.awk TMP/merged.tsv > index.html
-"""
-}
-
 
 process APPLY_IGVREPORT {
-tag "${contig}:${pos} page ${page}/${page_max} N=${bams.size()}"
+tag "${meta.interval}"
 label "process_single"
 conda "${moduleDir}/../../conda/igv-reports.yml"
 //afterScript "rm -rf TMP"
@@ -274,26 +318,31 @@ input:
 	tuple val(meta3),path(dict)
 	tuple val(meta4),path(cytoband)
 	tuple val(meta5),path(refgene)
-	tuple val(contig),val(pos),val(page),val(page_max),val(bams)
+	tuple val(meta6),path(vcf),path(vcfidx)
+	tuple val(meta ),path(bams),path(bai)
 output:
-	tuple val(contig),val(pos),path("page${page}.html"),emit:output
+	tuple val(meta),path("*.report.html"),emit:html
+	tuple val(meta),path("*.row.html"),emit:row
+	path("versions.yml"),emit:versions
 script:
-	def title = contig+"_"+pos
-	def refgene2 = refgene.find{it.name.endsWith(".txt.gz")}.join(" ")
-	def pagei = (page as int)
-	def page_maxi = (int)(page_max as double)
-        def navigation= "<a href=\"page"+(pagei==1?page_maxi:pagei-1)+".html\">[Previous]</a> " +
-		"<a href=\"index.html\">[Index]</a> " +
-		"<a href=\"page"+(pagei+1>page_maxi?1:pagei+1)+".html\">[Next]</a> "
+	def prefix = task.ext.prefix?:"${meta.id}"
+	def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g  -XX:-UsePerfData -Djava.io.tmpdir=TMP"
+	def jvarkit =  task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar "
+	def info_columns = task.ext.info_columns?:"${meta.info_columns}"
 """
 hostname 1>&2
 mkdir -p TMP
 
-echo "${contig}\t${(pos as int)-1}\t${pos}" > TMP/jeter.bed
+echo "${meta.contig}\t${(meta.start as int)-1}\t${meta.end}" > TMP/jeter.bed
 
 create_report TMP/jeter.bed  "${fasta}" \\
 	--ideogram "${cytoband}" \\
-	--tracks ${bams.join(" ")} ${refgene2} \\
+	--title "${meta.interval}" \\
+	--flanking "${meta.flanking}" \\
+	${isBlank(info_columns)?"":"--info-columns \"${info_columns}\""} \\
+	--tracks ${bams.join(" ")} \\
+	${refgene} \\
+	${vcf?"\"${vcf}\"":""} \\
 	--output TMP/jeter.html
 
 cat << '__EOF__' > TMP/jeter.xsl
@@ -306,17 +355,38 @@ cat << '__EOF__' > TMP/jeter.xsl
   </xsl:template>
 
   <xsl:template match="title[name(..)='head']">
-  <title>${contig}:${pos}</title>
+       <![CDATA[${meta.title}]]>
   </xsl:template>
    
   <xsl:template match="body[name(..)='html']">
   <body>
-  <h1>${contig}:${pos}</h1>
-  <div>${navigation}</div>
+  <div>
+  m4_sinclude(TMP/header.html)m4_dnl
+  </div>
   <xsl:apply-templates/>
-  <div>${navigation}</div>
+  <div id="vcf2table">
+  m4_sinclude(TMP/footer.html)m4_dnl
+  </div>
   </body>
   </xsl:template>
+  
+  <xsl:template match="style[name(..)='head']">
+        <xsl:copy>
+          <xsl:copy-of select="@*"/>
+          <xsl:apply-templates/>
+          <xsl:text>
+table.minimalistBlack { border: 1px solid #1F1F1F; text-align: left; border-collapse: collapse; }
+table.minimalistBlack td, table.minimalistBlack th { border: 1px solid #1F1F1F; padding: 5px 2px; }
+table.minimalistBlack tbody td { font-size: 13px; }
+table.minimalistBlack thead { background: #CFCFCF; background: -moz-linear-gradient(top, #dbdbdb 0%, #d3d3d3 66%, #CFCFCF 100%);background: -webkit-l
+inear-gradient(top, #dbdbdb 0%, #d3d3d3 66%, #CFCFCF 100%); background: linear-gradient(to bottom, #dbdbdb 0%, #d3d3d3 66%, #CFCFCF 100%); border-bot
+tom: 2px solid #000000; }
+table.minimalistBlack thead th { font-size: 15px; font-weight: bold; color: #000000; text-align: left; }
+table.minimalistBlack tfoot td { font-size: 14px; } 
+</xsl:text>
+        </xsl:copy>
+  </xsl:template>
+
 
   <xsl:template match="@*|node()">
         <xsl:copy>
@@ -328,56 +398,135 @@ cat << '__EOF__' > TMP/jeter.xsl
 </xsl:stylesheet>
 __EOF__
 
-xsltproc --html  TMP/jeter.xsl TMP/jeter.html  > TMP/jeter2.html
 
-mv -v TMP/jeter2.html ./page${page}.html
+
+cat << EOF >  TMP/header.html
+  <h1><![CDATA[${meta.interval}]]></h1>
+  <div><![CDATA[${meta.title}]]></div>
+  <div><![CDATA[${meta.description}]]></div>
+EOF
+
+
+
+if ${vcf?true:false}
+then
+	bcftools view --regions "${meta.contig}:${meta.start}-${meta.end}" "${vcf}" |\\
+			${jvarkit} vcf2table \\
+				--format html \\
+				--no-html-header  > TMP/footer.html
+fi
+
+cat << EOF >> TMP/footer.html
+<div>
+Generated on \$(date) by \${USER}.
+</div>
+EOF
+
+
+xsltproc --html  TMP/jeter.xsl TMP/jeter.html | m4 -P > TMP/jeter2.html
+mv TMP/jeter2.html ${prefix}.report.html
+
+cat << EOF > ${prefix}.row.html
+<tr>
+	<td><a href="pages/${prefix}.report.html"></a></td>
+	<td><![CDATA[${meta.title}]]></td>
+	<td><![CDATA[${meta.description}]]></td>
+</tr>
+EOF
+
+
+touch versions.yml
+"""
+stub:
+def prefix = task.ext.prefix?:"${meta.id}"
+"""
+touch version "${prefix}.html"
 """
 }
-process MAKE_DIRECTORY {
-tag "${contig}_${pos}"
-executor "local"
-input:
-	tuple val(contig),val(pos),path("HTML/*")
-output:
-	path("${contig}_${pos}"),emit:output
-	path("${contig}_${pos}.tsv"),emit:tsv
-script:
-	
-"""
-mkdir -p "${contig}_${pos}"
-cp  HTML/*.html "${contig}_${pos}/"
-echo "${contig}\t${pos}\t<tr><td><a href='${contig}_${pos}/index.html'>${contig}:${pos}</a></td></tr>" > ${contig}_${pos}.tsv
-"""
-}
-
 
 
 process ZIPIT {
-executor "local"
+tag "${meta.id}"
+label "process_single"
 input:
-	path("DIR/*")
-	path("HTML/*")
+	tuple val(meta ),path("PAGES/*")
+	tuple val(meta2),path("ROWS/*")
+	tuple val(meta3),path("BAMS/*")
 output:
-	path("archive.zip"),emit:output
+	tuple val(meta),path("*.zip"),emit:zip
+	path("versions.yml"),emit:versions
 script:
+	def prefix=task.ext.prefix?:"archive"
 """
-mkdir -p archive
+mkdir -p archive/pages archive/bams
 
-cat << EOF >> archive/index.html
+cp -v BAMS/*.bam  archive/bams || true
+
+cat << EOF > archive/index.html
 <!DOCTYPE html>
-<html><head><meta charset=\\"UTF-8\\"><title>${params.prefix?:""}IGV reports</title></head>
+<html><head><meta charset=\\"UTF-8\\"><title>${prefix}: IGV reports</title></head>
 <body>
 <table>
  <tbody>
 EOF
 
-cp -vr DIR/* archive/
+cp -vr PAGES/*.html archive/pages/
 
-find HTML -name "*.tsv" -exec cat '{}' ';' |\\
-	sort -t '\t' -k1,1V -k2,2n | cut -f3- >> archive/index.html
+find ROWS/ -name "*.html" |\\
+	LC_ALL=C sort -V |\\
+	while read H
+	do
+		cat "\${H}" >> archive/index.html
+	done
+
+
 
 echo "</tbody></table></body></html>" >> archive/index.html
 
-zip -9r archive.zip archive
+if ${prefix!="archive"}
+then
+	mv archive "${prefix}"
+fi
+
+zip -9r "${prefix}.zip" "${prefix}"
+touch versions.yml
+"""
+}
+
+process MAKE_MINIBAM {
+tag "${meta.id}"
+label "process_single"
+conda "${moduleDir}/../../conda/bioinfo.01.yml"
+afterScript "rm -rf TMP"
+input:
+	tuple val(meta1),path(fasta)
+	tuple val(meta2),path(fai)
+	tuple val(meta ),path(bam),path(bai)
+	tuple val(meta3),val(beds)
+output:
+	tuple val(meta),path("*.bam"),emit:bam
+	path("versions.yml"),emit:versions
+script:
+	def prefix = task.ext.prefix?:"${meta.id}.minibam"
+	def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g  -XX:-UsePerfData -Djava.io.tmpdir=TMP"
+	def extend =  task.ext.extend?:150
+"""
+hostname 1>&2
+mkdir -p TMP
+
+cat << EOF > TMP/jeter.bed
+${beds.join("\n")}
+EOF
+
+
+bedtools slop -b ${extend} -g ${fai} -i TMP/jeter.bed |\\
+	sort -t '\t' -k1,1 -k2,2   |\\
+	bedtools merge > TMP/jeter2.bed
+
+samtools view --reference ${fasta} --threads ${task.cpus} -L TMP/jeter2.bed -M -o TMP/jeter.bam "${bam}"
+
+mv TMP/jeter.bam "${prefix}.bam"
+
+touch versions.yml
 """
 }
