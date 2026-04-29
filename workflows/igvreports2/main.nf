@@ -140,7 +140,7 @@ workflow {
 				}
 
 			if(obj.interval==null) {
-				obj.id = "${obj.contig}:${obj.start}-${obj.end}"
+				obj.interval = "${obj.contig}:${obj.start}-${obj.end}"
 				}
 
 			if(isBlank(obj.title)) {
@@ -149,9 +149,8 @@ workflow {
 			if(isBlank(obj.description)) {
 				obj.description="${obj.interval}"
 				}
-
 			if(isBlank(obj.id)) {
-				obj.id = "${obj}".md5();
+				obj.id = "${obj.contig.replaceAll("[^A-Za-z0-9]+","_")}_${obj.start}_${obj.end}." + "${obj}".md5();
 				}
 
 			if(obj.flanking==null) {
@@ -168,6 +167,7 @@ workflow {
 
 			return obj;
 			}}
+			.filter{row->row.enabled==null || parseBoolean(row.enabled)}
 			.branch{row->
 					with_bam : row.bams!=null && (row.bams instanceof List) && row.bams.size()>1
 					without_bam : true
@@ -183,9 +183,13 @@ workflow {
 
 		targets_ch = targets_ch.map{obj1->
 			def obj = obj1.clone();
+
+
 			if(obj.bams==null) throw new IllegalArgumentException("missing property 'bams' in ${obj} ");
 			if(!(obj.bams instanceof List)) throw new IllegalArgumentException("'bams' is not an instance of List in ${obj} ");
 			def i=0;
+			/* if there is a regex, put the bam matching the regex in this new list */
+			def L = [];
 			for(i=0;i< obj.bams.size();i++) {
 				def bam_i = obj.bams[i];
 				if(!(bam_i instanceof Map)) throw new IllegalArgumentException("'${bam_i}' is not an instance of Map in ${obj} ");
@@ -200,10 +204,20 @@ workflow {
 				if(isBlank(bam_i.id)) {
 					bam_i.id = bam_i.sample;
 					}
+				if(!isBlank(obj.regex) && java.util.regex.Pattern.compile("${obj.regex}").matcher("${obj.bam}").find()) {
+					L.add(bam_i);
+					}
+				}
+			/** some bams where filtered by the regex */
+			if(!isBlank(obj.regex) && L.size()!= obj.bams.size()) {
+				if(L.isEmpty()) {
+					log.warn("No more valid bam in ${obj} regex ${obj.regex}.");
+					}
+				obj.bams = L;
 				}
 			return obj;
 			}
-		
+			.filter{obj->obj.bams.size()>0}	
 
 		minibam_ch = targets_ch
 		minivcf_ch = targets_ch
@@ -253,7 +267,6 @@ workflow {
 				bams: [meta1.findAll{k,v->!k.matches("(bams|vcf|fasta|fai|dict)")}, meta1.bams.collect{O->file(O.bam)},meta1.bams.collect{O->file(O.bai)}]
 				vcf:[[id:meta1.id], (isBlank(meta1.vcf)?([]):file("${meta1.vcf}")), (isBlank(meta1.vcf)?([]):file("${meta1.vcf}${meta1.vcf.endsWith(".bcf")?".csi":".tbi"}"))]
 				}
-
 	
 		APPLY_IGVREPORT(
 			targets_ch.fasta,
@@ -359,6 +372,71 @@ workflow {
 
 runOnComplete(workflow)
 
+process MAKE_IGV_SESSION {
+input:
+	tuple val(meta1),path(fasta)
+	tuple val(meta2),path(fai)
+	tuple val(meta3),path(dict)
+	tuple val(meta4),path(cytoband)
+	tuple val(meta5),path(refgene)
+	tuple val(meta6),path(vcf),path(vcfidx)
+	tuple val(meta7),path(pedigree)
+	tuple val(meta ),path(bams),path(bai)
+script:
+	def prefix = task.ext.prefix?:"${meta.id}.igv_session"
+"""
+cat << __EOF__ > ${prefix}.xml
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<Session genome="${fasta.toRealPath()}" locus="${meta.contig}:${meta.start}-${meta.end}" version="8">
+    <Resources>
+		${bams.collect{f->"<Resource path=\"${f.toRealPath()}\" type=\"\" />"}.join("\n")}
+        <Resource path="/LAB-DATA/GLiCID/projects/ITX/commun/PF/NTS-451_Dragen_Barc_HEARST/20260112PERRET/20260112PERRET_14CM3922/20260112PERRET_14CM3922.hard-filtered.vcf.gz" type="vcf"/>
+        <Resource path="/LAB-DATA/GLiCID/projects/ITX/commun/PF/NTS-440_NGS-WG_Barc_DAVD/analyse/DAVD_123095-CD28711/germline_seq/DAVD_123095-CD28711.cram" type="cram"/>
+        <Resource path="/LAB-DATA/GLiCID/projects/ITX/commun/PF/NTS-451_Dragen_Barc_HEARST/20260112PERRET/20260112PERRET_14CM3922/20260112PERRET_14CM3922.cram" type="cram"/>
+    </Resources>
+    <Panel height="49" name="DataPanel" width="1350">
+        <Track attributeKey="20260112PERRET_14CM3922.hard-filtered.vcf.gz" clazz="org.broad.igv.variant.VariantTrack" displayMode="EXPANDED" featureVisibilityWindow="100000" fontSize="10" groupByStrand="false" id="/LAB-DATA
+/GLiCID/projects/ITX/commun/PF/NTS-451_Dragen_Barc_HEARST/20260112PERRET/20260112PERRET_14CM3922/20260112PERRET_14CM3922.hard-filtered.vcf.gz" name="20260112PERRET_14CM3922.hard-filtered.vcf.gz" siteColorMode="ALLELE_FREQUE
+NCY" visible="true"/>
+    </Panel>
+    <Panel height="746" name="Panel1777416120989" width="1350">
+        <Track attributeKey="DAVD_123095-CD28711.cram Coverage" autoScale="true" clazz="org.broad.igv.sam.CoverageTrack" fontSize="10" id="/LAB-DATA/GLiCID/projects/ITX/commun/PF/NTS-440_NGS-WG_Barc_DAVD/analyse/DAVD_123095
+-CD28711/germline_seq/DAVD_123095-CD28711.cram_coverage" name="DAVD_123095-CD28711.cram Coverage" snpThreshold="0.2" visible="true">
+            <DataRange baseline="0.0" drawBaseline="true" flipAxis="false" maximum="30.0" minimum="0.0" type="LINEAR"/>
+        </Track>
+        <Track attributeKey="DAVD_123095-CD28711.cram Junctions" autoScale="true" clazz="org.broad.igv.sam.SpliceJunctionTrack" fontSize="10" groupByStrand="false" height="60" id="/LAB-DATA/GLiCID/projects/ITX/commun/PF/NTS
+-440_NGS-WG_Barc_DAVD/analyse/DAVD_123095-CD28711/germline_seq/DAVD_123095-CD28711.cram_junctions" maxdepth="1" name="DAVD_123095-CD28711.cram Junctions" visible="true"/>
+        <Track attributeKey="DAVD_123095-CD28711.cram" clazz="org.broad.igv.sam.AlignmentTrack" color="185,185,185" displayMode="EXPANDED" experimentType="OTHER" fontSize="10" id="/LAB-DATA/GLiCID/projects/ITX/commun/PF/NTS
+-440_NGS-WG_Barc_DAVD/analyse/DAVD_123095-CD28711/germline_seq/DAVD_123095-CD28711.cram" name="DAVD_123095-CD28711.cram" visible="true">
+            <RenderOptions duplicatesOption="FILTER"/>
+        </Track>
+    </Panel>
+    <Panel height="956" name="Panel1777416252216" width="1350">
+        <Track attributeKey="20260112PERRET_14CM3922.cram Coverage" autoScale="true" clazz="org.broad.igv.sam.CoverageTrack" fontSize="10" id="/LAB-DATA/GLiCID/projects/ITX/commun/PF/NTS-451_Dragen_Barc_HEARST/20260112PERRE
+T/20260112PERRET_14CM3922/20260112PERRET_14CM3922.cram_coverage" name="20260112PERRET_14CM3922.cram Coverage" snpThreshold="0.2" visible="true">
+            <DataRange baseline="0.0" drawBaseline="true" flipAxis="false" maximum="47.0" minimum="0.0" type="LINEAR"/>
+        </Track>
+        <Track attributeKey="20260112PERRET_14CM3922.cram Junctions" autoScale="true" clazz="org.broad.igv.sam.SpliceJunctionTrack" fontSize="10" groupByStrand="false" height="60" id="/LAB-DATA/GLiCID/projects/ITX/commun/PF
+/NTS-451_Dragen_Barc_HEARST/20260112PERRET/20260112PERRET_14CM3922/20260112PERRET_14CM3922.cram_junctions" maxdepth="1" name="20260112PERRET_14CM3922.cram Junctions" visible="true"/>
+        <Track attributeKey="20260112PERRET_14CM3922.cram" clazz="org.broad.igv.sam.AlignmentTrack" color="185,185,185" displayMode="EXPANDED" experimentType="OTHER" fontSize="10" id="/LAB-DATA/GLiCID/projects/ITX/commun/PF
+/NTS-451_Dragen_Barc_HEARST/20260112PERRET/20260112PERRET_14CM3922/20260112PERRET_14CM3922.cram" name="20260112PERRET_14CM3922.cram" visible="true">
+            <RenderOptions duplicatesOption="FILTER"/>
+        </Track>
+    </Panel>
+    <Panel height="22" name="FeaturePanel" width="1350">
+        <Track attributeKey="Reference sequence" clazz="org.broad.igv.track.SequenceTrack" fontSize="10" id="Reference sequence" name="Reference sequence" sequenceTranslationStrandValue="+" shouldShowTranslation="false" vis
+ible="true"/>
+    </Panel>
+    <PanelLayout dividerFractions="0.07786259541984733,0.3801526717557252,0.9587786259541985"/>
+    <HiddenAttributes>
+        <Attribute name="DATA FILE"/>
+        <Attribute name="DATA TYPE"/>
+        <Attribute name="NAME"/>
+    </HiddenAttributes>
+</Session>
+__EOF__
+"""
+}
 
 
 process APPLY_IGVREPORT {
@@ -410,7 +488,7 @@ cat << '__EOF__' > TMP/jeter.xsl
   </xsl:template>
 
   <xsl:template match="title[name(..)='head']">
-       <![CDATA[${meta.title}]]>
+       <![CDATA[[${meta.title}]]>
   </xsl:template>
    
   <xsl:template match="body[name(..)='html']">
@@ -456,16 +534,16 @@ __EOF__
 
 
 cat << EOF >  TMP/header.html
-  <h1><![CDATA[${meta.interval}]]></h1>
-  <div><![CDATA[${meta.title}]]></div>
-  <div><![CDATA[${meta.description}]]></div>
+  <h1>${meta.interval}</h1>
+  <div>${meta.title}</div>
+  <div>${meta.description}</div>
 EOF
 
 
 
 if ${vcf?true:false}
 then
-	bcftools view --regions "${meta.contig}:${meta.start}-${meta.end}" "${vcf}" |\\
+	bcftools view --regions "${meta.contig}:${meta.start}-${meta.end}" -i 'POS=${meta.start}' "${vcf}" |\\
 			${jvarkit} vcf2table \\
 				${pedigree?"--pedigree \"${pedigree}\"":""} \\
 				--format html \\
@@ -485,8 +563,8 @@ mv TMP/jeter2.html ${prefix}.report.html
 cat << EOF > ${prefix}.row.html
 <tr>
 	<td><a href="pages/${prefix}.report.html"><code>${meta.contig}:${meta.start}-${meta.end}</code></a></td>
-	<td><![CDATA[${meta.title}]]></td>
-	<td><![CDATA[${meta.description}]]></td>
+	<td>${meta.title}</td>
+	<td>${meta.description}</td>
 </tr>
 EOF
 
