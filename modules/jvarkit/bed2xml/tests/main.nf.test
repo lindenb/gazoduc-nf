@@ -3,7 +3,6 @@ nextflow_process {
     name "Test Process BED_TO_XML"
     script "modules/jvarkit/bed2xml/main.nf"
     process "BED_TO_XML"
-    // tag "gitlab_ci" TODO update when conda OK
     tag "modules"
     tag "modules/jvarkit"
     tag "modules/jvarkit/bed2xml"

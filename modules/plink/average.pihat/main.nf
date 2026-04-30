@@ -91,6 +91,9 @@ head(T1)
 # create a vector or unique groups
 groups <- unique(T1\$group_name)
 
+# make sure that the chart and the legend will use the very same order
+T1\$group_name <- factor(T1\$group_name, levels = groups)
+
 cols = rainbow(length(groups))
 ${format}("TMP/jeter.${format}",width = ${plot_size}, height = ${plot_size}, unit = "px")
 

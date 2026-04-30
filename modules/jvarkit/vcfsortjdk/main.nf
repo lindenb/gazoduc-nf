@@ -34,7 +34,7 @@ process JVARKIT_VCFSORTJDK {
 		tuple val(meta1 ),path(script_file) //optional pr define expression
 		tuple val(meta  ),path(vcf)
 	output:
-		tuple val(meta ),path("*.vcf.gz"),optional:true,emit:vcf
+		tuple val(meta ),path("*.vcf.gz"),emit:vcf
 		path("versions.yml"),emit:versions
 	script:
         def has_script_file = (script_file?true:false)
@@ -48,7 +48,7 @@ process JVARKIT_VCFSORTJDK {
         def args1 = task.ext.args1?:""
         def args2 = task.ext.args2?:""
         def args3 = task.ext.args3?:""
-        def prefix =  task.ext.prefix?:"${meta.id}.filterjdk"
+        def prefix =  task.ext.prefix?:"${meta.id}.sortjdk"
 	"""
 	mkdir -p TMP
 

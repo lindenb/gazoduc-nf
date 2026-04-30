@@ -12,13 +12,38 @@
 
 <xsl:template match="/">
 
-<xsl:apply-templates select="schema"/>
+<xsl:apply-templates select="schema|process"/>
 
 </xsl:template>
 
 <!-- ========================================================================================== -->
 <!-- ========================================================================================== -->
 <!-- ========================================================================================== -->
+<xsl:template match="process">
+<xsl:text># </xsl:text><xsl:apply-templates select="@name"/>
+<xsl:text>
+</xsl:text>
+<xsl:apply-templates select="description"/>
+<xsl:text>
+
+## INPUTS
+
+</xsl:text>
+<xsl:apply-templates select="input"/>
+<xsl:text>
+
+## OUTPUTS
+
+</xsl:text>
+<xsl:apply-templates select="output"/>
+<xsl:text>
+
+</xsl:text>
+</xsl:template>
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+
 
 <xsl:template match="schema">
 
