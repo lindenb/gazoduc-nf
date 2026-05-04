@@ -47,6 +47,7 @@ include { MULTIQC as MQC1                          } from '../../modules/multiqc
 include { MULTIQC as MQC2                          } from '../../modules/multiqc'
 include { JVARKIT_MULTIQCPOSTPROC                  } from '../../modules/jvarkit/multiqcpostproc'
 include { JVARKIT_VCF_FLATTEN                      } from '../../modules/jvarkit/vcfflatten'
+include { JVARKIT_VCFSTATS                         } from '../../modules/jvarkit/vcfstats'
 include { BCFTOOLS_CONTRAST                        } from '../../modules/bcftools/contrast'
 include { BCFTOOLS_QUERY as EXTRACT_TO_QQMAN       } from '../../modules/bcftools/query'
 include { BCFTOOLS_QUERY as BCFTOOLS_GET_METHOD    } from '../../modules/bcftools/query'
@@ -323,7 +324,13 @@ workflow {
 	versions = versions.mix(VCF_STATS_AFTER.out.versions)
 	multiqc = multiqc.mix(VCF_STATS_AFTER.out.multiqc)
 
-
+	
+	JVARKIT_VCFSTATS(
+		MAKE_PEDIGREE.out.sample2pop.ifEmpty([[id:"nogroup2sample"],[]]),
+		BCFTOOLS_CONCAT.out.vcf
+		)
+	versions = versions.mix(JVARKIT_VCFSTATS.out.versions)
+	multiqc = multiqc.mix(JVARKIT_VCFSTATS.out.json.flatMap{_meta,json->json}.map{json->[[id:"${json.name}"],json]})
 
 	MQC1(
 		[[id:"no_mqc_config"],[]],
