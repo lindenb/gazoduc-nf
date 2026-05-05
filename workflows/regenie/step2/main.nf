@@ -422,9 +422,9 @@ workflow {
 		/** convert SVG to pdf/png... */
 		BATIK(
 			metadata.plus(
-				with_pdf:true,
-				with_png:true,
-				with_jpg:false
+				with_pdf:parseBoolean(params.with_batik_pdf),
+				with_png:parseBoolean(params.with_batik_png),
+				with_jpg:parseBoolean(params.with_batik_jpg)
 				),
 			CIRCULAR_MANHATTAN.out.svg
 			)

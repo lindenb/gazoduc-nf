@@ -1,7 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="CALL_DELLY">
+<description>Call Structural variant with delly</description>
 <input>
+	<tuple>
+		<val name="meta1"/>
+		<path name="fasta"/>
+	</tuple>
+	<tuple>
+		<val name="meta2"/>
+		<path name="fai"/>
+	</tuple>
+	<tuple>
+		<val name="meta3"/>
+		<path name="exclude_bed"/>
+	</tuple>
+	<tuple>
+		<val name="meta4"/>
+		<path name="vcf"/>
+		<path name="vcf_idx"/>
+	</tuple>
+	<tuple>
+		<val name="meta"/>
+		<path name="bam"/>
+		<path name="bai"/>
+	</tuple>
 </input>
 <output>
 </output>

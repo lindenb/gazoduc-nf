@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="JVARKIT_VCF_TO_XLS">
+<description>Convert VCF to xls/ tab delimited </description>
 <input>
 </input>
 <output>
 </output>
+<tools>
+    <tool name="jvarkit"/>
+    <tool name="bcftools"/>
+</tools>
 </process>

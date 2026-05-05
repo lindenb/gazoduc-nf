@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="RMSK_DOWNLOAD">
+<description>Download reapeat masker bed from ucsc</description>
 <input>
 </input>
 <output>
 </output>
+<tools>
+    <tool name="jvarkit"/>
+    <tool name="curl"/>
+    <tool name="bedtools"/>
+</tools>
 </process>

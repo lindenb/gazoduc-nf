@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="JVARKIT_VCFFILTERJDK">
+<description>Filter a VCF using a java expression compiled at runtime.</description>
 <input>
 </input>
 <output>
 </output>
+<tools>
+    <tool name="jvarkit"/>
+    <tool name="bcftools"/>
+</tools>
 </process>

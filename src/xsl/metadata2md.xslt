@@ -29,16 +29,30 @@
 ## INPUTS
 
 </xsl:text>
-<xsl:apply-templates select="input"/>
+<xsl:apply-templates select="input" mode="input1"/>
 <xsl:text>
 
 ## OUTPUTS
 
 </xsl:text>
-<xsl:apply-templates select="output"/>
+<xsl:apply-templates select="output" mode="output1"/>
 <xsl:text>
 
+## TOOLS
+
 </xsl:text>
+
+<xsl:apply-templates select="tools" />
+
+
+<xsl:text>
+
+## Authors
+
+  * Pierre Lindenbaum PhD 
+
+</xsl:text>
+
 </xsl:template>
 <!-- ========================================================================================== -->
 <!-- ========================================================================================== -->
@@ -273,6 +287,110 @@ This documentation was generated on : </xsl:text>
 </xsl:choose>
 
 </xsl:template>
+
+
+
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<xsl:template match="tuple|val|path|stdout" mode="input1">
+<xsl:text>
+| Name | Type | Description | Pattern |
+|------|------|-------------|---------|
+</xsl:text>
+<xsl:apply-templates select="." mode="input2"/>
+
+<xsl:text>
+</xsl:text>
+</xsl:template>
+
+
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<xsl:template match="tuple|val|path|stdout" mode="output1">
+<xsl:text>
+| Name | Type | Description | Pattern |
+|------|------|-------------|---------|
+</xsl:text>
+<xsl:apply-templates select="." mode="input2"/>
+
+<xsl:text>
+</xsl:text>
+</xsl:template>
+
+
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+
+<xsl:template match="tuple" mode="input2">
+<xsl:apply-templates select="val|path|stdout" mode="input2"/>
+</xsl:template>
+
+
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+
+<xsl:template match="val" mode="input2">
+<xsl:text>| </xsl:text>
+<xsl:value-of select="@name"/>
+<xsl:text> | Map / metadata | </xsl:text>
+<xsl:value-of select="@description"/>
+<xsl:text>| `</xsl:text>
+<xsl:value-of select="@pattern"/>
+<xsl:text>` |
+</xsl:text>
+</xsl:template>
+
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+
+<xsl:template match="stdout" mode="input2">
+<xsl:text>| </xsl:text>
+<xsl:value-of select="@name"/>
+<xsl:text> | stdout | </xsl:text>
+<xsl:value-of select="@description"/>
+<xsl:text>| `</xsl:text>
+<xsl:value-of select="@pattern"/>
+<xsl:text>` |
+</xsl:text>
+</xsl:template>
+
+
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+
+<xsl:template match="path" mode="input2">
+<xsl:text>| </xsl:text>
+<xsl:value-of select="@name"/>
+<xsl:text> | path | </xsl:text>
+<xsl:value-of select="@description"/>
+<xsl:text>| `</xsl:text>
+<xsl:value-of select="@pattern"/>
+<xsl:text>` |
+</xsl:text>
+</xsl:template>
+
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+<!-- ========================================================================================== -->
+
+<xsl:template match="tools">
+<xsl:apply-templates select="tool"/>
+</xsl:template>
+
+<xsl:template match="tool">
+<xsl:text>  * </xsl:text>
+<xsl:value-of select="@name"/>
+<xsl:text>
+</xsl:text>
+</xsl:template>
+
+
 
 
 </xsl:stylesheet>

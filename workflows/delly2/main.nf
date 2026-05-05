@@ -29,7 +29,7 @@ include { parseBoolean                             } from '../../modules/utils/f
 include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref'
 include { META_TO_PED                              } from '../../subworkflows/pedigree/meta2ped'
 include { MULTIQC                                  } from '../../subworkflows/multiqc'
-include { META_TO_BAMS                             } from '../../subworkflows/samtools/meta2bams1'
+include { META_TO_BAMS                             } from '../../subworkflows/samtools/meta2bams2'
 include { DELLY                                    } from '../../subworkflows/delly2'
 include { runOnComplete                            } from '../../modules/utils/functions.nf'
 include { READ_SAMPLESHEET                         } from '../../subworkflows/nf/read_samplesheet'
@@ -77,6 +77,7 @@ workflow {
   			metadata ,
 			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
+			PREPARE_ONE_REFERENCE.out.dict,
   			READ_SAMPLESHEET.out.samplesheet
   			)
   		versions = versions.mix(META_TO_BAMS.out.versions)

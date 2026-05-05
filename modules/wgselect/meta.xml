@@ -1,8 +1,82 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="WGSELECT">
+<description>FILTER and annotate a VCF using misc tools/sources. Mainly used for rare variants filtration</description>
 <input>
+    <tuple>
+        <val name="meta1"/>
+        <path name="fasta"/>
+    </tuple>
+    <tuple>
+        <val name="meta2"/>
+        <path name="fai"/>
+    </tuple>
+    <tuple>
+        <val name="meta3"/>
+        <path name="dict"/>
+    </tuple>
+    <tuple>
+        <val name="meta4"/>
+        <path name="gnomad_vcf"/>
+        <path name="gnomad_vcf_tbi/">
+    </tuple>
+    <tuple>
+        <val name="meta5"/>
+        <path name="snpeff_directory"/>
+        <path name="snpeff_base_name/">
+    </tuple>
+    <tuple>
+        <val name="meta6"/>
+        <path name="cadd_tabix"/>
+        <path name="cadd_tabix_tbi/">
+    </tuple>
+    <tuple>
+        <val name="meta7"/>
+        <path name="mappability_bigwig"/>
+    </tuple>
+    <tuple>
+        <val name="meta8"/>
+        <path name="exclude_bed"/>
+    </tuple>
+    <tuple>
+        <val name="meta9"/>
+        <path name="hard_filter_arguments"/>
+    </tuple>
+    <tuple>
+        <val name="meta10"/>
+        <path name="filterjdk_code"/>
+    </tuple>
+    <tuple>
+        <val name="meta11"/>
+        <path name="exclude_samples"/>
+    </tuple>
+    <tuple>
+        <val name="meta12"/>
+        <path name="cases"/>
+    </tuple>
+    <tuple>
+        <val name="meta13"/>
+        <path name="controls"/>
+    </tuple>
+    <tuple>
+        <val name="meta14"/>
+        <path name="alphamissense_tabix"/>
+        <path name="alphamissense_tabix_tbi"/>
+    </tuple>
+    <tuple>
+        <val name="meta15"/>
+        <path name="phyloPbigwig"/>
+    </tuple>
+    <tuple>
+        <val name="meta"/>
+        <path name="vcf"/>
+        <path name="vcf_idx"/>
+    </tuple>
 </input>
-<output>
+<output>alphamissense_tabix_tbi
 </output>
+<tools>
+    <tool name="jvarkit"/>
+    <tool name="bcftools"/>
+    <tool name="snpEff"/>
+</tools>
 </process>

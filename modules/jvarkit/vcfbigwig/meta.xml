@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="JVARKIT_VCF_BIGWIG">
+<description>Annotate a VCF with a bigwig file</description>
+<input>
+    <tuple>
+        <val name="meta1"/>
+        <path name="bigwig"/>
+    </tuple>
+    <tuple>
+        <val name="meta"/>
+        <path name="vcf"/>
+    </tuple>
+</input>
+<output>
+    <tuple>
+        <val name="meta"/>
+        <path pattern="*.vcf.gz"/>
+    </tuple>
+     <path pattern="versions.yml"/>
+</output>
+<tools>
+    <tool name="jvarkit"/>
+    <tool name="bcftools"/>
+</tools>
+</process>

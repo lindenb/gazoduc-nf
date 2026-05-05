@@ -65,6 +65,6 @@ END_VERSIONS
 stub:
 	def prefix = "${meta.prefix}.vcfcluster"
 """
-touch versions.yml ${prefix}.vcf.gz ${prefix}.vcf.gz
+touch versions.yml ${prefix}.vcf.gz ${prefix}.vcf.gz.tbi
 """
 }

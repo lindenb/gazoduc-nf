@@ -232,6 +232,14 @@ workflow {
 		{
 		alphamissense =  [[id:"noalphamissense"],[],[]]
 		}
+	
+	if( parseBoolean(params.with_phyloPBigWig) && params.local_phyloPBigWig!=null) {
+		phyloPBigWig = [[id:"phylopbigwig"],file("${params.local_phyloPBigWig}")]
+		}
+	else
+		{
+		phyloPBigWig = [[id:"nophylopbigwig"],[]]
+		}
 		
 	WGSELECT(
 		PREPARE_ONE_REFERENCE.out.fasta,
@@ -248,6 +256,7 @@ workflow {
 		cases_ch,
 		controls_ch,
 		alphamissense,
+		phyloPBigWig,
 		vcfs.map{meta,vcffile,tbi->[meta,vcffile,tbi,[]]}
 		)
 	versions = versions.mix(WGSELECT.out.versions)

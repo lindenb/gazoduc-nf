@@ -52,7 +52,7 @@ workflow {
 
 
    def metadata = [
-      id: file(params.fasta).baseName,
+      id: "wgsim",
       name: file(params.fasta).baseName,
       ucsc_name: (params.ucsc_name?:"undefined")
       ]
@@ -96,10 +96,12 @@ workflow {
 	[[id:"no_mqc_config"],[]],
 	multiqc_ch.map{it[1]}.collect().map{[[id:"wgsim"],it]}
 	)
+
+
+	runOnComplete(workflow);
     }
 
 
-runOnComplete(workflow);
 
 
 process MAKE_SAMPLESHEET {

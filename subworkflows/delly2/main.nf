@@ -22,16 +22,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include {isBlank                       } from '../../modules/utils/functions.nf'
-include {CALL_DELLY                    } from '../../modules/delly2/call'
-include {CALL_DELLY  as GENOTYPE_DELLY } from '../../modules/delly2/call'
-include {MERGE_DELLY                   } from '../../modules/delly2/merge'
-include {MERGE_GENOTYPES               } from '../../modules/delly2/mergegt'
-include {FILTER_DELLY                  } from '../../modules/delly2/filter'
+include {isBlank                        } from '../../modules/utils/functions.nf'
+include { DELLY_CALL                    } from './call'
+include { DELLY_GENOTYPE                } from './genotype'
 
 workflow DELLY {
 take:
-	meta
+	metadata
 	fasta
 	fai
 	dict
@@ -42,60 +39,66 @@ main:
     multiqc = Channel.empty()
 
 
+    branch1  = bams_ch.branch{row->
+        with_fasta: row.size() == 6 // meta,bam,bai,fasta,fai,dict
+        without_fasta : row.size()==3 //met,bam,bai
+        other: true
+        }
+    
+    branch1.other.subscribe{array->throw new IllegalArgumentException("branch1.other: ${array.join(" ")}")}
+    
+    /** add fasta,bam,bai to the bam without reference */
+    bams_ch = branch1.without_fasta
+        .combine(fasta)
+        .map{meta1,bam,bai,meta2,fasta->[meta2.plus(meta1),bam,bai,fasta]}
+        .combine(fai)
+        .map{meta1,bam,bai,fasta,meta2,fai->[meta1,bam,bai,fasta,fai]}
+        .combine(dict)
+        .map{meta1,bam,bai,fasta,fai,meta2,dict->[meta1,bam,bai,fasta,fai,dict]}
+        .mix(branch1.with_fasta) //and mix with bams with fasta
+
      /* if there is no meta.status, treat everyone as case */
-    bams_ch.map{meta,bam,bai->[
+    bams_ch.map{meta,bam,bai,fasta,fai,dict->[
             !isBlank(meta.status)? meta : meta.plus("status":"case"),
             bam,
-            bai
+            bai,
+            fasta,
+            fai,
+            dict
             ]}.
-            branch{
-                controls : !isBlank(it[0].status) && it[0].status.equals("control")
+            branch{meta,bam,bai,fasta,fai,dict->
+                controls : !isBlank(meta.status) && meta.status=="control"
                 cases : true
             }.set{bams_status_ch}
-
-    CALL_DELLY(
-        fasta,
-        fai, 
-        exclude ,
-        [[id:"nogenotype"],[],[]],
-        bams_status_ch.cases
-        )
-    versions = versions.mix(CALL_DELLY.out.versions)
-
-    MERGE_DELLY(
+    
+    DELLY_CALL(
+        metadata.plus(with_merge:true),
         fasta,
         fai,
-        CALL_DELLY.out.vcf.
-            map{meta,bcf,csi->[bcf,csi]}.
-            flatten().
-            collect().
-            map{[[id:"merge"],it]}
+        dict,
+        exclude,
+        bams_status_ch.cases
         )
-    versions = versions.mix(MERGE_DELLY.out.versions)
 
-    GENOTYPE_DELLY(
+    versions = versions.mix(DELLY_CALL.out.versions)
+    multiqc = multiqc.mix(DELLY_CALL.out.multiqc)
+
+    DELLY_GENOTYPE(
+        metadata.plus(with_merge:true),
         fasta,
-        fai, 
-        exclude ,
-        MERGE_DELLY.out.vcf,
+        fai,
+        dict,
+        DELLY_CALL.out.vcf,
+        exclude,
         bams_status_ch.cases.mix(bams_status_ch.controls)
         )
-    versions = versions.mix(GENOTYPE_DELLY.out.versions)
-
-    MERGE_GENOTYPES(
-        GENOTYPE_DELLY.out.vcf.
-            map{meta,bcf,csi->[bcf,csi]}.
-            flatten().
-            collect().
-            map{[[id:"merge"],it]}
-        )
-    versions = versions.mix(MERGE_GENOTYPES.out.versions)
+    
+    versions = versions.mix(DELLY_GENOTYPE.out.versions)
+    multiqc = multiqc.mix(DELLY_GENOTYPE.out.multiqc)
 
 
-    FILTER_DELLY(fasta,fai,MERGE_GENOTYPES.out.vcf)
-    versions = versions.mix(FILTER_DELLY.out.versions)
 emit:
-    vcf = FILTER_DELLY.out.vcf
+    vcf = DELLY_GENOTYPE.out.vcf
     versions
     multiqc
 }

@@ -46,6 +46,7 @@ input:
 	tuple val(meta12), path(cases)
 	tuple val(meta13), path(controls)
 	tuple val(meta14), path(alphamissense_tabix),path(alphamissense_tabix_tbi)
+	tuple val(meta15), path(phyloPBigWig)
 	tuple val(meta  ), path(vcf),path(vcfidx),path(bed)
 	
 output:
@@ -87,16 +88,13 @@ script:
 	/** alpha missense */
 	def alphamissense_treshold = ((task.ext.alphamissense_treshold?:-1) as double)
 	def with_alphamissense = parseBoolean(task.ext.with_alphamissense?:true)
+	def phyloP_treshold = ((task.ext.phyloP_treshold?:-1) as double)
+	def with_phyloPBigWig = parseBoolean(task.ext.with_phyloPBigWig?:true)
 """
 hostname 1>&2
 set -x
 mkdir -p TMP
 touch TMP/variant_list.txt
-
-
-
-
-
 
 
 	function countIt {
@@ -340,7 +338,12 @@ touch TMP/variant_list.txt
 
 	# low or high DP
 
-	${jvarkit} vcffilterjdk --nocode  -e 'final double dp= variant.getGenotypes().stream().filter(G->G.isCalled() && G.hasDP()).mapToInt(G->G.getDP()).average().orElse(${minDP}); return dp>=${minDP} && dp<=${maxDP};'  TMP/jeter1.vcf > TMP/jeter2.vcf
+cat << __EOF__ > TMP/jeter.code
+final double dp= variant.getGenotypes().stream().filter(G->G.isCalled() && G.hasDP()).mapToInt(G->G.getDP()).average().orElse(${minDP});
+return dp>=${minDP} && dp<=${maxDP};'
+__EOF__
+
+	${jvarkit} vcffilterjdk --nocode  -f TMP/jeter.code  TMP/jeter1.vcf > TMP/jeter2.vcf
 	countIt "lowDP" TMP/jeter1.vcf TMP/jeter2.vcf
 	mv TMP/jeter2.vcf TMP/jeter1.vcf
 
@@ -365,12 +368,43 @@ touch TMP/variant_list.txt
 	fi
 
 	## singleton
+
+cat << __EOF__ > TMP/jeter.code
+Genotype singleton=null;
+for(final Genotype g: variant.getGenotypes()) {
+	if(g.hasAltAllele()) {
+		if(singleton!=null) return true;
+		singleton=g;
+		}
+	}
+if(singleton!=null)  {
+	if(singleton.isFiltered()) return false;
+	if(singleton.isHet() && singleton.hasGQ() && singleton.getGQ()<${minGQsingleton}) return false;
+	if(singleton.hasAD() && singleton.isHet() && singleton.getAD().length==2) {
+		final int array[]=singleton.getAD();
+		final double t = (double)(array[0]+array[1]);
+		if(t> 0.0 ) {
+			final double r= array[1]/t;
+			if(r< ${minRatioSingleton} || r>(1.0 - ${minRatioSingleton})) return false;
+			if(singleton.hasDP() && t < (double)singleton.getDP()) {
+				if( t / singleton.getDP() < 0.9) return false;
+				}
+			}
+		}
+	}
+return true;
+__EOF__
+
 	${jvarkit} vcffilterjdk \\
 		--nocode  \\
-		-e 'Genotype singleton=null; for(final Genotype g: variant.getGenotypes()) {if(g.isCalled() && !g.isHomRef()) { if(singleton!=null) return true;singleton=g;}} if(singleton!=null && singleton.isFiltered()) return false; if(singleton!=null && singleton.isHet() && singleton.hasGQ() && singleton.getGQ()<${minGQsingleton}) return false; if(singleton !=null && singleton.hasAD() && singleton.isHet() && singleton.getAD().length==2) {int array[]=singleton.getAD();double r= array[1]/(double)(array[0]+array[1]);if(r< ${minRatioSingleton} || r>(1.0 - ${minRatioSingleton})) return false;} return true; ' \\
+		-f TMP/jeter.code \\
 		TMP/jeter1.vcf > TMP/jeter2.vcf
 	countIt "singleton" TMP/jeter1.vcf TMP/jeter2.vcf
 	mv TMP/jeter2.vcf TMP/jeter1.vcf
+
+
+	### mapability_bigwig #####################################################################################
+
 
 	if ${mapability_bigwig?true:false} ; then
 
@@ -379,15 +413,35 @@ touch TMP/variant_list.txt
 			-B "${mapability_bigwig}" TMP/jeter1.vcf > TMP/jeter2.vcf
 		mv TMP/jeter2.vcf TMP/jeter1.vcf
 
-		${jvarkit} vcffilterjdk --nocode   \
+		${jvarkit} vcffilterjdk --nocode   \\
 				-e 'final String tag= "mapability"; return !variant.hasAttribute(tag) ||  (variant.getAttributeAsDouble(tag,0.0)==1.0);' TMP/jeter1.vcf > TMP/jeter2.vcf
 		countIt "mapability" TMP/jeter1.vcf TMP/jeter2.vcf
 		mv TMP/jeter2.vcf TMP/jeter1.vcf
 
 	fi
 
-	### GNOMAD GENOME #####################################################################################
 
+	### phyloPBigWig #####################################################################################
+
+
+	if ${with_phyloPBigWig && (phyloPBigWig?true:false)}
+	then
+
+		# PHYLOP
+		${jvarkit} vcfbigwig -tag PHYLOP -B "${phyloPBigWig}" TMP/jeter1.vcf > TMP/jeter2.vcf
+		mv TMP/jeter2.vcf TMP/jeter1.vcf
+
+		if ${phyloP_treshold >= 0}
+		then
+			${jvarkit} vcffilterjdk --nocode   \\
+					-e 'final String tag= "PHYLOP"; return !variant.hasAttribute(tag) ||  (variant.getAttributeAsDouble(tag,0.0)> ${${phyloP_treshold} );' TMP/jeter1.vcf > TMP/jeter2.vcf
+			countIt "PHYLOP" TMP/jeter1.vcf TMP/jeter2.vcf
+			mv TMP/jeter2.vcf TMP/jeter1.vcf
+		fi
+	fi
+
+
+	### GNOMAD GENOME #####################################################################################
 
 	if ${gnomad?true:false} ; then
 
