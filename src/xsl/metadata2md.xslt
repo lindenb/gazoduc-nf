@@ -201,11 +201,19 @@ This documentation was generated on : </xsl:text>
 </xsl:if>
 
 
-<xsl:if test="type">
+<xsl:choose>
+<xsl:when test="type">
 <xsl:text> (</xsl:text>
 <xsl:apply-templates select="type"/>
 <xsl:text>)</xsl:text>
-</xsl:if>
+</xsl:when>
+<xsl:when test="@type">
+<xsl:text> (</xsl:text>
+<xsl:apply-templates select="@type"/>
+<xsl:text>)</xsl:text>
+</xsl:when>
+</xsl:choose>
+
 
 <xsl:if test="pattern">
 <xsl:text>

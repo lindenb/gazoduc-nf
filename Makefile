@@ -1,5 +1,5 @@
 BASH=/bin/bash
-.PHONY:test tests clean doc schema readme_proc
+.PHONY:test tests clean doc schema readme_proc schema2
 %.md: %.xml
 
 tests: test
@@ -22,6 +22,14 @@ readme_proc:
 			do \
 				xsltproc --xinclude --stringparam path "$$F/meta.xml" --output "$$F/README.md" src/xsl/metadata2md.xslt "$$F/meta.xml" ; \
 			done
+
+
+schema2: workflows/ultrarares/nextflow_schema.x.json
+
+workflows/ultrarares/nextflow_schema.x.json: src/xsl/metadata2json.xslt workflows/ultrarares/nextflow_schema.xml
+	xsltproc --xinclude $<  $(word 2,$^) |  python3 -m json.tool > $(addsuffix .tmp,$@)
+	mv $(addsuffix .tmp,$@) $@
+
 
 clean:
 	rm -rf tests-output tests/.nextflow

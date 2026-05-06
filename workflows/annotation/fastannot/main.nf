@@ -65,22 +65,13 @@ include { MULTIQC                                  } from '../../../modules/mult
 workflow  {
 		versions = Channel.empty()
 		multiqc = Channel.empty()
-		def metadata = [id:"genotyping"]
+		def metadata = [id:"annot"]
 
 		PREPARE_ONE_REFERENCE(
 			metadata.plus(skip_scatter:true),
 			Channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
 			)
 		versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
-		
-		if(params.vcf.endsWith(".list")) {
-			vcf_ch = Channel.fromPath(params.vcf).splitText().map{it.trim()}
-			}
-		else
-			{
-			vcf_ch = Channel.of(params.vcf)
-			}
-		
 		
 		VCF_INPUT(metadata.plus([
 				path: params.vcf,
@@ -210,8 +201,6 @@ workflow  {
 				.map{files->[metadata,files.sort()]}
 			)
 		versions = versions.mix(BCFTOOLS_CONCAT.out.versions)
-
-
 
 
 		if(params.cases!=null && params.controls!=null) {

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="ECHO">
+<description>print a string to a file</description>
+<input>
+    <vat name="meta"/>
+</input>
+<output>
+    <tuple name="output">
+        <val name="meta"/>
+        <path pattern="*.txt"/>
+    </tuple>
+</output>
+<tools>
+    <tool name="echo"/>
+</tools>
+<exts>
+    <ext name="message" description="the message to print."/>
+    <ext name="here_document" description="use a here document to print the message"/>
+    <ext name="cmd1" description="downstream command"/>
+</exts>
+</exts>
+</process>

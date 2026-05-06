@@ -43,6 +43,9 @@
 	<xsl:when test="description">
 		<xsl:apply-templates select="description" mode="quote"/>
 	</xsl:when>
+	<xsl:when test="@description">
+		<xsl:apply-templates select="@description" mode="quote"/>
+	</xsl:when>
 	<xsl:otherwise>
 		<xsl:text>"no description"</xsl:text>
 	</xsl:otherwise>
@@ -95,8 +98,11 @@
 	<xsl:when test="description">
 		<xsl:apply-templates select="description" mode="quote"/>
 	</xsl:when>
+	<xsl:when test="@description">
+		<xsl:apply-templates select="@description" mode="quote"/>
+	</xsl:when>
 	<xsl:otherwise>
-		<xsl:text>"no description"</xsl:text>
+		<xsl:apply-templates select="@name" mode="quote"/>
 	</xsl:otherwise>
   </xsl:choose>,
 "type": "object",
