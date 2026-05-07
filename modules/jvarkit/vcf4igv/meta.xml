@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="VCF_FOR_IGV">
+<description>generate IGV sessions xml files and json input for the igv report workflow</description>
+<input>
+        <tuple>
+                <val name="meta1"/>
+                <path name="fasta"/>
+        </tuple>
+        <tuple>
+                <val name="meta2"/>
+                <path name="fai"/>
+        </tuple>
+        <tuple>
+                <val name="meta3"/>
+                <path name="dict"/>
+        </tuple>
+        <tuple>
+                <val name="meta4"/>
+                <path name="samplesheet"/>
+        </tuple>
+         <tuple>
+                <val name="meta"/>
+                <path name="vcf"/>
+        </tuple>
+</input>
+<output>
+        <tuple name="json"> 
+                <val name="meta"/>
+                <path pattern="*.json"/>
+        </tuple>
+         <tuple name="igv_sessions" optional="true"> 
+                <val name="meta"/>
+                <path pattern="*.zip"/>
+        </tuple>
+        <path name="versions" pattern="versions.yml"/>
+</output>
+<tools>
+        <tool name="bcftools"/>
+         <tool name="jvarkit"/>
+</tools>
+</process>

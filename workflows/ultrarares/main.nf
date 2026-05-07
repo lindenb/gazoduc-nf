@@ -66,6 +66,7 @@ include { BCFTOOLS_INDEX as BCFTOOLS_INDEX2        } from '../../modules/bcftool
 include { DOWNLOAD_CYTOBAND                        } from '../../modules/ucsc/download.cytobands'
 include { DOWNLOAD_REFGENE                         } from '../../modules/ucsc/download.refgene'
 include { IGV_REPORT                               } from '../../modules/igv/igv_report1'
+include { VCF_FOR_IGV                              } from '../../modules/jvarkit/vcf4ifv'
 
 List fractionate(List Lsrc,int count) {
 	try {
@@ -449,6 +450,20 @@ workflow {
 
 	JVARKIT_FILTER_LOWQUAL(ITER_ALL.out.vcf.map{meta,vcf,tbi->[meta,vcf]})
 	versions = versions.mix(JVARKIT_FILTER_LOWQUAL.out.versions)
+
+	/**
+	 * VCF for IGV (only works for bam mapped on same reference ?) 
+	 */
+	if( params.samplesheet.endsWith(".csv") || params.samplesheet.endsWith(".tsv")) {
+		VCF_FOR_IGV(
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+			PREPARE_ONE_REFERENCE.out.dict,
+			[[id:"samplesheet"],file("${params.samplesheet}")]
+			JVARKIT_FILTER_LOWQUAL.out.vcf
+			)
+		versions = versions.mix(VCF_FOR_IGV.out.versions)
+		}
 
 	VCF_TO_HTML(
 		META_TO_PED.out.pedigree,

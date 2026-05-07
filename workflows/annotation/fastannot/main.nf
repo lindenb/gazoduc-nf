@@ -61,7 +61,7 @@ include { CLINVAR_DOWNLOAD                         } from '../../../modules/clin
 include { CLINVAR_ANNOTATE                         } from '../../../modules/clinvar/annotate'
 include { SIMPLE_VEP                               } from '../../../modules/vep/simple'
 include { MULTIQC                                  } from '../../../modules/multiqc'
-
+include { JVARKIT_VCF_BIGWIG                       } from '../../../modules/jvarkit/vcfbigwig'
 workflow  {
 		versions = Channel.empty()
 		multiqc = Channel.empty()
@@ -148,6 +148,18 @@ workflow  {
 				)
 			versions = versions.mix(CADD_APPLY.out.versions)
 			vcf = CADD_APPLY.out.vcf
+			}
+		/**
+		 * PHYLOP
+		 */
+		if(params.local_phyloPBigWig!=null && parseBoolean(params.with_phyloPBigWig)) {
+			phylop = [[id:"phylop"],file("${params.local_phyloPBigWig}")]
+			JVARKIT_VCF_BIGWIG(
+				phylop,
+				vcf
+				)
+			versions = versions.mix(JVARKIT_VCF_BIGWIG.out.versions)
+			vcf = JVARKIT_VCF_BIGWIG.out.vcf
 			}
 
 		/**

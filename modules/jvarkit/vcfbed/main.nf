@@ -58,6 +58,7 @@ process VCF_BED {
 cat << EOF > versions.yml
 ${task.process}:
 	jvarkit: "\$(${jvarkit} --version)"
+    bcftools: "\$(bcftools version | awk '(NR==1) {print \$NF;}')"
 EOF
 """
 	

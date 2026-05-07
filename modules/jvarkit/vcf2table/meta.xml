@@ -1,8 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="JVARKIT_VCF_TO_TABLE">
+<description>Convert a VCF to human-readeable text or html file.</description>
 <input>
+        <tuple>
+                <val name="meta1"/>
+                <path name="opt_pedigree"/>
+        </tuple>        
+        <tuple>
+                <val name="meta"/>
+                <path name="vcf"/>
+        </tuple>
 </input>
 <output>
+        <tuple name="table"> 
+                <val name="meta"/>
+                <path pattern="*.{html,txt}"/>
+        </tuple>
+        <path name="versions" pattern="versions.yml"/>
 </output>
+<tools>
+        <tool name="bcftools"/>
+        <tool name="jvarkit"/>
+</tools>
 </process>

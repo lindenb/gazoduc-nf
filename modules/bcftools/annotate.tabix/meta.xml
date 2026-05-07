@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="BCFTOOLS_ANNOTATE_TABIX">
+<description>annotate a vcf from a tabix indexed annotation file</description>
+<input>
+	<tuple>
+		<val name="meta1"/>
+		<path name="tabix"/>
+		<path name="tabix_tbi"/>
+	</tuple>
+	<tuple>
+		<val name="meta2"/>
+		<path name="opt_header_lines"/>
+	</tuple>
+	<tuple>
+		<val name="meta3"/>
+		<path name="opt_columns_file"/>
+	</tuple>
+	<tuple>
+		<val name="meta"/>
+		<path name="vcf"/>
+	</tuple>
+</input>
+<output>
+	<tuple name="vcf"> 
+                <val name="meta"/>
+                <path pattern="*.vcf.gz"/>
+        </tuple>
+        <path name="versions" pattern="versions.yml"/>
+</output>
+<tools>
+	<tool name="bcftools"/>
+</tools>
+</process>
