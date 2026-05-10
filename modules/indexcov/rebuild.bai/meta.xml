@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="INDEXCOV_REBUILD_BAI">
+<description>rebuild bam index with an empty bam for indexcov, removing low mapq reads.</description>
 <input>
 </input>
 <output>
 </output>
+<tools>
+	<tool name="samtools"/>
+</tools>
 </process>

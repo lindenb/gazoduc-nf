@@ -43,6 +43,7 @@ include { PLOT_COVERAGE_01                         } from '../../subworkflows/pl
 include { GTF_INPUT                                } from '../../subworkflows/nf/gtf_input'
 include { DOWNLOAD_GNOMAD_SV                       } from '../../modules/gnomad_sv/download.vcf'
 include { JVARKIT_VCFGNOMADSV                      } from '../../modules/jvarkit/vcfgnomadsv'
+include { JVARKIT_SVLEN                            } from '../../modules/jvarkit/svlen'
 
 
 workflow {
@@ -115,6 +116,12 @@ workflow {
 		
 
 		vcf4annotsv_ch = DELLY.out.vcf.map{meta,vcf,idx->[meta,vcf]}
+
+	        JVARKIT_SVLEN(vcf4annotsv_ch)
+        	versions = versions.mix(JVARKIT_SVLEN.out.versions)
+	        vcf4annotsv_ch = JVARKIT_SVLEN.out.vcf
+
+
 
 		if(parseBoolean(params.with_gnomadsv)) {
 			DOWNLOAD_GNOMAD_SV( PREPARE_ONE_REFERENCE.out.dict )

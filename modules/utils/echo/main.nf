@@ -37,24 +37,28 @@ script:
     def args1 = "${meta.args1?:(task.ext.args1?:"")}"
     def cmd1 = "${meta.cmd1?:(task.ext.cmd1?:"cat")}"
     def prefix = meta.prefix?:(task.ext.prefix?:"${message.md5()}")
+if(here_document)
 """
-if ${here_document}
-then
-
 cat << '__EOF__' | ${cmd1} > ${prefix}.txt
 ${message}
 __EOF__
 
+cat << EOF > versions.yml
+${task.process}:
+    echo : \$(bash --version |awk '(NR==1)' )
+EOF
+"""
+
 else
 
+"""
 echo ${args1} '${message}'  | ${cmd1} > ${prefix}.txt
 
 fi
 
 cat << EOF > versions.yml
-${tas.process}:
-    echo : <(bash --version |awk '(NR==1)' )
+${task.process}:
+    echo : \$(bash --version |awk '(NR==1)' )
 EOF
 """
-
 }

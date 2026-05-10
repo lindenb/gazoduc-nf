@@ -43,6 +43,7 @@ process BCFTOOLS_ANNOTATE_TABIX {
         def prefix = task.ext.prefix?:"${meta.id}.${meta1.id?:"annot"}.annot"
         def args1 = task.ext.args2?:""
         def args2 = task.ext.args2?:""
+        def args3 = task.ext.args3?:""
     """
     mkdir -p TMP
     
@@ -53,7 +54,8 @@ process BCFTOOLS_ANNOTATE_TABIX {
 		--annotations "${tabix}" \\
 		${opt_header_lines?"--header-lines \"${opt_header_lines}\"":""} \\
 		${opt_columns_files?"--columns-file \"${opt_columns_files}\"":""} \\
-		-O z -o TMP/jeter.vcf.gz '${vcf}'
+		-O u '${vcf}' |\\
+		bcftools view ${args3} -O z -o TMP/jeter.vcf.gz
 
 	mv  TMP/jeter.vcf.gz ${prefix}.vcf.gz
 

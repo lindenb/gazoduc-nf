@@ -66,7 +66,7 @@ include { BCFTOOLS_INDEX as BCFTOOLS_INDEX2        } from '../../modules/bcftool
 include { DOWNLOAD_CYTOBAND                        } from '../../modules/ucsc/download.cytobands'
 include { DOWNLOAD_REFGENE                         } from '../../modules/ucsc/download.refgene'
 include { IGV_REPORT                               } from '../../modules/igv/igv_report1'
-include { VCF_FOR_IGV                              } from '../../modules/jvarkit/vcf4ifv'
+include { VCF_FOR_IGV                              } from '../../modules/jvarkit/vcf4igv'
 
 List fractionate(List Lsrc,int count) {
 	try {
@@ -343,11 +343,24 @@ workflow {
 	other_params = [
 		with_snpeff : parseBoolean(params.with_snpeff),
 		with_norm : parseBoolean(params.with_norm),
-		with_gnomad : parseBoolean(params.with_gnomad)
+		with_gnomad : parseBoolean(params.with_gnomad),
+		with_alphamissense : (parseBoolean(params.with_alphamissense) && 
+				params.local_alphamissense!=null && 
+				(params.alphamissense_treshold as double) > 0.0
+				)
 		]
 	
+
 	pedigree_ch = META_TO_PED.out.pedigree_gatk.first()
 
+
+	if(other_params.with_alphamissense==true) {
+		alpha_missense=[[id:"alphamissense"], file("${params.local_alphamissense}"), file("${params.local_alphamissense}.tbi") ]
+		}
+	else
+		{
+		alpha_missense=[[id:"noalphamissense"],[],[] ]
+		}
 
 	ITER_10(
 		metadata.plus([id:"list10"]).plus(other_params),
@@ -359,6 +372,7 @@ workflow {
 		pedigree_ch,
 		GNOMAD_INPUT.out.vcf.first(),
 		jvarkit_filter,
+		alpha_missense,
 		bed,
 		bams_list10
 		)
@@ -377,6 +391,7 @@ workflow {
 		pedigree_ch,
 		GNOMAD_INPUT.out.vcf.first(),
 		jvarkit_filter,
+		alpha_missense,
 		ITER_10.out.bed,
 		bams_list100
 		)
@@ -393,6 +408,7 @@ workflow {
 		pedigree_ch,
 		GNOMAD_INPUT.out.vcf.first(),
 		jvarkit_filter,
+		alpha_missense,
 		ITER_100.out.bed,
 		bams_list250
 		)
@@ -410,6 +426,7 @@ workflow {
 		pedigree_ch,
 		GNOMAD_INPUT.out.vcf.first(),
 		jvarkit_filter,
+		alpha_missense,
 		ITER_250.out.bed,
 		bams_list500
 		)
@@ -426,6 +443,7 @@ workflow {
 		pedigree_ch,
 		GNOMAD_INPUT.out.vcf.first(),
 		jvarkit_filter,
+		alpha_missense,
 		ITER_500.out.bed,
 		bams_list1000
 		)
@@ -442,6 +460,7 @@ workflow {
 		pedigree_ch,
 		GNOMAD_INPUT.out.vcf.first(),
 		jvarkit_filter,
+		alpha_missense,
 		ITER_1000.out.bed,
 		bams_listALL
 		)
@@ -459,7 +478,7 @@ workflow {
 			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
 			PREPARE_ONE_REFERENCE.out.dict,
-			[[id:"samplesheet"],file("${params.samplesheet}")]
+			[[id:"samplesheet"],file("${params.samplesheet}")],
 			JVARKIT_FILTER_LOWQUAL.out.vcf
 			)
 		versions = versions.mix(VCF_FOR_IGV.out.versions)

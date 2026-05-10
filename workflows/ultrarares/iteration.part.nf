@@ -35,8 +35,10 @@ include { BED_CLUSTER                      } from '../../modules/jvarkit/bedclus
 include { BEDTOOLS_SLOP                    } from '../../modules/bedtools/slop'
 include { BEDTOOLS_MERGE as BEDTOOLS_MERGE1} from '../../modules/bedtools/merge'
 include { BEDTOOLS_MERGE as BEDTOOLS_MERGE2} from '../../modules/bedtools/merge'
-include { parseBoolean                     } from '../../modules/utils/functions.nf'
-
+include { parseBoolean                         } from '../../modules/utils/functions.nf'
+include { BCFTOOLS_ANNOTATE_TABIX as AM_ANNOT  } from '../../modules/bcftools/annotate.tabix'
+include { ECHO as ECHO_AM_COLUMNS              } from '../../modules/utils/echo'
+include { ECHO as ECHO_AM_HEADERS              } from '../../modules/utils/echo'
 
 
 workflow ULTRA_RARES_ITERATION {
@@ -50,6 +52,7 @@ take:
 	pedigree_ch // [meta,pedigree]
 	gnomad_vcf //[meta,vcf,tbi]
 	jvarkit_filter // [meta,filter]
+	alpha_missense //[meta,tabix,tbi]
 	bed_in
 	bam_files
 main:
@@ -87,6 +90,9 @@ main:
 	versions = versions.mix(JVARKIT_VCFFILTERJDK.out.versions)
 	vcfs = JVARKIT_VCFFILTERJDK.out.vcf
 
+
+	
+
         if(metadata.with_gnomad==null || parseBoolean(metadata.with_gnomad)) {
 		JVARKIT_VCFGNOMAD(
 			gnomad_vcf,
@@ -98,12 +104,26 @@ main:
 	
 
         if(metadata.with_snpeff==null || parseBoolean(metadata.with_snpeff)) {
-		SNPEFF_APPLY(
-			snpeff_db,
-			vcfs
-			)
-		versions = versions.mix(SNPEFF_APPLY.out.versions)
-		vcfs = 	SNPEFF_APPLY.out.vcf
+			SNPEFF_APPLY(
+				snpeff_db,
+				vcfs
+				)
+			versions = versions.mix(SNPEFF_APPLY.out.versions)
+			vcfs = 	SNPEFF_APPLY.out.vcf
+		}
+
+		if(metadata.with_alphamissense==true) {
+			ECHO_AM_COLUMNS([id:"alphamissense_cols",here_document:true,message:"CHROM\nPOS\nREF\nALT\n-\n-\n-\n-\nAM_PATHOGENICITY max\nAM_CLASS unique"])
+			ECHO_AM_HEADERS([id:"alphamissense_headers",here_document:true,message:"##INFO=<ID=AM_PATHOGENICITY,Number=1,Type=Float,Description=\"Alphamissense pathogenicity.\">\n##INFO=<ID=AM_CLASS,Number=.,Type=String,Description=\"Alphamissense  class.\">",])
+
+			AM_ANNOT(
+				alpha_missense,
+				ECHO_AM_HEADERS.out.output,
+				ECHO_AM_COLUMNS.out.output,
+				vcfs
+				)
+			versions = versions.mix(AM_ANNOT.out.versions)
+			vcfs = AM_ANNOT.out.vcf
 		}
 	
 	BCFTOOLS_SORT(vcfs)
