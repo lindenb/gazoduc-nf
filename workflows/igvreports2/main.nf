@@ -352,8 +352,8 @@ workflow {
 	ZIPIT(
 			APPLY_IGVREPORT.out.html.map{meta,f->f}.collect().map{files->[[id:"pages"],files.sort()]},
 			APPLY_IGVREPORT.out.row.map{meta,f->f}.collect().map{files->[[id:"rows"],files.sort()]},
-			minibams_ch.map{meta,f->f}.collect().map{files->[[id:"bams"],files.sort()]},
-			minivcf_ch.map{meta,f->f}.collect().map{files->[[id:"vcfs"],files.sort()]}
+			minibams_ch.map{meta,f->f}.collect().map{files->[[id:"bams"],files.sort()]}.ifEmpty([[id:"nobam"],[]]),
+			minivcf_ch.map{meta,f->f}.collect().map{files->[[id:"vcfs"],files.sort()]}.ifEmpty([[id:"vcf"],[]])
 		)
 	versions = versions.mix(ZIPIT.out.versions)
 
