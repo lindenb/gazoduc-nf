@@ -53,8 +53,6 @@ include { BCFTOOLS_INDEX                           } from '../../../modules/bcft
 include { BCFTOOLS_COUNT                           } from '../../../modules/bcftools/count'
 include { BCFTOOLS_CONTRAST as CONTRAST1           } from '../../../modules/bcftools/contrast'
 include { BCFTOOLS_CONTRAST as CONTRAST2           } from '../../../modules/bcftools/contrast'
-include { ALPHAMISSENSE_DOWNLOAD                   } from '../../../modules/alphamissense/download'
-include { ALPHAMISSENSE_ANNOTATE                   } from '../../../modules/alphamissense/annotate'
 include { CADD_APPLY                               } from '../../../modules/cadd/apply'
 include { COMPILE_VERSIONS                         } from '../../../modules/versions/main.nf'
 include { CLINVAR_DOWNLOAD                         } from '../../../modules/clinvar/download'
@@ -62,6 +60,14 @@ include { CLINVAR_ANNOTATE                         } from '../../../modules/clin
 include { SIMPLE_VEP                               } from '../../../modules/vep/simple'
 include { MULTIQC                                  } from '../../../modules/multiqc'
 include { JVARKIT_VCF_BIGWIG                       } from '../../../modules/jvarkit/vcfbigwig'
+include { BCFTOOLS_ANNOTATE_TABIX as AM_ANNOT      } from '../../../modules/bcftools/annotate.tabix'
+include { ECHO as ECHO_AM_COLUMNS                  } from '../../../modules/utils/echo'
+include { ECHO as ECHO_AM_HEADERS                  } from '../../../modules/utils/echo'
+include { BED_TO_HILBERT                           } from '../../../modules/jvarkit/bed2hilbert'
+include { BCFTOOLS_ANNOTATE_TABIX as PAI_ANNOT     } from '../../../modules/bcftools/annotate.tabix'
+include { ECHO as ECHO_PAI_COLUMNS                 } from '../../../modules/utils/echo'
+include { ECHO as ECHO_PAI_HEADERS                 } from '../../../modules/utils/echo'
+
 workflow  {
 		versions = Channel.empty()
 		multiqc = Channel.empty()
@@ -90,7 +96,9 @@ workflow  {
 			VCF_TO_CONTIGS.out.vcf
 			)
 		versions = versions.mix(SPLIT_N_VARIANTS.out.versions)
-		vcf = SPLIT_N_VARIANTS.out.vcf.flatMap{flatMapByIndex(it,1)}.map{_meta,vcf->[[id:makeKey(vcf)],vcf]}
+		vcf = SPLIT_N_VARIANTS.out.vcf
+			.flatMap{row->flatMapByIndex(row,1)}
+			.map{_meta,vcf->[[id:makeKey(vcf)],vcf]}
 
 
 		FUNCTIONAL_ANNOT_SNV(
@@ -162,27 +170,53 @@ workflow  {
 			vcf = JVARKIT_VCF_BIGWIG.out.vcf
 			}
 
+		
+
+		/**
+		 * Add ALPHAMISSENSE
+		 */
+		if(parseBoolean(params.with_alphamissense) && params.local_alphamissense!=null ) {
+			alpha_missense = [[id:"alphamissense"], file("${params.local_alphamissense}"), file("${params.local_alphamissense}.tbi") ]
+			ECHO_AM_COLUMNS([id:"alphamissense_cols",here_document:true,message:"CHROM\nPOS\nREF\nALT\n-\n-\n-\n-\nAM_PATHOGENICITY max\nAM_CLASS unique"])
+			ECHO_AM_HEADERS([id:"alphamissense_headers",here_document:true,message:"##INFO=<ID=AM_PATHOGENICITY,Number=1,Type=Float,Description=\"Alphamissense pathogenicity.\">\n##INFO=<ID=AM_CLASS,Number=.,Type=String,Description=\"Alphamissense  class.\">",])
+
+			AM_ANNOT(
+				alpha_missense,
+				ECHO_AM_HEADERS.out.output,
+				ECHO_AM_COLUMNS.out.output,
+				vcf
+				)
+			versions = versions.mix(AM_ANNOT.out.versions)
+			vcf = AM_ANNOT.out.vcf
+			}
+		/**
+		 * Add primateAI
+		 */
+		if(parseBoolean(params.with_primateAI) && params.local_primateAI!=null) {
+			primateAI = [[id:"primateAI"], file("${params.local_primateAI}"), file("${params.local_primateAI}.tbi") ]
+			ECHO_PAI_COLUMNS([id:"pai_cols",here_document:true,message:"CHROM\nPOS\nREF\nALT\n-\n-\n-\n-\nPAI3D_SCORE\nPAI3D_PERCENTILE\n-\nPAI3D_PRED"])
+			ECHO_PAI_HEADERS([id:"pai_headers",here_document:true,message:
+				"##INFO=<ID=PAI3D_SCORE,Number=1,Type=Float,Description=\"PrimateAI Score.\">\n"+
+				"##INFO=<ID=PAI3D_PERCENTILE,Number=1,Type=Float,Description=\"PrimateAI Percentile.\">\n"+
+				"##INFO=<ID=PAI3D_PRED,Number=.,Type=String,Description=\"primateAI  prediction class.\">"]
+				)
+
+			PAI_ANNOT(
+				primateAI,
+				ECHO_PAI_HEADERS.out.output,
+				ECHO_PAI_COLUMNS.out.output,
+				vcf
+				)
+			versions = versions.mix(PAI_ANNOT.out.versions)
+			vcf = PAI_ANNOT.out.vcf
+			}
+
 		/**
 		 * Index VCF
 		 */
 		BCFTOOLS_INDEX(vcf)
 		versions = versions.mix(BCFTOOLS_INDEX.out.versions)
 		vcf = BCFTOOLS_INDEX.out.vcf
-
-		/**
-		 * Add ALPHAMISSENSE
-		 */
-		if(parseBoolean(params.with_alphamissense)) {
-			ALPHAMISSENSE_DOWNLOAD(PREPARE_ONE_REFERENCE.out.dict)
-			versions = versions.mix(ALPHAMISSENSE_DOWNLOAD.out.versions)
-			
-			ALPHAMISSENSE_ANNOTATE(
-				ALPHAMISSENSE_DOWNLOAD.out.output,
-				vcf
-				)
-			versions = versions.mix(ALPHAMISSENSE_ANNOTATE.out.versions)
-			vcf = ALPHAMISSENSE_ANNOTATE.out.vcf
-			}
 
 		 /**
 		  *
@@ -234,6 +268,17 @@ workflow  {
 			.join(BCFTOOLS_COUNT.out.count)
 			.map{meta,vcf,tbi,num->[meta.plus(count:(num as int)),vcf]}
 			.filter{meta,_vcf->((params.max_variants_for_summary as int) < 0 || meta.count <= (params.max_variants_for_summary as int) && meta.count>0)}
+
+		BED_FOR_HILBERT(
+			vcf_for_summary
+			)
+		versions = versions.mix(BED_FOR_HILBERT.out.versions)
+
+		BED_TO_HILBERT(
+			PREPARE_ONE_REFERENCE.out.dict,
+			BED_FOR_HILBERT.out.bed
+			)
+		versions = versions.mix(BED_TO_HILBERT.out.versions)
 
 		VCF_TO_TABLE_TXT(
 			[[id:"noped"],[]],
@@ -287,3 +332,23 @@ workflow  {
 
 
 
+process BED_FOR_HILBERT {
+tag "${meta.id}"
+label "process_single"
+conda "${moduleDir}/../../../conda/bioinfo.01.yml"
+afterScript "rm -rf TMP"
+input:
+	tuple val(meta),path(vcf)
+output:
+	tuple val(meta),path("*.bed"),emit:bed
+	path("versions.yml"),emit:versions
+script:
+	def prefix = task.ext.prefix?:"${meta.id}.vcf2bed"
+"""
+echo "chrom\tstart\tend\ttitle\tstyle" > out.txt
+bcftools query -f '%CHROM\t%POS0\t%POS\t\t\\n' '${vcf}' >> out.txt
+mv out.txt ${prefix}.bed
+
+touch versions.yml
+"""
+}

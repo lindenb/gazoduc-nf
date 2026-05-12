@@ -39,7 +39,7 @@ include { parseBoolean                         } from '../../modules/utils/funct
 include { BCFTOOLS_ANNOTATE_TABIX as AM_ANNOT  } from '../../modules/bcftools/annotate.tabix'
 include { ECHO as ECHO_AM_COLUMNS              } from '../../modules/utils/echo'
 include { ECHO as ECHO_AM_HEADERS              } from '../../modules/utils/echo'
-
+include { JVARKIT_VCF_BIGWIG  as BIGWIG_PHYLOP } from '../../modules/jvarkit/vcfbigwig'
 
 workflow ULTRA_RARES_ITERATION {
 take:
@@ -53,6 +53,7 @@ take:
 	gnomad_vcf //[meta,vcf,tbi]
 	jvarkit_filter // [meta,filter]
 	alpha_missense //[meta,tabix,tbi]
+	phylop_ch // [meta,bigwig]
 	bed_in
 	bam_files
 main:
@@ -81,6 +82,9 @@ main:
 		versions = versions.mix(BCFTOOLS_NORM.out.versions)
 		vcfs = BCFTOOLS_NORM.out.vcf
 		}
+
+	
+
 
 	JVARKIT_VCFFILTERJDK(
 		jvarkit_filter,
@@ -125,6 +129,15 @@ main:
 			versions = versions.mix(AM_ANNOT.out.versions)
 			vcfs = AM_ANNOT.out.vcf
 		}
+
+		if(parseBoolean(metadata.with_phyloPBigWig) ) {
+			BIGWIG_PHYLOP(
+				phylop_ch,
+				vcfs
+				)
+			versions = versions.mix(BIGWIG_PHYLOP.out.versions)
+			vcfs = BIGWIG_PHYLOP.out.vcf
+			}
 	
 	BCFTOOLS_SORT(vcfs)
 	versions = versions.mix(BCFTOOLS_SORT.out.versions)

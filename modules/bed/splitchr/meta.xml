@@ -1,8 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="SPLIT_BED_PER_CHROMOSOME">
+<description>split a bed by chromosome</description>
 <input>
+    <tuple>
+        <val name="meta"/>
+        <path name="bed"/>
+    </tuple>
 </input>
 <output>
+     <tuple name="bed">
+        <val name="meta"/>
+        <path pattern="*.bed" arity="0..*"/>
+    </tuple>
+    <path name="versions" pattern="versions.yml"/>
 </output>
+<tools>
+    <tools name="awk"/>
+</tools>
 </process>

@@ -42,7 +42,7 @@ process JVARKIT_VCF_BIGWIG {
 		def args1 = task.ext.args1?:""
 		def args2 = task.ext.args2?:""
 		def args3 = task.ext.args3?:""
-		def prefix =  task.ext.prefix?:"${meta.id}.bigwig."
+		def prefix =  task.ext.prefix?:"${meta.id}.bigwig"
 	"""
 	mkdir -p TMP/OUT
 

@@ -66,8 +66,9 @@ else
 	mv TMP/*.bed ./ || true
 fi
 
-
-touch versions.yml
+cat << EOF > versions.yml
+	awk : \$(awk --version|awk 'NR==1')
+EOF
 """
 stub:
 	def prefix = task.ext.prefix?:"${meta.id}"

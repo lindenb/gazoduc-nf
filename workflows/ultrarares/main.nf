@@ -347,20 +347,30 @@ workflow {
 		with_alphamissense : (parseBoolean(params.with_alphamissense) && 
 				params.local_alphamissense!=null && 
 				(params.alphamissense_treshold as double) > 0.0
-				)
+				),
+		with_phyloPBigWig : (parseBoolean(params.with_phyloPBigWig) &&  params.local_phyloPBigWig!=null )
 		]
 	
-
 	pedigree_ch = META_TO_PED.out.pedigree_gatk.first()
 
 
 	if(other_params.with_alphamissense==true) {
-		alpha_missense=[[id:"alphamissense"], file("${params.local_alphamissense}"), file("${params.local_alphamissense}.tbi") ]
+		alpha_missense = [[id:"alphamissense"], file("${params.local_alphamissense}"), file("${params.local_alphamissense}.tbi") ]
 		}
 	else
 		{
-		alpha_missense=[[id:"noalphamissense"],[],[] ]
+		alpha_missense = [[id:"noalphamissense"],[],[] ]
 		}
+
+
+	if(other_params.with_phyloPBigWig==true) {
+		phylop_ch = [[id:"phyloPBigWig"], file("${params.local_phyloPBigWig}") ]
+		}
+	else
+		{
+		phylop_ch = [[id:"no_phyloPBigWig"],[]]
+		}
+
 
 	ITER_10(
 		metadata.plus([id:"list10"]).plus(other_params),
@@ -373,6 +383,7 @@ workflow {
 		GNOMAD_INPUT.out.vcf.first(),
 		jvarkit_filter,
 		alpha_missense,
+		phylop_ch,
 		bed,
 		bams_list10
 		)
@@ -392,6 +403,7 @@ workflow {
 		GNOMAD_INPUT.out.vcf.first(),
 		jvarkit_filter,
 		alpha_missense,
+		phylop_ch,
 		ITER_10.out.bed,
 		bams_list100
 		)
@@ -409,6 +421,7 @@ workflow {
 		GNOMAD_INPUT.out.vcf.first(),
 		jvarkit_filter,
 		alpha_missense,
+		phylop_ch,
 		ITER_100.out.bed,
 		bams_list250
 		)
@@ -427,6 +440,7 @@ workflow {
 		GNOMAD_INPUT.out.vcf.first(),
 		jvarkit_filter,
 		alpha_missense,
+		phylop_ch,
 		ITER_250.out.bed,
 		bams_list500
 		)
@@ -444,6 +458,7 @@ workflow {
 		GNOMAD_INPUT.out.vcf.first(),
 		jvarkit_filter,
 		alpha_missense,
+		phylop_ch,
 		ITER_500.out.bed,
 		bams_list1000
 		)
@@ -461,6 +476,7 @@ workflow {
 		GNOMAD_INPUT.out.vcf.first(),
 		jvarkit_filter,
 		alpha_missense,
+		phylop_ch,
 		ITER_1000.out.bed,
 		bams_listALL
 		)

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="SPLIT_BED_PER_CHROMOSOME">
+<description>Split a BED by chromosome</description>
 <input>
 </input>
 <output>
