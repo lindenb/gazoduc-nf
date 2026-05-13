@@ -65,8 +65,10 @@ include { ECHO as ECHO_AM_COLUMNS                  } from '../../../modules/util
 include { ECHO as ECHO_AM_HEADERS                  } from '../../../modules/utils/echo'
 include { BED_TO_HILBERT                           } from '../../../modules/jvarkit/bed2hilbert'
 include { BCFTOOLS_ANNOTATE_TABIX as PAI_ANNOT     } from '../../../modules/bcftools/annotate.tabix'
+include { BCFTOOLS_ANNOTATE_TABIX as ENSREG_ANNOT  } from '../../../modules/bcftools/annotate.tabix'
 include { ECHO as ECHO_PAI_COLUMNS                 } from '../../../modules/utils/echo'
 include { ECHO as ECHO_PAI_HEADERS                 } from '../../../modules/utils/echo'
+include { ENSEMBL_REG_BUILD_TABIX                  } from '../../../modules/ensemblreg/build'
 
 workflow  {
 		versions = Channel.empty()
@@ -209,6 +211,21 @@ workflow  {
 				)
 			versions = versions.mix(PAI_ANNOT.out.versions)
 			vcf = PAI_ANNOT.out.vcf
+			}
+
+		/** add ENSEMBL REG */
+		if(parseBoolean(params.with_ensembl_reg) {
+				ENSEMBL_REG_BUILD_TABIX(PREPARE_ONE_REFERENCE.out.dict)
+				versions = versions.mix(ENSEMBL_REG_BUILD_TABIX.out.versions)
+
+				ENSREG_ANNOT(
+					ENSEMBL_REG_BUILD_TABIX.out.bed,
+					ENSEMBL_REG_BUILD_TABIX.out.headers,
+					ENSEMBL_REG_BUILD_TABIX.out.columns,
+					vcf
+					)
+				versions = versions.mix(ENSREG_ANNOT.out.versions)
+				vcf = ENSREG_ANNOT.out.vcf
 			}
 
 		/**

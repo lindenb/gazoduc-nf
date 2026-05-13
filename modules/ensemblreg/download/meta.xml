@@ -1,8 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="ENSEMBL_REG_DOWNLOAD">
+<description>Download the GFF of Ensembl REG</description>
 <input>
+    <tuple>
+        <val name="meta"/>
+        <path name="dict"/>
+    </tuple>
 </input>
 <output>
+    <tuple name="bed">
+        <val name="meta"/>
+        <path pattern="*.bed.gz"/>
+        <path pattern="*.bed.gz.tbi"/>
+        <path pattern="*.header"/>
+    </tuple>
+    <path pattern="versions.yml"/>
 </output>
+<tools>
+    <tool name="jvarkit"/>
+    <tool name="tabix"/>
+    <tool name="bgzip"/>
+</tools>
 </process>

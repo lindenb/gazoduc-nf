@@ -57,6 +57,7 @@ include { GHOSTSCRIPT_MERGE                           } from '../../../modules/g
 include { PDF_NAVIGATION as PDF_NAVIGATION_INV        } from '../../../modules/pdf/navigation/main.nf'
 include { GTF_ANNOTATION                              } from '../../../modules/gtf/annot1/main.nf'
 include { PLOT_COVERAGE_01                            } from '../../../subworkflows/plotdepth'
+include { VCF_FOR_IGV                                 } from '../../../modules/jvarkit/vcf4igv'
 
 
 
@@ -215,11 +216,26 @@ workflow {
 	/** syntheses INDEL */
 	SYNTHESE_SV(
 		PREPARE_ONE_REFERENCE.out.fai,
-		DOWNLOAD_GTF.out.gtf.map{meta,gtf,tbi->[meta,gtf]},
+		DOWNLOAD_GTF.out.gtf.map{meta,gtf,_tbi->[meta,gtf]},
 		JVARKIT_VCFGNOMADSV.out.vcf
 		)
 	versions = versions.mix(SYNTHESE_SV.out.versions)
 	
+
+	if( params.samplesheet.endsWith(".csv") || params.samplesheet.endsWith(".tsv")) {
+			VCF_FOR_IGV(
+				PREPARE_ONE_REFERENCE.out.fasta,
+				PREPARE_ONE_REFERENCE.out.fai,
+				PREPARE_ONE_REFERENCE.out.dict,
+				[[id:"samplesheet"],file("${params.samplesheet}")],
+				JVARKIT_VCFGNOMADSV.out.vcf
+				)
+			versions = versions.mix(VCF_FOR_IGV.out.versions)
+			
+			}
+
+
+
 	PLOT_COVERAGE_01(
 		metadata,
 		PREPARE_ONE_REFERENCE.out.fasta,
@@ -231,6 +247,11 @@ workflow {
 		)
 	versions = versions.mix(PLOT_COVERAGE_01.out.versions)
 	multiqc = multiqc.mix(PLOT_COVERAGE_01.out.multiqc)
+
+
+
+
+
 
 	BCFTOOLS_VIEW_INV(
 		[[id:"nobed"],[]],

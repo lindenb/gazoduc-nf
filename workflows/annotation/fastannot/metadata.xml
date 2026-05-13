@@ -31,6 +31,12 @@
             <type>boolean</type>
             <default>true</default>
         </param>
+        
+        <param name="with_ensembl_reg">
+          <description>Download Ensembl regulatory features by cell type</description>
+            <type>boolean</type>
+            <default>true</default>
+        </param>
 
         <param name="with_cadd">
             <description>Add CADD annotations</description>

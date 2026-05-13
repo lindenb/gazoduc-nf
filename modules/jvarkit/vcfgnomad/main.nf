@@ -42,7 +42,6 @@ process JVARKIT_VCFGNOMAD {
 		def args1 = task.ext.args1?:""
 		def args2 = task.ext.args2?:""
 		def args3 = task.ext.args3?:""
-		def args4 = task.ext.args4?:""
 		def prefix  = task.ext.prefix?:"${meta.id}.gnomad"
 		def jvm = " -XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
 	"""
@@ -50,6 +49,7 @@ process JVARKIT_VCFGNOMAD {
 
 	bcftools view  ${args1} "${vcf}" |\\
 	jvarkit ${jvm} vcfgnomad \\
+		${args3} \\
 		--bufferSize ${buffer_size} \\
 		--min-af ${min_af} \\
 		--max-af ${max_af} \\

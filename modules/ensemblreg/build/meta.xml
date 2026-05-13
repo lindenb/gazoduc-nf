@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="ENSEMBL_REG_BUILD_TABIX">
+<description>Build a BED+TABIX file for bcftools annotate containing the coordinates for the ensembl regulatory features as well as the activity by tissue.<pre>
+chr10    45000909    45000933    ENSR10_5DKR7L    promoter    heart
+chr10    45000909    45000933    ENSR10_5DKR7L    promoter    heart_left_ventricle_f_51_y
+chr10    45000909    45000933    ENSR10_5DKR7L    promoter    heart_left_ventricle_f_53_y
+chr10    15097308    15097365    ENSR10_63QXCJ    promoter    heart
+chr10    15097308    15097365    ENSR10_63QXCJ    promoter    heart_left_ventricle_f_51_y
+chr10    15097308    15097365    ENSR10_63QXCJ    promoter    heart_left_ventricle_f_53_y
+chr10    27243035    27243098    ENSR10_657HMM    promoter    heart
+chr10    27243035    27243098    ENSR10_657HMM    promoter    heart_left_ventricle_f_51_y
+chr10    27243035    27243098    ENSR10_657HMM    promoter    heart_left_ventricle_f_53_y
+chr10    43407808    43407860    ENSR10_674SJ4    promoter    heart</pre></description>
+<input>
+    <tuple>
+        <val name="meta"/>
+        <path name="dict"/>
+    </tuple>
+</input>
+<output>
+    <tuple name="bed">
+        <val name="meta"/>
+        <path pattern="*.bed.gz"/>
+        <path pattern="*.bed.gz.tbi"/>
+    </tuple>
+    <tuple name="columns">
+        <val name="meta"/>
+        <path pattern="*.columns.txt"/>
+    </tuple>
+    <tuple name="headers">
+        <val name="meta"/>
+        <path pattern="*.headers.txt"/>
+    </tuple>
+    <path pattern="versions.yml"/>
+</output>
+<tools>
+    <tool name="jvarkit"/>
+    <tool name="bedtools"/>
+    <tool name="tabix"/>
+    <tool name="bgzip"/>
+</tools>
+</process>
