@@ -273,7 +273,7 @@ workflow {
 
 	if("${params.steps}".split("[,]").contains("100")) {
 		ITER_100(
-			metadata.plus([id:"list100°"]).plus(other_params),
+			metadata.plus([id:"list100"]).plus(other_params),
 			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
 			PREPARE_ONE_REFERENCE.out.dict,
@@ -289,7 +289,7 @@ workflow {
 
 	if("${params.steps}".split("[,]").contains("250")) {
 		ITER_250(
-			metadata.plus([id:"list250°"]).plus(other_params),
+			metadata.plus([id:"list250"]).plus(other_params),
 			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
 			PREPARE_ONE_REFERENCE.out.dict,

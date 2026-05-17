@@ -110,7 +110,7 @@ mv TMP/${prefix}.bed.gz.tbi ./
 
 cat << EOF > ${prefix}.columns.txt
 CHROM
-START
+POS
 END
 ${TAG}_ID unique
 ${TAG}_CLASS unique

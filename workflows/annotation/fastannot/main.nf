@@ -214,7 +214,7 @@ workflow  {
 			}
 
 		/** add ENSEMBL REG */
-		if(parseBoolean(params.with_ensembl_reg) {
+		if(parseBoolean(params.with_ensembl_reg)) {
 				ENSEMBL_REG_BUILD_TABIX(PREPARE_ONE_REFERENCE.out.dict)
 				versions = versions.mix(ENSEMBL_REG_BUILD_TABIX.out.versions)
 
