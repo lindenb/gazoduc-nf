@@ -1,8 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="BED_TO_XML">
+<description>convert bed file to XML</description>
 <input>
+	<tuple>
+		<val name="meta1"/>
+		<path name="opt_dict"/>
+	</tuple>
+	<tuple>
+		<val name="meta"/>
+		<path name="bed"/>
+	</tuple>
 </input>
 <output>
+	<tuple name="xml"> 
+		<val name="meta"/>
+		<path pattern="*.xml"/>
+	</tuple>
+	<tuple name="dict" optional="true"> 
+		<val name="meta"/>
+		<path pattern="*.dict"/>
+	</tuple>
+	<path name="versions.yml" name="versions"/>
 </output>
+<tools>
+	<tool name="jvarkit"/>
+</tools>
 </process>

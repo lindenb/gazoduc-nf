@@ -1,5 +1,4 @@
 /*
-
 Copyright (c) 2026 Pierre Lindenbaum
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -22,32 +21,44 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include {getVersionCmd;moduleLoad} from '../utils/functions.nf'
 
-
-process GOA_DOWNLOAD_01 {
+process BED_TO_BIGBED {
+tag "${meta.id}"
+label "process_single"
+conda "${moduleDir}/../../../conda/bioinfo.01.yml"
+afterScript "rm -rf TMP"
 input:
-	val(meta)
-	val(reference) // not used bu assuming human
+	tuple val(meta ),path(bed)
+    tuple val(meta2),path(schema_as)
+    tuple val(meta3),path(chrominfo)
 output:
-	path("goa_human.gaf"),emit:gaf
-	path("version.xml"),emit:version
-script:
-	def url = "https://ftp.ebi.ac.uk/pub/databases/GO/goa/HUMAN/goa_human.gaf.gz"
+	tuple val(meta),path("*.bb"),emit:bigBed
+	path("versions.yml"),emit:versions
+script:	
+	def ucsc_name = (meta.ucsc_name?:"")
+	def prefix = task.ext.prefix?:"${meta.id}"
+    def cmd1 = task.ext.cmd1?:"cat"
+    def args1 = task.ext.args1?:""//e.g: -type=bed9+5
 """
 hostname 1>&2
-wget --no-check-certificate -O goa_human.gaf.gz "${url}"
+mkdir -p TMP
 
-gunzip goa_human.gaf.gz
+${bed.name.endsWith(".gz")?"gunzip -c":"cat"} "${bed}" |\\
+    ${cmd1} |\\
+    LC_ALL=C sort -T TMP -k1,1 -k2,2n > TMP/jeter.bed
 
-##################
-cat << EOF > version.xml
-<properties id="${task.process}">
-        <entry key="name">${task.process}</entry>
-        <entry key="description">download goa as GAF</entry>
-        <entry key="url"><a>${url}</a></entry>
-        <entry key="versions">${getVersionCmd("wget")}</entry>
-</properties>
-EOF
+bedToBigBed \\
+        ${schema_as?"-as=${schema_as}":""} \\
+        ${args1} \\
+        TMP/jeter.bed "${chrominfo}" TMP/jeter.bb
+
+mv  TMP/jeter.bb ${prefix}.bb
+
+"""
+stub:
+	def prefix = task.ext.prefix?:"${meta.id}.chromInfo"
+"""
+touch versions.yml "${prefix}.txt"
 """
 }
+

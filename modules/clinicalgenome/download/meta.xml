@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="DOSAGE_SENSIVITY_DOWNLOAD">
+<description>Download dossage sensivity for gene and regions as tabix files</description>
+<input>
+    <tuple>
+        <val name="meta"/>
+        <path name="dict"/>
+    </tuple>
+</input>
+<output>
+    <tuple name="tabix">
+        <val name="meta"/>
+        <path pattern="*.bed.gz"/>
+        <path pattern="*.bed.gz.tbi"/>
+    </tuple>
+     <tuple name="columns">
+        <val name="meta"/>
+        <path pattern="*.columns.txt" description="headers for bcftools annotates"/>
+    </tuple>
+     <tuple name="headers">
+        <val name="meta"/>
+        <path pattern="*.headers.txt" description="columns for bcftools annotates"/>
+    </tuple>
+     <path pattern="versions.yml" name="versions"/>
+</output>
+<tools>
+    <tool name="curl"/>
+    <tool name="jvarkit"/>
+    <tool name="tabix"/>
+</tools>
+</process>

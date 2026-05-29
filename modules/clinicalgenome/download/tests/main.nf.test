@@ -1,0 +1,63 @@
+nextflow_process {
+
+    name "Test Process DOSAGE_SENSIVITY_DOWNLOAD"
+    script "modules/clinicalgenome/download/main.nf"
+    process "DOSAGE_SENSIVITY_DOWNLOAD"
+    tag "gitlab_ci"
+    tag "modules"
+    tag "modules/clinicalgenome"
+    tag "modules/clinicalgenome/download"
+
+    test("HG19") {
+        when {
+          
+            process {
+                """
+                input[0] = [[id:"r","ucsc_name":"hg19",],file("${projectDir}/tests/data/rotavirus_rf.dict")]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            //assert snapshot(process.out).match()
+        }
+    }
+
+
+    test("HG38") {
+        when {
+            process {
+                """
+	            input[0] = [[id:"r", ucsc_name:"hg38"],file("${projectDir}/tests/data/rotavirus_rf.dict")]
+                """
+            }
+        }
+        then {
+            assert process.success
+            //assert snapshot(process.out).match()
+        }
+    }
+
+
+
+    test("STUB") {
+        options "-stub"
+        when {
+            
+            process {
+                """
+	            input[0] = [[id:"r", ucsc_name:"hg19"],file("${projectDir}/tests/data/rotavirus_rf.dict")]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            //assert snapshot(process.out).match()
+        }
+    }
+
+
+
+}

@@ -22,6 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { isBlank     } from  '../../../modules/utils/functions.nf'
+include { verify      } from  '../../../modules/utils/functions.nf'
 
 process JENA_ARQ {
 label "process_single"
@@ -43,11 +45,26 @@ script:
     def cmd1 = task.ext.cmd1?:"cat"
     def cmd2 = task.ext.cmd2?:"cat"
     def data_array = (data_list instanceof List?data_list:[data_list])
+    if(!query) {
+        verify(!isBlank(meta.sparql_query),"if query file undefined, query must be specified in meta")
+        }
 """
 mkdir -p TMP
 
+if ${query?true:false}
+then
+    cat "${query}" > TMP/pre.query
+
+else
+
+cat << __EOF__ > TMP/pre.query
+${meta.sparql_query}
+__EOF__
+
+fi
+
 #give a chance to alter the query, with seq or whatever
-cat "${query}" | ${cmd1} > TMP/query.sparql
+cat TMP/pre.query | ${cmd1} > TMP/query.sparql
 
 export JVM_ARGS="${jvm}"
 

@@ -34,7 +34,7 @@ output:
     tuple val(meta),path("apache-jena/bin/tdbloader"),emit:tdbloader
 	path("versions.yml"),emit:versions
 script:
-    def version = task.ext.version?:"6.0.0"
+    def version = task.ext.version?:"6.1.0"
 	def url = "https://dlcdn.apache.org/jena/binaries/apache-jena-${version}.tar.gz"
 """
 curl -L -o apache-jena-${version}.tar.gz "${url}"

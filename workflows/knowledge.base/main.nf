@@ -28,10 +28,13 @@ include { JENA_ARQ as JENA_ARQ_SO                 } from '../../modules/jena/arq
 include { TDB_LOADER                              } from '../../modules/jena/tdbloader'
 include { TDB_QUERY as TDB_QUERY1                 } from '../../modules/jena/tdbquery'
 include { GTF_TO_XML                              } from '../../modules/jvarkit/gtf2xml'
+include { BED_TO_XML                              } from '../../modules/jvarkit/bed2xml'
 include { XSLTPROC as SPARQLSO2XSL                } from '../../modules/xsltproc'
 include { XSLTPROC as GENE2RDF_XSL                } from '../../modules/xsltproc'
+include { XSLTPROC as BED2RDF_XSL                 } from '../../modules/xsltproc'
 include { DOWNLOAD_GTF_OR_GFF3 as DOWNLOAD_GTF    } from '../../modules/gtf/download'
 include { LINUX_SPLIT as LINUX_SPLIT_GTF          } from '../../modules/utils/linuxsplit'
+include { isBlank                                 } from '../../modules/utils/functions.nf'
 
 def XSD_NS = "http://www.w3.org/2001/XMLSchema"
 def U1087_NS = "https://umr1087.univ-nantes.fr/rdf/"
@@ -48,9 +51,7 @@ workflow {
 
 	
 	PREPARE_ONE_REFERENCE(
-			metadata.plus(
-				skip_scatter : true
-				),
+			metadata.plus( skip_scatter : true ),
 			Channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
 			)
   	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
@@ -78,23 +79,19 @@ workflow {
 		[ [id:"hp"],"https://github.com/obophenotype/human-phenotype-ontology/raw/refs/heads/master/hp-base.owl"],
 		[ [id:"doid"],"https://raw.githubusercontent.com/DiseaseOntology/HumanDiseaseOntology/main/src/ontology/doid.owl"],
 		[ [id:"go"],"https://current.geneontology.org/ontology/go.owl"],
-		[ [id:"mondo"] , "https://github.com/monarch-initiative/mondo/releases/download/v2026-01-06/mondo.owl"],
+		[ [id:"mondo"] , "https://github.com/monarch-initiative/mondo/releases/download/v2026-05-05/mondo.owl"],
 		[ [id:"bto"], "http://purl.obolibrary.org/obo/bto.owl" ],
 		[ [id:"uberon"], "http://purl.obolibrary.org/obo/uberon.owl"],
 		[ [id:"efo"], "http://www.ebi.ac.uk/efo/efo.owl"],
 		[ [id:"oba"] , "http://purl.obolibrary.org/obo/oba.owl"],
 		[ [id:"so"], "https://github.com/The-Sequence-Ontology/SO-Ontologies/raw/refs/heads/master/Ontology_Files/so-simple.owl"]
-		))
+		).filter{meta,_url->isBlank(params.ontologies_regex) || meta.id.matches("${params.ontologies_regex}")}
+		)
 	versions = versions.mix(DOWNLOAD_ONTOLOGY.out.versions)
 	rdfdocs = rdfdocs.mix(DOWNLOAD_ONTOLOGY.out.rdf)
 
-	JENA_ARQ_SO(
-		JENA_DOWNLOAD.out.arq,
-		DOWNLOAD_ONTOLOGY.out.rdf.filter{meta,_rdf->meta.id=="so"},
-		[[id:"q"],file("${moduleDir}/query.01.sparql")]
-		)
-	versions = versions.mix(JENA_ARQ_SO.out.versions)
-	
+
+	/** convert GTF to XML */
 	GTF_TO_XML(
 		PREPARE_ONE_REFERENCE.out.dict ,
 		ch1.map{meta,gtf->[meta,gtf,[]]}
@@ -102,12 +99,39 @@ workflow {
 	versions = versions.mix(GTF_TO_XML.out.versions)
 
 
+	/** we're going to convert the gtf biotype to a new XSLT stylesheet to convert biotypes to URI 
+	  first we query Sequence Ontology for all Classes
+	
+	*/
+	
+	JENA_ARQ_SO(
+		JENA_DOWNLOAD.out.arq,
+		DOWNLOAD_ONTOLOGY.out.rdf.filter{meta,_rdf->meta.id=="so"},
+		[[id:"q",sparql_query:
+			"""
+			prefix owl: <http://www.w3.org/2002/07/owl#>
+			prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+			SELECT DISTINCT ?url ?label
+			WHERE
+			{
+				?url a owl:Class .
+				?url rdfs:label ?label .
+			}
+			"""
+			],[]]
+		)
+	versions = versions.mix(JENA_ARQ_SO.out.versions)
+	
+	/* convert the sparql XML output to a XSLT stylesheet */
 	SPARQLSO2XSL(
 		[[id:"rec.biotype"],file("${moduleDir}/sparql.so2xsl.xsl")],
 		JENA_ARQ_SO.out.output
 		)
 	versions = versions.mix(SPARQLSO2XSL.out.versions)
+	
 
+	// now we have the stylesheet, combine both stylesheet and convert RDF
 	GENE2RDF_XSL(
 		SPARQLSO2XSL.out.xml.map{meta,xsl->[meta,[file("${moduleDir}/gtf2rdf.xsl"),xsl]]}.first(),
 		GTF_TO_XML.out.xml
@@ -115,9 +139,13 @@ workflow {
 	versions = versions.mix(GENE2RDF_XSL.out.versions)
 	rdfdocs = rdfdocs.mix(GENE2RDF_XSL.out.xml)
 
+// https://github.com/monarch-initiative/mondo/blob/master/src/sparql/reports/disease-gene-associations.sparql
+
+
 	DOWNLOAD_GOA([id:"goa"])
 	versions = versions.mix(DOWNLOAD_GOA.out.versions)
 	rdfdocs = rdfdocs.mix(DOWNLOAD_GOA.out.rdf)
+
 
 	DOWNLOAD_NCBI_INFO([id:"ncbi"])
 	versions = versions.mix(DOWNLOAD_NCBI_INFO.out.versions)
@@ -132,14 +160,34 @@ workflow {
 	versions = versions.mix(GWAS_CATALOG.out.versions)
 	rdfdocs = rdfdocs.mix(GWAS_CATALOG.out.rdf)
 	
+
+
+	if(params.bed!=null) {
+		BED_TO_XML(
+			PREPARE_ONE_REFERENCE.out.dict,
+			[[id:"${params.bed.md5()}"],file(params.bed)]
+			)
+		versions = versions.mix(BED_TO_XML.out.versions)
+
+		BED2RDF_XSL(
+			[[id:"bed2xml"],file("${moduleDir}/bedxml2rdf.xsl")],
+			BED_TO_XML.out.xml
+			)
+		rdfdocs = rdfdocs.mix(BED2RDF_XSL.out.xml)
+		}
+
+if(1==2) {
+
 	TDB_LOADER(
 		JENA_DOWNLOAD.out.tdbloader, 
 		rdfdocs.map{_meta,f->f}.collect().map{f->[[id:"rdfs"],f.sort()]} 
 		)
 	versions = versions.mix(TDB_LOADER.out.versions)
 
-	
+	if(params.bed!=null) {
+		}
 
+}
 	/*
 	TDB_QUERY1(
 		JENA_DOWNLOAD.out.tdbquery, 
@@ -183,17 +231,17 @@ cat << 'EOF' > TMP/jeter.awk
 	N=split(\$6,a,/[|]/);
 	for(i=1;i<=N;i++) {
 		if(a[i] ~ /^Ensembl\\:/) {
-			printf("<u:Gene rdf:about=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\">", substr(a[i],9) );
-				printf("<u:ncbi_gene_id>%s</u:ncbi_gene_id>",\$2);
-				printf("<u:description><![CDATA[%s]]></u:description>",\$12);
+			printf("<u:Gene rdf:about=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\">\\n", substr(a[i],9) );
+				printf("  <u:ncbi_gene_id>%s</u:ncbi_gene_id>\\n",\$2);
+				printf("  <u:description><![CDATA[%s]]></u:description>\\n",\$12);
 
 			for(j=1;j<=N;j++) {
 				if(i==j) continue;
 				if(a[j] ~ /^MIM\\:/) {
-					printf("<u:omim>%s</u:omim>",substr(a[j],5));
+					printf("  <u:omim>%s</u:omim>\\n",substr(a[j],5));
 					}
 				else if(a[j] ~ /^HGNC\\:/) {
-					printf("<u:hgnc>%s</u:hgnc>",substr(a[j],6));
+					printf("  <u:hgnc>%s</u:hgnc>\\n",substr(a[j],6));
 					}
 				}
 			printf("</u:Gene>\\n");
@@ -404,10 +452,10 @@ curl "${url}" |\\
 	awk  '(\$3 > ${treshold} && \$1!=\$2) {
 		gsub(/^9606\\./,"",\$1);
 		gsub(/^9606\\./,"",\$2); 
-		printf("<u:StringInteraction>");
-			printf("<u:protein_1 rdf:resource=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\"/>",\$1);
-			printf("<u:protein_2 rdf:resource=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\"/>",\$2);
-			printf("<u:treshold  rdf:datatype=\\"${XSD_NS}#double\\">%s</u:treshold>",\$3);
+		printf("<u:StringInteraction>\\n");
+			printf("  <u:protein_1 rdf:resource=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\"/>\\n",\$1);
+			printf("  <u:protein_2 rdf:resource=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\"/>\\n",\$2);
+			printf("  <u:treshold  rdf:datatype=\\"${XSD_NS}#double\\">%s</u:treshold>\\n",\$3);
 		printf("</u:StringInteraction>\\n");
 	}' >> TMP/string.rdf
 
@@ -466,7 +514,7 @@ cat << EOF > TMP/goa.rdf
  
 EOF
 
-cat << EOF | awk -F '|' '{printf("<u:GOAEvidence rdf:about=\\"${U1087_NS}/goa/evidence/%s\\"><dc:title>%s</dc:title><u:weight rdf:datatype=\\"${XSD_NS}#int\\">%d</u:weight></u:GOAEvidence>\\n",\$1,\$2,(NR<3 || \$3==""?0:int(\$3)));}'  >> TMP/goa.rdf
+cat << EOF | awk -F '|' '{printf("<u:GOAEvidence rdf:about=\\"${U1087_NS}goa/evidence/%s\\"><dc:title>%s</dc:title><u:weight rdf:datatype=\\"${XSD_NS}#int\\">%d</u:weight></u:GOAEvidence>\\n",\$1,\$2,(NR<3 || \$3==""?0:int(\$3)));}'  >> TMP/goa.rdf
 IC|Inferred by Curator 
 IBA|Inferred from Biological aspect of Ancestor 
 IBD|Inferred from Biological aspect of Descendant 
@@ -498,7 +546,7 @@ EOF
 
 echo 'acts_upstream_of,acts_upstream_of_negative_effect,acts_upstream_of_or_within,acts_upstream_of_or_within_negative_effect,acts_upstream_of_or_within_positive_effect,acts_upstream_of_positive_effect,colocalizes_with,contributes_to,enables,involved_in,is_active_in,located_in,part_of' |\
 	 tr "," "\\n" |\\
-	 awk  '{W=0; printf("<u:GOAQualifier rdf:about=\\"${U1087_NS}/goa/qualifier/%s\\"><dc:title>%s</dc:title><u:weight rdf:datatype=\\"${XSD_NS}#int\\">%s</u:weight></u:GOAQualifier>\\n",\$1,\$1,int(W));}'  >> TMP/goa.rdf
+	 awk  '{W=0; printf("<u:GOAQualifier rdf:about=\\"${U1087_NS}goa/qualifier/%s\\"><dc:title>%s</dc:title><u:weight rdf:datatype=\\"${XSD_NS}#int\\">%s</u:weight></u:GOAQualifier>\\n",\$1,\$1,int(W));}'  >> TMP/goa.rdf
 
 cat << 'EOF' > TMP/jeter.awk
 /^!/ {next;}
@@ -508,16 +556,16 @@ cat << 'EOF' > TMP/jeter.awk
 	{
 	G=\$5;
 	gsub(/:/,"_",G);
-	printf("<u:GOAEntry>");
-	  printf("<u:gene_name>%s</u:gene_name>",\$3);
-	  printf("<u:has_go rdf:resource=\\"http://purl.obolibrary.org/obo/%s\\"/>",G);
-	  printf("<u:has_qualifier rdf:resource=\\"${U1087_NS}/goa/qualifier/%s\\"/>",\$4);
-	  printf("<u:has_evidence rdf:resource=\\"${U1087_NS}/goa/evidence/%s\\"/>",\$7);
+	printf("<u:GOAEntry>\\n");
+	  printf("  <u:gene_name>%s</u:gene_name>\\n",\$3);
+	  printf("  <u:has_go rdf:resource=\\"http://purl.obolibrary.org/obo/%s\\"/>\\n",G);
+	  printf("  <u:has_qualifier rdf:resource=\\"${U1087_NS}goa/qualifier/%s\\"/>\\n",\$4);
+	  printf("  <u:has_evidence rdf:resource=\\"${U1087_NS}goa/evidence/%s\\"/>\\n",\$7);
 
 	N=split(\$6,a,/[|]/);
 	for(i=1;i<=N;i++) {
 		if(a[i] ~ /^PMID\\:/) {
-			printf("<u:has_reference rdf:resource=\\"https://pubmed.ncbi.nlm.nih.gov/%s\\"/>",substr(a[i],6));
+			printf("  <u:has_reference rdf:resource=\\"https://pubmed.ncbi.nlm.nih.gov/%s\\"/>",substr(a[i],6));
 			}
 		}  
 	printf("</u:GOAEntry>\\n");
@@ -596,33 +644,33 @@ cat << 'EOF' > TMP/jeter.awk
 	gsub(/[^A-Za-z, 0-9\\-;]+/,"_",\$17);
 	gsub(/[^A-Za-z, 0-9\\-;]+/,"_",\$18);
 	gsub(/\\.[0-9]+\$/,"",\$4);
-	printf("<u:GWASCatalogEntry>");
+	printf("<u:GWASCatalogEntry>\\n");
 	if(\$16!="" && \$17!="") {
 		gsub(/[ ]/,"",\$16);
 		N=split(\$16,a,/[,]/);
-		for(i=1;i<=N;i++) printf("<u:upstream_gene  rdf:resource=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\"/>",a[i]);
+		for(i=1;i<=N;i++) printf("  <u:upstream_gene  rdf:resource=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\"/>\\n",a[i]);
 		gsub(/[ ]/,"",\$17);
 		N=split(\$17,a,/[,]/);
-		for(i=1;i<=N;i++) printf("<u:downstream_gene  rdf:resource=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\"/>",a[i]);
+		for(i=1;i<=N;i++) printf("  <u:downstream_gene  rdf:resource=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\"/>\\n",a[i]);
 		}
 	else
 		{
 		gsub(/[ ]/,"",\$18);
 		N=split(\$18,a,/[,]/);
 		for(i=1;i<=N;i++) {
-			printf("<u:upstream_gene  rdf:resource=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\"/>",a[i]);
-			printf("<u:downstream_gene  rdf:resource=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\"/>",a[i]);
+			printf("  <u:upstream_gene  rdf:resource=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\"/>\\n",a[i]);
+			printf("  <u:downstream_gene  rdf:resource=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\"/>\\n",a[i]);
 			}
 		}
-	printf("<u:p-value  rdf:datatype=\\"${XSD_NS}#double\\">%s</u:p-value>",\$28);
-	printf("<u:study>");
-		printf("<u:GWASCatalogStudy  rdf:about=\\"https://www.ebi.ac.uk/gwas/studies/%s\\">",\$4);
-		printf("<dc:title>%s</dc:title>",\$7);
+	printf("  <u:p-value  rdf:datatype=\\"${XSD_NS}#double\\">%s</u:p-value>\\n",\$28);
+	printf("  <u:study>\\n");
+		printf("    <u:GWASCatalogStudy  rdf:about=\\"https://www.ebi.ac.uk/gwas/studies/%s\\">\\n",\$4);
+		printf("    <dc:title>%s</dc:title>\\n",\$7);
 		gsub(/[ ]/,"",\$36);
 		N=split(\$36,a,/[,]/);
-		for(i=1;i<=N;i++) printf("<u:mappedTrait rdf:resource=\\"%s\\"/>",a[i]);
-		printf("</u:GWASCatalogStudy>");
-	printf("</u:study>");
+		for(i=1;i<=N;i++) printf("    <u:mappedTrait rdf:resource=\\"%s\\"/>\\n",a[i]);
+		printf("    </u:GWASCatalogStudy>\\n");
+	printf("  </u:study>\\n");
 	printf("</u:GWASCatalogEntry>\\n");
 	}
 
@@ -679,7 +727,18 @@ input:
 output:
 	tuple val(meta),path("*.gz"),emit:rdf
 script:
+	def build = "undefined";
+	def ensembl = "undefined"
+	if(meta.ucsc_name=="hg38") {
+		build= "hg38"
+		ensembl= "GRCh38"
+		}
+	else if(meta.ucsc_name=="hg19") {
+		build= "hg19"
+		ensembl= "GRCh37"
+		}
     def jvm =  task.ext.jvm?:"-Djdk.xml.entityExpansionLimit=0 -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP  -XX:-UsePerfData"
+	def jvarkit = "java ${jvm} -jar \${HOME}/jvarkit.jar"
 	def prefix = task.ext.prefix?:"${meta.id}"
 """
 
@@ -694,8 +753,8 @@ cat << EOF > TMP/gtf.rdf
         xmlns:u="${U1087_NS}"
   >
 
-<u:Build rdf:about="${U1087_NS}/build/hg38">
-	<u:ucsc_name>hg38</u:ucsc_name>
+<u:Build rdf:about="${U1087_NS}build/${build}">
+	<u:ucsc_name>${build}</u:ucsc_name>
 	<u:ensembl_name>GRCh38</u:ensembl_name>
 </u:Build>
 
@@ -703,7 +762,7 @@ EOF
 
 gunzip -c "${gtf}" |\
 	awk -F '\t' '(\$3=="gene")' |\
-	java ${jvm} -jar \${HOME}/jvarkit.jar gtf2bed -c 'gene_id,gene_name,gene_type'	|\
+	${jvarkit} gtf2bed -c 'gene_id,gene_name,gene_type'	|\
 	awk -F '\t' '{
 		if(\$4==".") next;
 		gsub(/\\.[0-9]+\$/,"",\$4);
@@ -713,7 +772,7 @@ gunzip -c "${gtf}" |\
 		if(\$6!=".")  printf("<u:type>%s</u:type>",\$6);
 		printf("<u:location>");
 			printf("<u:Location>");
-	 			printf("<u:build rdf:resource=\\"${U1087_NS}/build/hg38\\"/>");
+	 			printf("<u:build rdf:resource=\\"${U1087_NS}build/${build}\\"/>");
 	 			printf("<u:chrom>%s</u:chrom>",\$1);
 	 			printf("<u:start rdf:datatype=\\"${XSD_NS}#int\\">%s</u:start>",\$2);
 	 			printf("<u:end rdf:datatype=\\"${XSD_NS}#int\\">%s</u:end>",\$3);

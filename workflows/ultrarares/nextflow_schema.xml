@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<schema>
+  <description>UltraRares pipeline parameters</description>
+  <params>
+    <section name="Input">
+      <param name="fasta" type="path">
+      </param>
+    </section>
+  </params>
+
+</schema>

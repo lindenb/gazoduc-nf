@@ -39,6 +39,7 @@ script:
     def WHATIZ = "Cardiovascular Gene Ontology Annotation Initiative ${url}"
 	def extend = task.ext.extend?:1000
     def prefix = task.ext.prefix?:"${meta.id}.${TAG}"
+	def awk_expr = task.ext.awk_expr?:"1==1"
 """
 hostname 1>&2
 mkdir -p TMP
@@ -53,7 +54,7 @@ jvarkit -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP gtf2bed  --columns "gtf.fe
 
 curl -L "${url}" |\\
 	gunzip -c |\\
-	awk -F '\t' '/#/{next} (\$4 ~ /^NOT/) {next;} {print \$3;}' |\\
+	awk -F '\t' '/^#/{next} /^!/{next}  (\$4 ~ /^NOT/) {next;} (${awk_expr}) {print \$3;}' |\\
 	uniq | LC_ALL=C sort -T TMP | uniq > TMP/genes.txt
 
 LC_ALL=C  join -t '\t' -1 4 -2 1 -o '1.1,1.2,1.3,1.4' TMP/genes.bed TMP/genes.txt |\\

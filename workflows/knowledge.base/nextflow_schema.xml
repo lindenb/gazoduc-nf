@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema>
+    <params>
+        <section>
+            <param name="ontologies_regex">
+                <description>regex to filter ontologies e.g: '(mondo|go)' </description>
+            </param>
+        </section>
+    </params>
+</schema>

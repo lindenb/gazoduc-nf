@@ -12,6 +12,8 @@ print("prediction");
 print("\t");
 print("hgv");
 print("\t");
+print("phylo_p");
+print("\t");
 print("alphamissense.class");
 print("\t");
 print("cadd.raw_score");
@@ -47,6 +49,7 @@ while(iter.hasNext()) {
 	tools.getVepPredictions(ctx).stream().map(P->P.getSymbol()).forEach(S->set.add(S));
 	tools.getBcftoolsPredictions(ctx).stream().map(P->P.getGeneName()).forEach(S->set.add(S));
 	set.remove("");
+	set.remove(null);
 	
 	print(String.join(",", set) );	
 	print("\t");
@@ -66,7 +69,9 @@ while(iter.hasNext()) {
 	print( tools.getAnnPredictions(ctx).stream()
 		.filter(P->!((P.getHGVSp()==null || P.getHGVSp().isEmpty()) && (P.getAAPos()==null || P.getAAPos().isEmpty())))
 		.map(P->"tHGVSp: "+P.getHGVSp()+" AApos:"+P.getAAPos()).collect(Collectors.toSet()).stream().collect(Collectors.joining(",")) );
-	print("\t");
+    print("\t");
+    print( ctx.getAttributeAsDouble("PHYLOP",-9999999) );
+    print("\t");
     print( ctx.getAttributeAsString("AM_CLASS",".") );
     print("\t");
     print( ctx.getAttributeAsString("CADD_RAWSCORE",".") );

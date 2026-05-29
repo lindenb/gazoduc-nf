@@ -40,7 +40,7 @@ include { GTF_TO_BED                                  } from '../../../modules/j
 include { JVARKIT_VCFGNOMADSV                         } from '../../../modules/jvarkit/vcfgnomadsv'
 include { BEDTOOLS_SLOP                               } from '../../../modules/bedtools/slop'
 include { BEDTOOLS_MERGE                              } from '../../../modules/bedtools/merge'
-include { BCFTOOLS_VIEW                               } from '../../../modules/bcftools/view'
+include { BCFTOOLS_VIEW as BCFTOOLS_VIEW0             } from '../../../modules/bcftools/view'
 include { BCFTOOLS_VIEW as BCFTOOLS_VIEW_INV          } from '../../../modules/bcftools/view'
 include { BCFTOOLS_VIEW as BCFTOOLS_VIEW_INDEL        } from '../../../modules/bcftools/view'
 include { ANNOTSV                                     } from '../../../subworkflows/annotsv'
@@ -49,7 +49,8 @@ include { READ_SAMPLESHEET                            } from '../../../subworkfl
 include { META_TO_BAMS                                } from '../../../subworkflows/samtools/meta2bams1'
 include { BCFTOOLS_QUERY as BCFTOOLS_QUERY_INV        } from '../../../modules/bcftools/query'
 include { BCFTOOLS_QUERY as BCFTOOLS_QUERY_INDEL      } from '../../../modules/bcftools/query'
-include { BCFTOOLS_INDEX                              } from '../../../modules/bcftools/index'
+include { BCFTOOLS_INDEX as   BCFTOOLS_INDEX0         } from '../../../modules/bcftools/index'
+include { BCFTOOLS_INDEX as   BCFTOOLS_INDEX1         } from '../../../modules/bcftools/index'
 include { COVERAGE_GRID                               } from '../../../modules/jvarkit/coveragegrid'
 include { JVARKIT_SVLEN                               } from '../../../modules/jvarkit/svlen'
 include { VCF_BED as JVARKIT_VCFBED_DGV               } from '../../../modules/jvarkit/vcfbed'
@@ -58,6 +59,9 @@ include { PDF_NAVIGATION as PDF_NAVIGATION_INV        } from '../../../modules/p
 include { GTF_ANNOTATION                              } from '../../../modules/gtf/annot1/main.nf'
 include { PLOT_COVERAGE_01                            } from '../../../subworkflows/plotdepth'
 include { VCF_FOR_IGV                                 } from '../../../modules/jvarkit/vcf4igv'
+include { DOSAGE_SENSIVITY_DOWNLOAD                   } from '../../../modules/clinicalgenome/download'
+include { BCFTOOLS_ANNOTATE_TABIX as DOSAGE_ANNOT_HI   } from '../../../modules/bcftools/annotate.tabix'
+include { BCFTOOLS_ANNOTATE_TABIX as DOSAGE_ANNOT_TI   } from '../../../modules/bcftools/annotate.tabix'
 
 
 
@@ -151,56 +155,94 @@ workflow {
 
 	/** add SVLEN attribute if it is missing */
 	JVARKIT_SVLEN(
-		VCF_INPUT.out.vcf.map{meta,f,tbi->[meta,f]}
+		VCF_INPUT.out.vcf.map{meta,f,_tbi->[meta,f]}
 		)
 	versions = versions.mix(JVARKIT_SVLEN.out.versions)
+	vcf = JVARKIT_SVLEN.out.vcf
 
-	/** index vcf */
-	BCFTOOLS_INDEX(JVARKIT_SVLEN.out.vcf)
-	versions = versions.mix(BCFTOOLS_INDEX.out.versions)
+	BCFTOOLS_INDEX0(vcf)
+	versions = versions.mix(BCFTOOLS_INDEX0.out.versions)
+	vcf = BCFTOOLS_INDEX0.out.vcf
 
 	/** remove small, large indels , non-PASS */
-	BCFTOOLS_VIEW(
+	BCFTOOLS_VIEW0(
 		BEDTOOLS_MERGE.out.bed,
 		[[id:"no_sample"],[]],
-		BCFTOOLS_INDEX.out.vcf
+		vcf
 		)
-	versions = versions.mix(BCFTOOLS_VIEW.out.versions)
+	versions = versions.mix(BCFTOOLS_VIEW0.out.versions)
+	vcf = BCFTOOLS_VIEW0.out.vcf
 
 	/** annotate with DGV */
 	JVARKIT_VCFBED_DGV(
 		DGV_DOWNLOAD.out.bed,
-		BCFTOOLS_VIEW.out.vcf
+		vcf
 		)
 	versions = versions.mix(JVARKIT_VCFBED_DGV.out.versions)
+	vcf = JVARKIT_VCFBED_DGV.out.vcf
 
 	/** filter out frequent in gnomad */
 	JVARKIT_VCFGNOMADSV(
 		DOWNLOAD_GNOMAD_SV.out.vcf,
-		JVARKIT_VCFBED_DGV.out.vcf
+		vcf
 		)
 	versions = versions.mix(JVARKIT_VCFGNOMADSV.out.versions)
+	vcf = JVARKIT_VCFGNOMADSV.out.vcf
 
+
+	/** DOSAGE SENSIBILITY */
+	if(parseBoolean(params.with_dosage_sensibility)) {
+		DOSAGE_SENSIVITY_DOWNLOAD(PREPARE_ONE_REFERENCE.out.dict)
+		versions = versions.mix(DOSAGE_SENSIVITY_DOWNLOAD.out.versions)
+		
+		DOSAGE_ANNOT_HI(
+			DOSAGE_SENSIVITY_DOWNLOAD.out.hi_tabix,
+			DOSAGE_SENSIVITY_DOWNLOAD.out.hi_headers,
+			DOSAGE_SENSIVITY_DOWNLOAD.out.hi_columns,
+			vcf
+			)
+		versions = versions.mix(DOSAGE_ANNOT_HI.out.versions)
+		vcf = DOSAGE_ANNOT_HI.out.vcf
+
+		DOSAGE_ANNOT_TI(
+			DOSAGE_SENSIVITY_DOWNLOAD.out.ti_tabix,
+			DOSAGE_SENSIVITY_DOWNLOAD.out.ti_headers,
+			DOSAGE_SENSIVITY_DOWNLOAD.out.ti_columns,
+			vcf
+			)
+		versions = versions.mix(DOSAGE_ANNOT_TI.out.versions)
+		vcf = DOSAGE_ANNOT_TI.out.vcf
+
+
+		}
 
 	GTF_ANNOTATION(
 		PREPARE_ONE_REFERENCE.out.fai,
 		DOWNLOAD_GTF.out.gtf.map{meta,gtf,tbi->[meta,gtf]},
 		[[id:"no_roi"],[]],
-		JVARKIT_VCFGNOMADSV.out.vcf
+		vcf
 		)
 	versions = versions.mix(GTF_ANNOTATION.out.versions)
 
+
+	/** index vcf */
+	BCFTOOLS_INDEX1(vcf)
+	versions = versions.mix(BCFTOOLS_INDEX1.out.versions)
+	vcf = BCFTOOLS_INDEX1.out.vcf
+		
+
+
 	if(parseBoolean(params.with_annotsv)) {
 
-	ANNOTSV(
-		metadata,
-		PREPARE_ONE_REFERENCE.out.fasta,
-		PREPARE_ONE_REFERENCE.out.fai,
-		PREPARE_ONE_REFERENCE.out.dict,
-		GTF_ANNOTATION.out.vcf
-		)
-	versions = versions.mix(ANNOTSV.out.versions)
-	}
+		ANNOTSV(
+			metadata,
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+			PREPARE_ONE_REFERENCE.out.dict,
+			GTF_ANNOTATION.out.vcf
+			)
+		versions = versions.mix(ANNOTSV.out.versions)
+		}
 
 	BCFTOOLS_VIEW_INDEL(
 		[[id:"nobed"],[]],
@@ -217,7 +259,7 @@ workflow {
 	SYNTHESE_SV(
 		PREPARE_ONE_REFERENCE.out.fai,
 		DOWNLOAD_GTF.out.gtf.map{meta,gtf,_tbi->[meta,gtf]},
-		JVARKIT_VCFGNOMADSV.out.vcf
+		vcf.map{meta,f,_t->[meta,f]}
 		)
 	versions = versions.mix(SYNTHESE_SV.out.versions)
 	
@@ -228,29 +270,25 @@ workflow {
 				PREPARE_ONE_REFERENCE.out.fai,
 				PREPARE_ONE_REFERENCE.out.dict,
 				[[id:"samplesheet"],file("${params.samplesheet}")],
-				JVARKIT_VCFGNOMADSV.out.vcf
+				vcf.map{meta,f,_t->[meta,f]}
 				)
 			versions = versions.mix(VCF_FOR_IGV.out.versions)
-			
 			}
 
 
-
-	PLOT_COVERAGE_01(
-		metadata,
-		PREPARE_ONE_REFERENCE.out.fasta,
-		PREPARE_ONE_REFERENCE.out.fai,
-		PREPARE_ONE_REFERENCE.out.dict,
-		DOWNLOAD_GTF.out.gtf,
-		BCFTOOLS_QUERY_INDEL.out.output,
-		META_TO_BAMS.out.bams
-		)
-	versions = versions.mix(PLOT_COVERAGE_01.out.versions)
-	multiqc = multiqc.mix(PLOT_COVERAGE_01.out.multiqc)
-
-
-
-
+	if(parseBoolean(params.with_plot_coverage)) {
+		PLOT_COVERAGE_01(
+			metadata,
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+			PREPARE_ONE_REFERENCE.out.dict,
+			DOWNLOAD_GTF.out.gtf,
+			BCFTOOLS_QUERY_INDEL.out.output,
+			META_TO_BAMS.out.bams
+			)
+		versions = versions.mix(PLOT_COVERAGE_01.out.versions)
+		multiqc = multiqc.mix(PLOT_COVERAGE_01.out.multiqc)
+		}
 
 
 	BCFTOOLS_VIEW_INV(
@@ -279,7 +317,7 @@ workflow {
 		PREPARE_ONE_REFERENCE.out.fai,
 		PREPARE_ONE_REFERENCE.out.dict,
 		DOWNLOAD_GTF.out.gtf,
-		DOWNLOAD_GNOMAD_SV.out.vcf,
+		vcf,
 		MAKE_SAMPLESHEET2.out.samplesheet,
 		META_TO_BAMS.out.bams
 			.map{meta,bam,bai->[bam,bai]}
@@ -325,7 +363,7 @@ input:
 	tuple val(meta2),path(gtf)
 	tuple val(meta),path(vcf)
 output:
-	tuple val(meta),path("*.bed"),emit:bed
+	tuple val(meta),path("*.synthese.bed"),emit:bed
 	path("versions.yml"),emit:versions
 script:
 	def prefix = task.ext.prefix?:"${meta.id}"
@@ -362,14 +400,13 @@ cat TMP/jeter2.bed TMP/jeter3.bed |\\
 	datamash -g 1,2,3,4,5,6 unique 7 countunique 7 unique 11 unique 12|\\
 	sort -T TMP -t '\t' -k1,1 -k2,2n > TMP/jeter.bed
 
-mv TMP/jeter.bed "${prefix}.bed"
-
+mv TMP/jeter.bed "${prefix}.synthese.bed"
 
 touch versions.yml
 """
 stub:
 	def prefix = task.ext.prefix?:"${meta.id}"
 """
-touch versions.yml "${prefix}.bed"
+touch versions.yml "${prefix}.synthese.bed"
 """
 }

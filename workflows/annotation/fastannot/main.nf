@@ -66,9 +66,12 @@ include { ECHO as ECHO_AM_HEADERS                  } from '../../../modules/util
 include { BED_TO_HILBERT                           } from '../../../modules/jvarkit/bed2hilbert'
 include { BCFTOOLS_ANNOTATE_TABIX as PAI_ANNOT     } from '../../../modules/bcftools/annotate.tabix'
 include { BCFTOOLS_ANNOTATE_TABIX as ENSREG_ANNOT  } from '../../../modules/bcftools/annotate.tabix'
+include { BCFTOOLS_ANNOTATE_TABIX as DOSAGE_ANNOT_HI} from '../../../modules/bcftools/annotate.tabix'
+include { BCFTOOLS_ANNOTATE_TABIX as DOSAGE_ANNOT_TI} from '../../../modules/bcftools/annotate.tabix'
 include { ECHO as ECHO_PAI_COLUMNS                 } from '../../../modules/utils/echo'
 include { ECHO as ECHO_PAI_HEADERS                 } from '../../../modules/utils/echo'
 include { ENSEMBL_REG_BUILD_TABIX                  } from '../../../modules/ensemblreg/build'
+include { DOSAGE_SENSIVITY_DOWNLOAD                } from '../../../modules/clinicalgenome/download'
 
 workflow  {
 		versions = Channel.empty()
@@ -191,6 +194,7 @@ workflow  {
 			versions = versions.mix(AM_ANNOT.out.versions)
 			vcf = AM_ANNOT.out.vcf
 			}
+		
 		/**
 		 * Add primateAI
 		 */
@@ -226,6 +230,29 @@ workflow  {
 					)
 				versions = versions.mix(ENSREG_ANNOT.out.versions)
 				vcf = ENSREG_ANNOT.out.vcf
+			}
+		/** DOSAGE SENSIBILITY */
+		if(parseBoolean(params.with_dosage_sensibility)) {
+			DOSAGE_SENSIVITY_DOWNLOAD(PREPARE_ONE_REFERENCE.out.dict)
+			versions = versions.mix(DOSAGE_SENSIVITY_DOWNLOAD.out.versions)
+			
+			DOSAGE_ANNOT_HI(
+				DOSAGE_SENSIVITY_DOWNLOAD.out.hi_tabix,
+				DOSAGE_SENSIVITY_DOWNLOAD.out.hi_headers,
+				DOSAGE_SENSIVITY_DOWNLOAD.out.hi_columns,
+				vcf
+				)
+			versions = versions.mix(DOSAGE_ANNOT_HI.out.versions)
+			vcf = DOSAGE_ANNOT_HI.out.vcf
+
+			DOSAGE_ANNOT_TI(
+				DOSAGE_SENSIVITY_DOWNLOAD.out.ti_tabix,
+				DOSAGE_SENSIVITY_DOWNLOAD.out.ti_headers,
+				DOSAGE_SENSIVITY_DOWNLOAD.out.ti_columns,
+				vcf
+				)
+			versions = versions.mix(DOSAGE_ANNOT_TI.out.versions)
+			vcf = DOSAGE_ANNOT_TI.out.vcf
 			}
 
 		/**
