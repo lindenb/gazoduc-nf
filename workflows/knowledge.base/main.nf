@@ -35,6 +35,7 @@ include { XSLTPROC as BED2RDF_XSL                 } from '../../modules/xsltproc
 include { DOWNLOAD_GTF_OR_GFF3 as DOWNLOAD_GTF    } from '../../modules/gtf/download'
 include { LINUX_SPLIT as LINUX_SPLIT_GTF          } from '../../modules/utils/linuxsplit'
 include { isBlank                                 } from '../../modules/utils/functions.nf'
+include { ECHO  as ECHO_SPARQL1                   } from '../../modules/utils/echo'
 
 def XSD_NS = "http://www.w3.org/2001/XMLSchema"
 def U1087_NS = "https://umr1087.univ-nantes.fr/rdf/"
@@ -133,7 +134,7 @@ workflow {
 
 	// now we have the stylesheet, combine both stylesheet and convert RDF
 	GENE2RDF_XSL(
-		SPARQLSO2XSL.out.xml.map{meta,xsl->[meta,[file("${moduleDir}/gtf2rdf.xsl"),xsl]]}.first(),
+		SPARQLSO2XSL.out.xml.map{meta,xsl->[meta,[file("${moduleDir}/gtf2rdf.xsl"),file("${moduleDir}/dict2rdf.xsl"),xsl]]}.first(),
 		GTF_TO_XML.out.xml
 		)
 	versions = versions.mix(GENE2RDF_XSL.out.versions)
@@ -170,13 +171,13 @@ workflow {
 		versions = versions.mix(BED_TO_XML.out.versions)
 
 		BED2RDF_XSL(
-			[[id:"bed2xml"],file("${moduleDir}/bedxml2rdf.xsl")],
+			[[id:"bed2xml"],file("${moduleDir}/bedxml2rdf.xsl"),file("${moduleDir}/dict2rdf.xsl")],
 			BED_TO_XML.out.xml
 			)
 		rdfdocs = rdfdocs.mix(BED2RDF_XSL.out.xml)
 		}
 
-if(1==2) {
+
 
 	TDB_LOADER(
 		JENA_DOWNLOAD.out.tdbloader, 
@@ -184,15 +185,78 @@ if(1==2) {
 		)
 	versions = versions.mix(TDB_LOADER.out.versions)
 
+	ECHO_SPARQL1([
+		id:"gwas_catalog",
+		here_document:true,
+		message: """
+		PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+		PREFIX owl: <http://www.w3.org/2002/07/owl#>
+		PREFIX obo: <http://purl.obolibrary.org/obo/>
+		PREFIX my: <http://example.org/my#>
+		PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+		PREFIX u: <https://umr1087.univ-nantes.fr/rdf/>
+		PREFIX dc: <http://purl.org/dc/elements/1.1/>
+
+		select ?chrom ?start5 ?end3 
+				(MIN(?p_value ) as ?min_pvalue)
+				(GROUP_CONCAT(DISTINCT ?studyTitle; SEPARATOR=";") as ?study_title )
+				(GROUP_CONCAT(DISTINCT ?mapped_trait; SEPARATOR=";") as ?trait_id )
+				(GROUP_CONCAT(DISTINCT ?trait_name; SEPARATOR=";") as ?trait_tile )
+		WHERE {
+
+				VALUES ?cardio_diseases {
+						<http://purl.obolibrary.org/obo/MONDO_0005267>
+						<http://purl.obolibrary.org/obo/MONDO_0100547>
+				}
+
+				?gwasCatEntry   a u:GWASCatalogEntry .
+				?gwasCatEntry   u:p-value ?p_value .
+				?gwasCatEntry   u:upstream_gene ?upstream_gene_id .
+				?gwasCatEntry   u:downstream_gene ?downstream_gene_id .
+
+				?upstream_gene_id a u:Gene .
+				?downstream_gene_id a u:Gene .
+
+				?upstream_gene_id u:has_interval ?upstream_interval .
+				?downstream_gene_id u:has_interval ?downstream_interval .
+
+				?upstream_interval u:chromosome ?chrom5 .
+				?downstream_interval u:chromosome ?chrom3 .
+				?upstream_interval u:start ?start5 .
+				?upstream_interval u:end ?end5 .
+				?downstream_interval u:start ?start3 .
+				?downstream_interval u:end ?end3 .
+
+				?chrom5 dc:title ?chrom .
+
+
+						?gwasCatEntry  u:study ?gwasStudy .
+						?gwasStudy dc:title ?studyTitle .
+						?gwasStudy u:mappedTrait ?mapped_trait  .
+						?mapped_trait rdfs:label ?trait_name .
+						?mapped_trait rdfs:subClassOf+ ?cardio_diseases .
+
+				FILTER ( ?chrom5 = ?chrom3 ) .
+				} 
+		GROUP BY ?chrom ?start5 ?end3
+		"""
+		])
+
+	TDB_QUERY1(
+		JENA_DOWNLOAD.out.tdbquery, 
+		TDB_LOADER.out.datadir,
+		ECHO_SPARQL1.out.output
+		)
+	versions = versions.mix(TDB_QUERY1.out.versions)
+
+if(1==2) {
+	
 	if(params.bed!=null) {
 		}
 
 }
 	/*
-	TDB_QUERY1(
-		JENA_DOWNLOAD.out.tdbquery, 
-		TDB_LOADER.out.datadir,
-		[[id:"query"],file("${moduleDir}/query.02.sparql")]
+	
 	)*/
 	/*
 	
@@ -664,8 +728,8 @@ cat << 'EOF' > TMP/jeter.awk
 		}
 	printf("  <u:p-value  rdf:datatype=\\"${XSD_NS}#double\\">%s</u:p-value>\\n",\$28);
 	printf("  <u:study>\\n");
-		printf("    <u:GWASCatalogStudy  rdf:about=\\"https://www.ebi.ac.uk/gwas/studies/%s\\">\\n",\$4);
-		printf("    <dc:title>%s</dc:title>\\n",\$7);
+		printf("    <u:GWASCatalogStudy  rdf:about=\\"https://www.ebi.ac.uk/gwas/studies/%s\\">\\n",\$37);
+		printf("    <dc:title><![CDATA[%s]]></dc:title>\\n",\$7);
 		gsub(/[ ]/,"",\$36);
 		N=split(\$36,a,/[,]/);
 		for(i=1;i<=N;i++) printf("    <u:mappedTrait rdf:resource=\\"%s\\"/>\\n",a[i]);
@@ -682,6 +746,7 @@ cat << EOF > TMP/${prefix}.rdf
         xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
         xmlns:dc="http://purl.org/dc/elements/1.1/"
+		xmlns:owl ="http://www.w3.org/2002/07/owl#"
         xmlns:u="${U1087_NS}"
   >
 

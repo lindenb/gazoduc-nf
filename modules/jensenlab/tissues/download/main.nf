@@ -24,40 +24,42 @@ SOFTWARE.
 */
 
 process TISSUES_DOWNLOAD {
-tag "${meta1.id}"
+tag "${meta.id}"
 afterScript "rm -rf TMP"
 label "process_single"
 conda "${moduleDir}/../../../../conda/bioinfo.01.yml"
 input:
-    tuple val(meta1),path(gtf)
+    tuple val(meta),path(gtf)
 output:
-    tuple val(meta1),path("*.bed.gz"), path("*.bed.gz.tbi"), path("*.header"), emit:bed
+    tuple val(meta),path("*.bed.gz"), path("*.bed.gz.tbi"), path("*.header"), emit:tabix
+    tuple val(meta),path("*.columns.txt"), emit:columns
+    tuple val(meta),path("*.headers.txt"), emit:headers
     path("versions.yml"),emit:versions
-    path("doc.md"),emit:doc
 script:
     def TAG = task.ext.tag?:"TISSUES"
     def URL = task.ext.url?:"https://download.jensenlab.org/human_tissue_knowledge_full.tsv"
     def WHATIZ = "Tissue from https://tissues.jensenlab.org/Search  (${URL})"
-    def prefix = task.ext.prefix?:"${meta1.id}.${TAG}"
+    def prefix = task.ext.prefix?:"${meta.id}.${TAG}"
+    def jvm = task.ext.jvm?:" -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
 """
 hostname 1>&2
 mkdir -p TMP
 export LC_ALL=C
 
-jvarkit -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP gtf2bed  --columns "gtf.feature,gene_name"   "${gtf}" |\\
+jvarkit ${jvm} gtf2bed  --columns "gtf.feature,gene_name"  "${gtf}" |\\
 	awk -F '\t' '\$4=="gene" && \$5!="." && \$5!=""' |\\
 	cut -f1,2,3,5 |\\
-        LC_ALL=C sort --buffer-size=${task.memory.mega}M -t '\t' -k4,4 -T TMP  |\\
+    LC_ALL=C sort --buffer-size=${task.memory.mega}M -t '\t' -k4,4 -T TMP  |\\
 	uniq > TMP/genes.bed
 
-wget -O - "${URL}" |\\
+curl -L "${URL}" |\\
     cut -f2,3,4 |\\
     awk -F '\t' '{OFS="\t";gsub(/[^A-Za-z0-9_:]+/,"_",\$3);print}' |\\
 	LC_ALL=C sort -T TMP -t '\t' -k1,1 |\\
     uniq > TMP/genes.txt
 
 LC_ALL=C  join -t '\t' -1 4 -2 1 -o '1.1,1.2,1.3,2.2,2.3' TMP/genes.bed TMP/genes.txt |\\
-	LC_ALL=C sort -T TMP -t '\t' -k1,1 -k2,2n |\\
+	LC_ALL=C sort --buffer-size=${task.memory.mega}M -T TMP -t '\t' -k1,1 -k2,2n |\\
 	uniq |\\
 	bgzip > TMP/${prefix}.bed.gz
 
@@ -67,10 +69,19 @@ tabix --force -p bed TMP/${prefix}.bed.gz
 mv TMP/*.bed.gz ./
 mv TMP/*.bed.gz.tbi ./
 
+cat << EOF > ${prefix}.columns.txt
+CHROM
+POS
+END
+${TAG}_BRENDA unique
+${TAG} unique
+EOF
 
-echo '##INFO=<ID=${TAG},Number=.,Type=String,Description="${WHATIZ}">' > ${prefix}.header
-echo '##INFO=<ID=${TAG}_BRENDA,Number=.,Type=String,Description="${WHATIZ}">' >> ${prefix}.header
 
+cat << EOF > ${prefix}.headers.txt
+##INFO=<ID=${TAG},Number=.,Type=String,Description="${WHATIZ}">
+##INFO=<ID=${TAG}_BRENDA,Number=.,Type=String,Description="${WHATIZ}">
+EOF
 
 cat << 'EOF' > doc.md
 # annotations:tissues

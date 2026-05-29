@@ -52,11 +52,11 @@ cat "${query}" | ${cmd1} > TMP/query.sparql
 export JVM_ARGS="${jvm}"
 
 ${tdbquery_exe.toRealPath()} \\
-    --loc '${datadir}'
+    --loc '${datadir}' \\
     ${args1} \\
     --query=TMP/query.sparql | ${cmd2} > "TMP/jeter.tmp"
 
-if ${suffix.endsWith(".gz")}
+if ${suffix=="gz"}
 then
     gzip "TMP/jeter.tmp"
     mv "TMP/jeter.tmp.gz" "${prefix}.tdbquery.${suffix}"
@@ -66,7 +66,7 @@ fi
 
 cat << EOF > versions.yml
 "${task.process}"
-	jena: TODO
+	tdbquery: \$(${tdbquery_exe.toRealPath()} --version | tr "\\n" " ")
 EOF
 """
 

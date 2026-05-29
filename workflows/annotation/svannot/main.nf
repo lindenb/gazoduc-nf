@@ -60,8 +60,9 @@ include { GTF_ANNOTATION                              } from '../../../modules/g
 include { PLOT_COVERAGE_01                            } from '../../../subworkflows/plotdepth'
 include { VCF_FOR_IGV                                 } from '../../../modules/jvarkit/vcf4igv'
 include { DOSAGE_SENSIVITY_DOWNLOAD                   } from '../../../modules/clinicalgenome/download'
-include { BCFTOOLS_ANNOTATE_TABIX as DOSAGE_ANNOT_HI   } from '../../../modules/bcftools/annotate.tabix'
-include { BCFTOOLS_ANNOTATE_TABIX as DOSAGE_ANNOT_TI   } from '../../../modules/bcftools/annotate.tabix'
+include { BCFTOOLS_ANNOTATE_TABIX as DOSAGE_ANNOT_HI  } from '../../../modules/bcftools/annotate.tabix'
+include { BCFTOOLS_ANNOTATE_TABIX as DOSAGE_ANNOT_TI  } from '../../../modules/bcftools/annotate.tabix'
+//include { TISSUES_DOWNLOAD                            } from '../../../modules/jensenlab/tissues/download'
 
 
 
@@ -212,9 +213,14 @@ workflow {
 			)
 		versions = versions.mix(DOSAGE_ANNOT_TI.out.versions)
 		vcf = DOSAGE_ANNOT_TI.out.vcf
-
-
 		}
+	
+	if(parseBoolean(params.with_tissues)) {
+		/*TISSUES_DOWNLOAD(
+			DOWNLOAD_GTF.out.gtf.map{meta,gtf,tbi->[meta,gtf]}
+			)
+		versions = versions.mix(DOSAGE_ANNOT_TI.out.versions)*/
+	}
 
 	GTF_ANNOTATION(
 		PREPARE_ONE_REFERENCE.out.fai,

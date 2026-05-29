@@ -72,7 +72,6 @@ include { ECHO as ECHO_PAI_COLUMNS                 } from '../../../modules/util
 include { ECHO as ECHO_PAI_HEADERS                 } from '../../../modules/utils/echo'
 include { ENSEMBL_REG_BUILD_TABIX                  } from '../../../modules/ensemblreg/build'
 include { DOSAGE_SENSIVITY_DOWNLOAD                } from '../../../modules/clinicalgenome/download'
-
 workflow  {
 		versions = Channel.empty()
 		multiqc = Channel.empty()

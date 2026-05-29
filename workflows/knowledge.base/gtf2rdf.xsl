@@ -21,6 +21,7 @@
 <xsl:output method="xml" encoding="UTF-8" indent="yes"/>
 
 <xsl:include href="mod.rec.biotype.xslt.xsl"/><!-- generated with SPARQL+XSLT-->
+<xsl:include href="dict2rdf.xsl"/>
 
 
 <!--===========================================================================-->
@@ -150,7 +151,7 @@
 <!-- transcript_id and protein id found in CDS, let's put this in protein instead -->
 <xsl:if test="attributes/attribute[@key='transcript_id'] and attributes/attribute[@key='protein_id']">
 <u:Transcript>
-	<xsl:attribute name="rdf:resource">
+	<xsl:attribute name="rdf:about">
 			<xsl:text>http://rdf.ebi.ac.uk/resource/ensembl/</xsl:text>
 			<xsl:value-of select="attributes/attribute[@key='transcript_id']/text()"/>
 	</xsl:attribute>
