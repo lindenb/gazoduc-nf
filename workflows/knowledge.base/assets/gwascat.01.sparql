@@ -1,0 +1,68 @@
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX obo: <http://purl.obolibrary.org/obo/>
+PREFIX my: <http://example.org/my#>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX u: <https://umr1087.univ-nantes.fr/rdf/>
+PREFIX dc: <http://purl.org/dc/elements/1.1/>
+PREFIX afn: <http://jena.apache.org/ARQ/function#>
+
+select ?chrom 
+        (afn:min(?start5,?start3) as ?start)
+        (afn:max(?end5, ?end3)as ?end)
+        (MIN(?p_value ) as ?min_pvalue)
+        (GROUP_CONCAT(DISTINCT ?studyTitle; SEPARATOR=";") as ?study_title )
+        (GROUP_CONCAT(DISTINCT ?mapped_trait; SEPARATOR=";") as ?trait_id )
+        (GROUP_CONCAT(DISTINCT ?trait_name; SEPARATOR=";") as ?trait_tile )
+WHERE {
+
+        VALUES ?cardio_diseases 
+            {
+               __TERMS__
+            }
+
+        ?gwasCatEntry   a u:GWASCatalogEntry .
+        ?gwasCatEntry   u:p-value ?p_value .
+        ?gwasCatEntry   u:upstream_gene ?upstream_gene_id .
+        ?gwasCatEntry   u:downstream_gene ?downstream_gene_id .
+
+        ?upstream_gene_id a u:Gene .
+        ?downstream_gene_id a u:Gene .
+
+
+        ?upstream_gene_id u:chromosome ?chrom5 .
+        ?downstream_gene_id u:chromosome ?chrom3 .
+
+        ?upstream_gene_id u:start ?start5 .
+        ?upstream_gene_id u:end ?end5 .
+        
+        ?downstream_gene_id u:start ?start3 .
+        ?downstream_gene_id u:end ?end3 .
+
+        ?chrom5 dc:title ?chrom .
+
+
+        ?gwasCatEntry  u:study ?gwasStudy .
+        ?gwasStudy dc:title ?studyTitle .
+        ?gwasStudy u:mappedTrait ?mapped_trait  .
+        ?mapped_trait rdfs:label ?trait_name .
+
+            {
+            ?mapped_trait rdfs:subClassOf+ ?cardio_diseases .
+            }
+        UNION {
+            ?mapped_trait a owl:Class .
+            ?mapped_trait rdfs:subClassOf+ ?blankNode .
+            ?blankNode a owl:Restriction .
+            ?blankNode owl:onProperty ?property .
+            ?blankNode owl:someValuesFrom  ?cardio_diseases .
+            }
+      UNION
+            {
+                BIND( ?cardio_diseases AS ?mapped_trait)
+            }
+
+            
+        FILTER ( ?chrom5 = ?chrom3 ) .
+        } 
+GROUP BY ?chrom ?start5 ?end5 ?start3 ?end3

@@ -25,14 +25,7 @@ WHERE {
 
 
 VALUES ?cardio_terms {
-    obo:MONDO_0005267
-    obo:MONDO_0100547
-    obo:MONDO_0002442
-    
-    obo:GO_0003015
-    obo:GO_0008016
-    obo:GO_0007507
-    obo:GO_0003062
+   __TERMS__
     }
 
   {
@@ -43,9 +36,9 @@ VALUES ?cardio_terms {
   {
     ?goTerm a owl:Class .
     ?goTerm rdfs:subClassOf* ?blankNode .
-    ?blankNode a owl:Restriction ;
-               owl:onProperty ?property ;
-               owl:someValuesFrom  ?cardio_terms .
+    ?blankNode a owl:Restriction .
+    ?blankNode owl:onProperty ?property .
+    ?blankNode owl:someValuesFrom  ?cardio_terms .
   }
   UNION
   {
@@ -60,12 +53,23 @@ OPTIONAL {
 	?goTerm oboInOwl:id ?term_id .
     }
 
-?goTerm rdfs:subClassOf ?_blank1 .
-?_blank1 a owl:Restriction .
-?_blank1 owl:onProperty ?disease_gene_relation .
-?_blank1 owl:someValuesFrom ?hgnc .
+    {
+    ?goTerm rdfs:subClassOf ?_blank1 .
+    ?_blank1 a owl:Restriction .
+    ?_blank1 owl:onProperty ?disease_gene_relation .
+    ?_blank1 owl:someValuesFrom ?hgnc .
+    ?hgnc rdfs:label ?gene_name .
+    }
+  UNION
+    {
+    ?goa u:gene_name ?gene_name .
+    ?goa u:has_go ?goTerm .
+    ?goa u:has_evidence ?disease_gene_relation .
+    }
 
-?hgnc rdfs:label ?gene_name .
+ OPTIONAL {   
+	  ?disease_gene_relation rdfs:label ?disease_gene_relation_label .
+    }
 
      
 ?gene a u:Gene .

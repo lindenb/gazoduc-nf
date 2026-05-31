@@ -189,11 +189,13 @@ workflow {
 		)
 	versions = versions.mix(TDB_LOADER.out.versions)
 
+	
+	lock_db_ch = Channel.empty()
 
 	ECHO_TERMS1(
 		id:"terms1",
 		here_document:true,
-		message: "http://purl.obolibrary.org/obo/MONDO_0005267"
+		message: "${params.accessions.replaceAll(' ','\n')}"
 		)
 	
 	DESCENDANTS1(
@@ -201,6 +203,7 @@ workflow {
 		TDB_LOADER.out.datadir,
 		ECHO_TERMS1.out.output
 		)
+	lock_db_ch =DESCENDANTS1.out.children
 	
 	/*
 	BUILD_MONDO_QUERY(
@@ -208,77 +211,27 @@ workflow {
 		[[id:"chunck"],file("${moduleDir}/assets/mondo.01.sparql.m4")]
 		)*/
 
-	ECHO_SPARQL1([
-		id:"gwas_catalog",
-		here_document:true,
-		message: """
-		PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-		PREFIX owl: <http://www.w3.org/2002/07/owl#>
-		PREFIX obo: <http://purl.obolibrary.org/obo/>
-		PREFIX my: <http://example.org/my#>
-		PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-		PREFIX u: <https://umr1087.univ-nantes.fr/rdf/>
-		PREFIX dc: <http://purl.org/dc/elements/1.1/>
 
-		select ?chrom ?start5 ?end3 
-				(MIN(?p_value ) as ?min_pvalue)
-				(GROUP_CONCAT(DISTINCT ?studyTitle; SEPARATOR=";") as ?study_title )
-				(GROUP_CONCAT(DISTINCT ?mapped_trait; SEPARATOR=";") as ?trait_id )
-				(GROUP_CONCAT(DISTINCT ?trait_name; SEPARATOR=";") as ?trait_tile )
-		WHERE {
-
-				VALUES ?cardio_diseases {
-						<http://purl.obolibrary.org/obo/MONDO_0005267>
-						<http://purl.obolibrary.org/obo/MONDO_0100547>
-				}
-
-				?gwasCatEntry   a u:GWASCatalogEntry .
-				?gwasCatEntry   u:p-value ?p_value .
-				?gwasCatEntry   u:upstream_gene ?upstream_gene_id .
-				?gwasCatEntry   u:downstream_gene ?downstream_gene_id .
-
-				?upstream_gene_id a u:Gene .
-				?downstream_gene_id a u:Gene .
-
-				?upstream_gene_id u:has_interval ?upstream_interval .
-				?downstream_gene_id u:has_interval ?downstream_interval .
-
-				?upstream_interval u:chromosome ?chrom5 .
-				?downstream_interval u:chromosome ?chrom3 .
-				?upstream_interval u:start ?start5 .
-				?upstream_interval u:end ?end5 .
-				?downstream_interval u:start ?start3 .
-				?downstream_interval u:end ?end3 .
-
-				?chrom5 dc:title ?chrom .
-
-
-						?gwasCatEntry  u:study ?gwasStudy .
-						?gwasStudy dc:title ?studyTitle .
-						?gwasStudy u:mappedTrait ?mapped_trait  .
-						?mapped_trait rdfs:label ?trait_name .
-						?mapped_trait rdfs:subClassOf+ ?cardio_diseases .
-
-				FILTER ( ?chrom5 = ?chrom3 ) .
-				} 
-		GROUP BY ?chrom ?start5 ?end3
-		"""
-		])
-
-	TDB_QUERY2(
-		JENA_DOWNLOAD.out.tdbquery, 
-		TDB_LOADER.out.datadir,
-		[[id:"q2"],file("${moduleDir}/assets/mondo.01.sparql")]
-		)
-	versions = versions.mix(TDB_QUERY2.out.versions)
-
-if(1==2) {
 	TDB_QUERY1(
 		JENA_DOWNLOAD.out.tdbquery, 
-		TDB_LOADER.out.datadir,
-		ECHO_SPARQL1.out.output
+		TDB_LOADER.out.datadir.combine(lock_db_ch).map{meta,f1,_meta2,_f2->[meta,f1]},
+		[[id:"gwascat"],file("${moduleDir}/assets/gwascat.01.sparql")]
 		)
 	versions = versions.mix(TDB_QUERY1.out.versions)
+	lock_db_ch = TDB_QUERY1.out.output
+	
+	TDB_QUERY2(
+		JENA_DOWNLOAD.out.tdbquery, 
+		TDB_LOADER.out.datadir.combine(lock_db_ch).map{meta,f1,_meta2,_f2->[meta,f1]},
+		[[id:"mondo"],file("${moduleDir}/assets/mondo.01.sparql")]
+		)
+	versions = versions.mix(TDB_QUERY2.out.versions)
+	lock_db_ch = lock_db_ch.mix(TDB_QUERY2.out.output)
+	
+	
+
+if(1==2) {
+	
 
 
 	
