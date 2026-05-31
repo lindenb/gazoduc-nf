@@ -1,0 +1,81 @@
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX obo: <http://purl.obolibrary.org/obo/>
+PREFIX my: <http://example.org/my#>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX oboInOwl: <http://www.geneontology.org/formats/oboInOwl#>
+PREFIX u: <https://umr1087.univ-nantes.fr/rdf/>
+PREFIX dc: <http://purl.org/dc/elements/1.1/>
+
+
+select distinct 
+  ?chrom
+  ?start 
+  ?end 
+  ?gene_id
+  (GROUP_CONCAT(DISTINCT ?gene_name; SEPARATOR=";") as ?gene_name_col )
+  (GROUP_CONCAT(DISTINCT ?hgnc; SEPARATOR=";") as ?col_hgnc)
+  (GROUP_CONCAT(DISTINCT ?goTerm; SEPARATOR=";") as ?col_goTerm)
+  (GROUP_CONCAT(DISTINCT ?term_id; SEPARATOR=";") as ?col_goTermId)
+  (GROUP_CONCAT(DISTINCT ?termLabel; SEPARATOR=";") as ?col_goTermLabel)
+  (GROUP_CONCAT(DISTINCT ?property; SEPARATOR=";") as ?col_prop)
+  (GROUP_CONCAT(DISTINCT ?disease_gene_relation_label; SEPARATOR=";") as ?col_x)
+
+WHERE {
+
+
+VALUES ?cardio_terms {
+    obo:MONDO_0005267
+    obo:MONDO_0100547
+    obo:MONDO_0002442
+    
+    obo:GO_0003015
+    obo:GO_0008016
+    obo:GO_0007507
+    obo:GO_0003062
+    }
+
+  {
+    ?goTerm a owl:Class .
+    ?goTerm rdfs:subClassOf*  ?cardio_terms .
+  }
+  UNION
+  {
+    ?goTerm a owl:Class .
+    ?goTerm rdfs:subClassOf* ?blankNode .
+    ?blankNode a owl:Restriction ;
+               owl:onProperty ?property ;
+               owl:someValuesFrom  ?cardio_terms .
+  }
+  UNION
+  {
+    BIND( ?cardio_terms AS ?goTerm)
+  }
+
+OPTIONAL {
+    ?goTerm rdfs:label ?termLabel .
+    }
+
+ OPTIONAL {   
+	?goTerm oboInOwl:id ?term_id .
+    }
+
+?goTerm rdfs:subClassOf ?_blank1 .
+?_blank1 a owl:Restriction .
+?_blank1 owl:onProperty ?disease_gene_relation .
+?_blank1 owl:someValuesFrom ?hgnc .
+
+?hgnc rdfs:label ?gene_name .
+
+     
+?gene a u:Gene .
+?gene u:gene_name ?gene_name .
+?gene u:gene_id ?gene_id .
+?gene u:chromosome ?chromosome .
+?chromosome dc:title ?chrom .
+?gene u:start ?start .
+?gene u:end ?end .
+
+FILTER (isIRI(?goTerm))
+}
+GROUP BY ?chrom ?start ?end  ?gene_id

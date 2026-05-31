@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="JENA_DESCENDANTS">
+<description>Compute the descendant of one or more term in a OWL ontology</description>
+<input>
+    <tuple>
+        <val name="meta1"/>
+        <path name="jena_executable"/>
+    </tuple>
+    <tuple>
+        <val name="meta2"/>
+        <path name="jena_database"/>
+    </tuple>
+    <tuple>
+        <val name="meta"/>
+        <path name="terms"/>
+    </tuple>
+</input>
+<output>
+    <tuple name="children">
+        <val name="meta"/>
+        <path pattern="*.tsv"/>
+    </tuple>
+     <path name="versions" pattern="versions.yml"/>
+</output>
+<tools>
+    <tool name="java"/>
+    <tool name="javac"/>
+</tools>
+</process>

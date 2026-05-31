@@ -27,6 +27,8 @@ include { JENA_DOWNLOAD                           } from '../../modules/jena/dow
 include { JENA_ARQ as JENA_ARQ_SO                 } from '../../modules/jena/arq'
 include { TDB_LOADER                              } from '../../modules/jena/tdbloader'
 include { TDB_QUERY as TDB_QUERY1                 } from '../../modules/jena/tdbquery'
+include { TDB_QUERY as TDB_QUERY2                 } from '../../modules/jena/tdbquery'
+
 include { GTF_TO_XML                              } from '../../modules/jvarkit/gtf2xml'
 include { BED_TO_XML                              } from '../../modules/jvarkit/bed2xml'
 include { XSLTPROC as SPARQLSO2XSL                } from '../../modules/xsltproc'
@@ -36,6 +38,8 @@ include { DOWNLOAD_GTF_OR_GFF3 as DOWNLOAD_GTF    } from '../../modules/gtf/down
 include { LINUX_SPLIT as LINUX_SPLIT_GTF          } from '../../modules/utils/linuxsplit'
 include { isBlank                                 } from '../../modules/utils/functions.nf'
 include { ECHO  as ECHO_SPARQL1                   } from '../../modules/utils/echo'
+include { ECHO  as ECHO_TERMS1                    } from '../../modules/utils/echo'
+include { JENA_DESCENDANTS as DESCENDANTS1        } from '../../modules/jena/descendants'
 
 def XSD_NS = "http://www.w3.org/2001/XMLSchema"
 def U1087_NS = "https://umr1087.univ-nantes.fr/rdf/"
@@ -171,7 +175,7 @@ workflow {
 		versions = versions.mix(BED_TO_XML.out.versions)
 
 		BED2RDF_XSL(
-			[[id:"bed2xml"],file("${moduleDir}/bedxml2rdf.xsl"),file("${moduleDir}/dict2rdf.xsl")],
+			[[id:"bed2xml"],[file("${moduleDir}/bedxml2rdf.xsl"),file("${moduleDir}/dict2rdf.xsl")]],
 			BED_TO_XML.out.xml
 			)
 		rdfdocs = rdfdocs.mix(BED2RDF_XSL.out.xml)
@@ -184,6 +188,25 @@ workflow {
 		rdfdocs.map{_meta,f->f}.collect().map{f->[[id:"rdfs"],f.sort()]} 
 		)
 	versions = versions.mix(TDB_LOADER.out.versions)
+
+
+	ECHO_TERMS1(
+		id:"terms1",
+		here_document:true,
+		message: "http://purl.obolibrary.org/obo/MONDO_0005267"
+		)
+	
+	DESCENDANTS1(
+		JENA_DOWNLOAD.out.tdbquery, 
+		TDB_LOADER.out.datadir,
+		ECHO_TERMS1.out.output
+		)
+	
+	/*
+	BUILD_MONDO_QUERY(
+		DESCENDANTS1.out.children,
+		[[id:"chunck"],file("${moduleDir}/assets/mondo.01.sparql.m4")]
+		)*/
 
 	ECHO_SPARQL1([
 		id:"gwas_catalog",
@@ -242,6 +265,14 @@ workflow {
 		"""
 		])
 
+	TDB_QUERY2(
+		JENA_DOWNLOAD.out.tdbquery, 
+		TDB_LOADER.out.datadir,
+		[[id:"q2"],file("${moduleDir}/assets/mondo.01.sparql")]
+		)
+	versions = versions.mix(TDB_QUERY2.out.versions)
+
+if(1==2) {
 	TDB_QUERY1(
 		JENA_DOWNLOAD.out.tdbquery, 
 		TDB_LOADER.out.datadir,
@@ -249,7 +280,7 @@ workflow {
 		)
 	versions = versions.mix(TDB_QUERY1.out.versions)
 
-if(1==2) {
+
 	
 	if(params.bed!=null) {
 		}
@@ -889,5 +920,20 @@ def prefix = task.ext.prefix?:"${meta.id}"
 """
 touch versions.yml "${prefix}.gtf"
 gzip "${prefix}.gtf"
+"""
+}
+
+
+process BUILD_MONDO_QUERY {
+input:
+	tuple val(meta ),path(terms)
+	tuple val(meta2),path(sparql_m4)
+output:
+	tuple val(meta),path("*.sparql")
+script:
+"""
+mkdir -p TMP
+cut -f 1 ${terms} | awk '(\$1!="uri")' > TMP/terms.txt
+
 """
 }

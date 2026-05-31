@@ -202,6 +202,11 @@
 			</xsl:if>
 		</xsl:when>
 		<xsl:when test="@key='gene_id'">
+			<xsl:if test="name(../..) = 'gene'">
+				<xsl:element name="u:gene_id">
+					<xsl:value-of select="./text()"/>
+				</xsl:element>
+			</xsl:if>
 			<xsl:if test="name(../..) != 'gene' and name(../..) != 'exon' and name(../..) != 'cds'">
 				<u:has_gene>
 					<xsl:attribute name="rdf:resource">
@@ -212,6 +217,11 @@
 			</xsl:if>
 		</xsl:when>
 		<xsl:when test="@key='transcript_id'">
+			<xsl:if test="name(../..) = 'transcript'">
+				<xsl:element name="u:transcript_id">
+					<xsl:value-of select="./text()"/>
+				</xsl:element>
+			</xsl:if>
 			<xsl:if test="name(../..) != 'transcript'">
 					<u:has_transcript>
 						<xsl:attribute name="rdf:resource">
@@ -221,6 +231,9 @@
 					</u:has_transcript>
 				</xsl:if>
 		</xsl:when>
+		<xsl:when test="@key='chromosome'"></xsl:when>
+		<xsl:when test="@key='start'"></xsl:when>
+		<xsl:when test="@key='end'"></xsl:when>
 		<xsl:when test="@key='protein_id'"></xsl:when>
 		<xsl:when test="@key='exon_id'"></xsl:when>
 		<xsl:when test="@key='exon_version'"></xsl:when>
@@ -269,8 +282,7 @@
 
 
 <xsl:template match="*" mode="coord" >
-<u:has_interval>
-<u:Interval>
+
 <u:chromosome>
 <xsl:attribute name="rdf:resource">
 	<xsl:text>&u;build/</xsl:text>
@@ -281,8 +293,6 @@
 </u:chromosome>
 <u:start rdf:datatype="&xsd;int"><xsl:value-of select="@start"/></u:start>
 <u:end rdf:datatype="&xsd;int"><xsl:value-of select="@end"/></u:end>
-</u:Interval>
-</u:has_interval>
 </xsl:template>
 
 
