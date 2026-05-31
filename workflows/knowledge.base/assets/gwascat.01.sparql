@@ -16,11 +16,7 @@ select ?chrom
         (GROUP_CONCAT(DISTINCT ?trait_name; SEPARATOR=";") as ?trait_tile )
 WHERE {
 
-        VALUES ?cardio_diseases 
-            {
-               __TERMS__
-            }
-
+       
         ?gwasCatEntry   a u:GWASCatalogEntry .
         ?gwasCatEntry   u:p-value ?p_value .
         ?gwasCatEntry   u:upstream_gene ?upstream_gene_id .
@@ -47,22 +43,11 @@ WHERE {
         ?gwasStudy u:mappedTrait ?mapped_trait  .
         ?mapped_trait rdfs:label ?trait_name .
 
-            {
-            ?mapped_trait rdfs:subClassOf+ ?cardio_diseases .
-            }
-        UNION {
-            ?mapped_trait a owl:Class .
-            ?mapped_trait rdfs:subClassOf+ ?blankNode .
-            ?blankNode a owl:Restriction .
-            ?blankNode owl:onProperty ?property .
-            ?blankNode owl:someValuesFrom  ?cardio_diseases .
-            }
-      UNION
-            {
-                BIND( ?cardio_diseases AS ?mapped_trait)
+     
+        VALUES ?mapped_trait  {
+               __TERMS__
             }
 
-            
         FILTER ( ?chrom5 = ?chrom3 ) .
         } 
 GROUP BY ?chrom ?start5 ?end5 ?start3 ?end3

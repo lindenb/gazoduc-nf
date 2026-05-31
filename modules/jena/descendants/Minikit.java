@@ -39,9 +39,9 @@ import org.apache.jena.vocabulary.*;
 public class Minikit
 	{
 
-	private Stream<Statement> query(final Model model,final Resource root,final Property prop,final RDFNode sub) {
+	private Stream<Statement> query(final Model model,final Resource subject,final Property prop,final RDFNode obj) {
 		final List<Statement> L=new ArrayList<>();
-		StmtIterator r=model.listStatements(root,prop,sub);
+		final StmtIterator r = model.listStatements(subject,prop,obj);
 		while(r.hasNext()) {
 			final Statement stmt = r.next();
 			L.add(stmt);
@@ -57,11 +57,12 @@ public class Minikit
 			.findFirst()
 			.orElse(null);
 		}
+
 	private String getLabel(final Model model,final Resource root) {
 		return query(model,root,RDFS.label,null)
 			.filter(S->S.getObject().isLiteral())
 			.map(R->R.getObject().asLiteral())
-			.filter(L->L.getLanguage()==null || L.getLanguage().isEmpty())
+			//.filter(L->L.getLanguage()==null || L.getLanguage().isEmpty())
 			.map(L->L.getString())
 			.findFirst()
 			.orElse(root.toString());
@@ -96,6 +97,11 @@ public class Minikit
 		return scanSubClassOf(model,root2);
 		}
 
+	private static String resolvePrefix(String uri) {
+		if(uri.startsWith("obo:")) return "http://purl.obolibrary.org/obo/"+uri.substring(4);
+		return uri;
+		}
+
 	private void instanceMainWithExit(final List<String> args) {
 		Dataset dataset = null;
 		Model model =null;
@@ -108,7 +114,7 @@ public class Minikit
         		final String arg = args.get(optind);
         		if(arg.equals("--root") || arg.equals("-r")) {
         			++optind;
-        			final String v= args.get(optind);
+        			final String v= resolvePrefix(args.get(optind));
         			// "http://purl.obolibrary.org/obo/MONDO_0005267"
         			remains.add(ResourceFactory.createResource(v));
         			
@@ -121,8 +127,9 @@ public class Minikit
         			final String v= args.get(optind);
         			
         			Files.readAllLines(Paths.get(v))
-        				.stream().
-        				filter(L->!(L.trim().isEmpty() || L.startsWith("#")))
+        				.stream()
+        				.filter(L->!(L.trim().isEmpty() || L.startsWith("#")))
+					.map(L->resolvePrefix(L))
         				.map(L->ResourceFactory.createResource(L))
         				.forEach(R->remains.add(R));
         			
@@ -190,6 +197,7 @@ public class Minikit
 	    				}
 	    			}
 	    			model = dataset.getDefaultModel();
+	        		System.err.println("[INFO] model size "+model.size());
         		}
         	else {
         		System.err.println("[INFO]todo not a Dataset input");
@@ -208,7 +216,7 @@ public class Minikit
 			remains.remove(r);
 			processed.add(r);
 
-			System.err.println("current resource is <"+r+"> N="+remains.size());
+			System.err.println("current resource is <"+r+">  "+getLabel(model,r)+" N="+remains.size());
 
 			Set<Resource> found = scanSubClassOf(model,r);
 			found.removeAll(processed);

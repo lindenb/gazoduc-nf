@@ -205,6 +205,14 @@ workflow {
 		)
 	lock_db_ch =DESCENDANTS1.out.children
 	
+	PREPARE_QUERY(
+		DESCENDANTS1.out.children,
+		Channel.of(
+			[[id:"gwascat"],file("${moduleDir}/assets/gwascat.01.sparql")],
+			[[id:"mondo"],  file("${moduleDir}/assets/mondo.01.sparql")]
+			)
+	)
+
 	/*
 	BUILD_MONDO_QUERY(
 		DESCENDANTS1.out.children,
@@ -212,6 +220,18 @@ workflow {
 		)*/
 
 
+	TDB_QUERY1(
+		JENA_DOWNLOAD.out.tdbquery, 
+		TDB_LOADER.out.datadir,
+		PREPARE_QUERY.out.sparql
+		)
+	versions = versions.mix(TDB_QUERY1.out.versions)
+	lock_db_ch = TDB_QUERY1.out.output
+	
+	
+
+if(1==2) {
+	
 	TDB_QUERY1(
 		JENA_DOWNLOAD.out.tdbquery, 
 		TDB_LOADER.out.datadir.combine(lock_db_ch).map{meta,f1,_meta2,_f2->[meta,f1]},
@@ -227,12 +247,6 @@ workflow {
 		)
 	versions = versions.mix(TDB_QUERY2.out.versions)
 	lock_db_ch = lock_db_ch.mix(TDB_QUERY2.out.output)
-	
-	
-
-if(1==2) {
-	
-
 
 	
 	if(params.bed!=null) {
@@ -877,16 +891,26 @@ gzip "${prefix}.gtf"
 }
 
 
-process BUILD_MONDO_QUERY {
+process PREPARE_QUERY {
+tag "${meta.id}"
 input:
-	tuple val(meta ),path(terms)
-	tuple val(meta2),path(sparql_m4)
+	tuple val(meta1 ),path(terms)
+	tuple val(meta ),path("template.sparql.txt")
 output:
-	tuple val(meta),path("*.sparql")
+	tuple val(meta),path("*.sparql"),emit:sparql
+	path("versions.yml"),emit:versions
 script:
+	def prefix = task.ext.prefix?:"${meta.id}.query"
 """
 mkdir -p TMP
-cut -f 1 ${terms} | awk '(\$1!="uri")' > TMP/terms.txt
+awk -F '\t' '(\$1!="uri") {printf("<%s>\\n", \$1);}' "${terms}" > TMP/terms.txt
 
+sed '/__TERMS__/{
+	r TMP/terms.txt
+	d
+	}' template.sparql.txt > ${prefix}.sparql
+
+rm TMP/terms.txt
+touch versions.yml
 """
 }

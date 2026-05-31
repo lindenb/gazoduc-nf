@@ -18,32 +18,15 @@ select distinct
   (GROUP_CONCAT(DISTINCT ?goTerm; SEPARATOR=";") as ?col_goTerm)
   (GROUP_CONCAT(DISTINCT ?term_id; SEPARATOR=";") as ?col_goTermId)
   (GROUP_CONCAT(DISTINCT ?termLabel; SEPARATOR=";") as ?col_goTermLabel)
-  (GROUP_CONCAT(DISTINCT ?property; SEPARATOR=";") as ?col_prop)
   (GROUP_CONCAT(DISTINCT ?disease_gene_relation_label; SEPARATOR=";") as ?col_x)
 
 WHERE {
 
 
-VALUES ?cardio_terms {
+VALUES ?goTerm {
    __TERMS__
     }
 
-  {
-    ?goTerm a owl:Class .
-    ?goTerm rdfs:subClassOf*  ?cardio_terms .
-  }
-  UNION
-  {
-    ?goTerm a owl:Class .
-    ?goTerm rdfs:subClassOf* ?blankNode .
-    ?blankNode a owl:Restriction .
-    ?blankNode owl:onProperty ?property .
-    ?blankNode owl:someValuesFrom  ?cardio_terms .
-  }
-  UNION
-  {
-    BIND( ?cardio_terms AS ?goTerm)
-  }
 
 OPTIONAL {
     ?goTerm rdfs:label ?termLabel .

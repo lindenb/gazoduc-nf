@@ -57,7 +57,7 @@ java ${jvm} -cp 'TMP/minikit.jar:TMP:${f2}/../lib/*' Minikit \\
 	${jena_database} |\\
 	${cmd2} > TMP/jeter.tsv
 
-mv  TMP/jeter.tsv "${prefix}.tsv"
+mv -v  TMP/jeter.tsv "${prefix}.tsv"
 
 cat << EOF > versions.yml
 "${task.process}"
