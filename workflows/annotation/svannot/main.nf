@@ -62,7 +62,11 @@ include { VCF_FOR_IGV                                 } from '../../../modules/j
 include { DOSAGE_SENSIVITY_DOWNLOAD                   } from '../../../modules/clinicalgenome/download'
 include { BCFTOOLS_ANNOTATE_TABIX as DOSAGE_ANNOT_HI  } from '../../../modules/bcftools/annotate.tabix'
 include { BCFTOOLS_ANNOTATE_TABIX as DOSAGE_ANNOT_TI  } from '../../../modules/bcftools/annotate.tabix'
-//include { TISSUES_DOWNLOAD                            } from '../../../modules/jensenlab/tissues/download'
+include { BCFTOOLS_ANNOTATE_TABIX as ANNOT_GTEX } from '../../../modules/bcftools/annotate.tabix'
+include { GTEX_GENE_MEDIAN                            } from '../../../modules/gtex/gene_median'
+include { ECHO as ECHO_GTEX_COLUMNS                    } from '../../../modules/utils/echo'
+include { ECHO as ECHO_GTEX_HEADERS                    } from '../../../modules/utils/echo'
+include { VCF_BIOALCIDAEJDK                           } from '../../../modules/jvarkit/vcf.bioalcidaejdk'
 
 
 
@@ -215,13 +219,34 @@ workflow {
 		vcf = DOSAGE_ANNOT_TI.out.vcf
 		}
 	
-	if(parseBoolean(params.with_tissues)) {
-		/*TISSUES_DOWNLOAD(
-			DOWNLOAD_GTF.out.gtf.map{meta,gtf,tbi->[meta,gtf]}
+	/** GTEX */
+	if(parseBoolean(params.with_gtex_median)) {
+		GTEX_GENE_MEDIAN(
+			DOWNLOAD_GTF.out.gtf.map{meta,gtf,_tbi->[meta,gtf]}
 			)
-		versions = versions.mix(DOSAGE_ANNOT_TI.out.versions)*/
-	}
+		versions = versions.mix(GTEX_GENE_MEDIAN.out.versions)
 
+		
+
+		ECHO_GTEX_COLUMNS([id:"ihc_cols",here_document:true,message:"CHROM\nPOS\nEND\nGTEX_MEDIAN unique"])
+		ECHO_GTEX_HEADERS([id:"ihc_headers",here_document:true,message:
+				"##INFO=<ID=GTEX_MEDIAN,Number=.,Type=String,Description=\"GTEX Median gene-level TPM by tissue. Median expression  jvarkit.info.bean=(gene_id|gene_name|tissue|tpm) \">"]
+				)
+
+		ANNOT_GTEX(
+			GTEX_GENE_MEDIAN.out.tabix,
+			ECHO_GTEX_HEADERS.out.output,
+			ECHO_GTEX_COLUMNS.out.output,
+			vcf
+			)
+		versions = versions.mix(ANNOT_GTEX.out.versions)
+		vcf = ANNOT_GTEX.out.vcf
+		}
+	
+
+	/**
+	GTF ANNOTATION
+	*/
 	GTF_ANNOTATION(
 		PREPARE_ONE_REFERENCE.out.fai,
 		DOWNLOAD_GTF.out.gtf.map{meta,gtf,tbi->[meta,gtf]},
@@ -261,14 +286,15 @@ workflow {
 	BCFTOOLS_QUERY_INDEL(BCFTOOLS_VIEW_INDEL.out.vcf)
 	versions = versions.mix(BCFTOOLS_QUERY_INDEL.out.versions)
 
-	/** syntheses INDEL */
-	SYNTHESE_SV(
-		PREPARE_ONE_REFERENCE.out.fai,
-		DOWNLOAD_GTF.out.gtf.map{meta,gtf,_tbi->[meta,gtf]},
-		vcf.map{meta,f,_t->[meta,f]}
-		)
-	versions = versions.mix(SYNTHESE_SV.out.versions)
 	
+	/** syntheses INDEL */
+	VCF_BIOALCIDAEJDK(
+			[[id:"script"],file("${moduleDir}/assets/synthese.code")],
+			[[id:"noped"],[]],
+			vcf.map{meta,f,_t->[meta,f]}
+			)
+	versions = versions.mix(VCF_BIOALCIDAEJDK.out.versions)
+
 
 	if( params.samplesheet.endsWith(".csv") || params.samplesheet.endsWith(".tsv")) {
 			VCF_FOR_IGV(

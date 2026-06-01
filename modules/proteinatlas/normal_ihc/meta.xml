@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="NORMAL_IHC">
+<description>generate tabix bed for Expression profiles for proteins in 45 human tissues based on immunohistochemisty using tissue micro arrays.</description>
+<input>
+    <tuple>
+        <val name="meta"/>
+        <path name="gtf"/>
+    </tuple>
+</input>
+<output>
+    <tuple name="tabix">
+        <val name="meta"/>
+        <path pattern="*.bed.gz"/>
+        <path pattern="*.bed.gz.tbi"/>
+    </tuple>
+    <path name="versions" pattern="versions.yml"/>
+</output>
+<tools>
+    <tool name="jvarkit"/>
+    <tool name="tabix"/>
+</tools>
+</process>

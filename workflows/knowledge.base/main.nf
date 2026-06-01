@@ -40,6 +40,8 @@ include { isBlank                                 } from '../../modules/utils/fu
 include { ECHO  as ECHO_SPARQL1                   } from '../../modules/utils/echo'
 include { ECHO  as ECHO_TERMS1                    } from '../../modules/utils/echo'
 include { JENA_DESCENDANTS as DESCENDANTS1        } from '../../modules/jena/descendants'
+include { TABIX_BED                               } from '../../modules/tabix/bed'
+include { BED_TO_BIGBED                           } from '../../modules/ucsc/bed2bigbed'
 
 def XSD_NS = "http://www.w3.org/2001/XMLSchema"
 def U1087_NS = "https://umr1087.univ-nantes.fr/rdf/"
@@ -130,7 +132,7 @@ workflow {
 	
 	/* convert the sparql XML output to a XSLT stylesheet */
 	SPARQLSO2XSL(
-		[[id:"rec.biotype"],file("${moduleDir}/sparql.so2xsl.xsl")],
+		[[id:"rec.biotype"],file("${moduleDir}/assets/sparql.so2xsl.xsl")],
 		JENA_ARQ_SO.out.output
 		)
 	versions = versions.mix(SPARQLSO2XSL.out.versions)
@@ -138,7 +140,7 @@ workflow {
 
 	// now we have the stylesheet, combine both stylesheet and convert RDF
 	GENE2RDF_XSL(
-		SPARQLSO2XSL.out.xml.map{meta,xsl->[meta,[file("${moduleDir}/gtf2rdf.xsl"),file("${moduleDir}/dict2rdf.xsl"),xsl]]}.first(),
+		SPARQLSO2XSL.out.xml.map{meta,xsl->[meta,[file("${moduleDir}/assets/gtf2rdf.xsl"),file("${moduleDir}/assets/dict2rdf.xsl"),xsl]]}.first(),
 		GTF_TO_XML.out.xml
 		)
 	versions = versions.mix(GENE2RDF_XSL.out.versions)
@@ -175,7 +177,7 @@ workflow {
 		versions = versions.mix(BED_TO_XML.out.versions)
 
 		BED2RDF_XSL(
-			[[id:"bed2xml"],[file("${moduleDir}/bedxml2rdf.xsl"),file("${moduleDir}/dict2rdf.xsl")]],
+			[[id:"bed2xml"],[file("${moduleDir}/assets/bedxml2rdf.xsl"),file("${moduleDir}/assets/dict2rdf.xsl")]],
 			BED_TO_XML.out.xml
 			)
 		rdfdocs = rdfdocs.mix(BED2RDF_XSL.out.xml)
@@ -230,32 +232,26 @@ workflow {
 	
 	
 
-if(1==2) {
-	
-	TDB_QUERY1(
-		JENA_DOWNLOAD.out.tdbquery, 
-		TDB_LOADER.out.datadir.combine(lock_db_ch).map{meta,f1,_meta2,_f2->[meta,f1]},
-		[[id:"gwascat"],file("${moduleDir}/assets/gwascat.01.sparql")]
-		)
-	versions = versions.mix(TDB_QUERY1.out.versions)
-	lock_db_ch = TDB_QUERY1.out.output
-	
+	PREPARE_STRINGDB_QUERY(
+		TDB_QUERY1.out.output.filter{meta,_f->meta.id=="mondo"},
+		[[id:"stringdb"],file("${moduleDir}/assets/stringdb.01.sparql")],	
+	)
+
 	TDB_QUERY2(
 		JENA_DOWNLOAD.out.tdbquery, 
-		TDB_LOADER.out.datadir.combine(lock_db_ch).map{meta,f1,_meta2,_f2->[meta,f1]},
-		[[id:"mondo"],file("${moduleDir}/assets/mondo.01.sparql")]
+		TDB_LOADER.out.datadir,
+		PREPARE_STRINGDB_QUERY.out.sparql.combine(TDB_QUERY1.out.output.count()).map{meta,f,_c->[meta,f]} // prevent multiple access to DB
 		)
-	versions = versions.mix(TDB_QUERY2.out.versions)
-	lock_db_ch = lock_db_ch.mix(TDB_QUERY2.out.output)
-
 	
-	if(params.bed!=null) {
-		}
+	TABIX_BED(TDB_QUERY1.out.output.mix(TDB_QUERY2.out.output))
+	versions = versions.mix(TABIX_BED.out.versions)
 
-}
-	/*
-	
-	)*/
+
+	TABIX_BED.out.bed
+		.map{meta,bed,_tbi->[meta,bed]}
+		.join(Channel.of([[id:"stringdb"],file("${moduleDir}/assets/stringdb.as")]))
+
+
 	/*
 	
 	XSLTPROC(
@@ -782,113 +778,6 @@ touch versions.yml "${prefix}.rdf.gz"
 """
 }
 
-process GTF2XML {
-label "process_single"
-tag "${meta.id}"
-input:
-	tuple val(meta),path(gtf)
-output:
-	tuple val(meta),path("*.gz"),emit:rdf
-script:
-	def build = "undefined";
-	def ensembl = "undefined"
-	if(meta.ucsc_name=="hg38") {
-		build= "hg38"
-		ensembl= "GRCh38"
-		}
-	else if(meta.ucsc_name=="hg19") {
-		build= "hg19"
-		ensembl= "GRCh37"
-		}
-    def jvm =  task.ext.jvm?:"-Djdk.xml.entityExpansionLimit=0 -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP  -XX:-UsePerfData"
-	def jvarkit = "java ${jvm} -jar \${HOME}/jvarkit.jar"
-	def prefix = task.ext.prefix?:"${meta.id}"
-"""
-
-mkdir -p TMP
-
-cat << EOF > TMP/gtf.rdf
-<?xml version="1.0" encoding="UTF-8" ?>
-<rdf:RDF
-	xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
-        xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
-	xmlns:dc="http://purl.org/dc/elements/1.1/"
-        xmlns:u="${U1087_NS}"
-  >
-
-<u:Build rdf:about="${U1087_NS}build/${build}">
-	<u:ucsc_name>${build}</u:ucsc_name>
-	<u:ensembl_name>GRCh38</u:ensembl_name>
-</u:Build>
-
-EOF
-
-gunzip -c "${gtf}" |\
-	awk -F '\t' '(\$3=="gene")' |\
-	${jvarkit} gtf2bed -c 'gene_id,gene_name,gene_type'	|\
-	awk -F '\t' '{
-		if(\$4==".") next;
-		gsub(/\\.[0-9]+\$/,"",\$4);
-		printf("<u:Gene rdf:about=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\">",\$4);
-		printf("<u:id>%s</u:id>",\$4);
-		if(\$5!=".")  printf("<u:name>%s</u:name>",\$5);
-		if(\$6!=".")  printf("<u:type>%s</u:type>",\$6);
-		printf("<u:location>");
-			printf("<u:Location>");
-	 			printf("<u:build rdf:resource=\\"${U1087_NS}build/${build}\\"/>");
-	 			printf("<u:chrom>%s</u:chrom>",\$1);
-	 			printf("<u:start rdf:datatype=\\"${XSD_NS}#int\\">%s</u:start>",\$2);
-	 			printf("<u:end rdf:datatype=\\"${XSD_NS}#int\\">%s</u:end>",\$3);
-			printf("</u:Location>");
-		printf("</u:location>");
-		printf("</u:Gene>");
-	}' >> TMP/gtf.rdf
-
-
-gunzip -c "${gtf}" |\
-	awk -F '\t' '(\$3=="transcript")' |\
-	java -jar \${HOME}/jvarkit.jar gtf2bed -c 'gene_id,transcript_id,protein_id' |\
-	cut -f4,5,6 |\
-	sort -T . |\
-	uniq |\
-	awk -F '\t' '{
-		if(\$1==".") next;
-		if(\$2=="." && \$3==".") continue;
-		gsub(/\\.[0-9]+\$/,"",\$1);
-		gsub(/\\.[0-9]+\$/,"",\$2);
-		gsub(/\\.[0-9]+\$/,"",\$3);
-		if(\$2!=".") {
-			printf("<u:Transcript rdf:about=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\">",\$2);
-			printf("<u:has_gene rdf:resource=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\">",\$1);
-			printf("<u:Transcript>\\n");
-
-			if(\$3!=".") {
-				printf("<u:Protein rdf:about=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\">",\$3);
-				printf("<u:has_transcript rdf:resource=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\">",\$2);
-				printf("<u:Protein>\\n");
-				}
-			}
-
-	}' >> TMP/gtf.rdf
-
-
-
-cat << EOF >> TMP/gtf.rdf
-</rdf:RDF>
-EOF
-
-gzip TMP/gtf.rdf
-
-mv TMP/gtf.rdf.gz "${prefix}.gtf.rdf.gz"
-"""
-
-stub:
-def prefix = task.ext.prefix?:"${meta.id}"
-"""
-touch versions.yml "${prefix}.gtf"
-gzip "${prefix}.gtf"
-"""
-}
 
 
 process PREPARE_QUERY {
@@ -911,6 +800,30 @@ sed '/__TERMS__/{
 	}' template.sparql.txt > ${prefix}.sparql
 
 rm TMP/terms.txt
+touch versions.yml
+"""
+}
+
+process PREPARE_STRINGDB_QUERY {
+tag "${meta.id}"
+input:
+	tuple val(meta1 ),path(table)
+	tuple val(meta ),path("template.sparql.txt")
+output:
+	tuple val(meta),path("*.sparql"),emit:sparql
+	path("versions.yml"),emit:versions
+script:
+	def prefix = task.ext.prefix?:"${meta.id}.query"
+"""
+mkdir -p TMP
+awk -F '\t'  '{printf("<http://rdf.ebi.ac.uk/resource/ensembl/%s>\\n", \$4);}' "${table}" > TMP/ids.txt
+
+sed '/__GENE_ID__/{
+	r TMP/ids.txt
+	d
+	}' template.sparql.txt > ${prefix}.sparql
+
+rm TMP/ids.txt
 touch versions.yml
 """
 }

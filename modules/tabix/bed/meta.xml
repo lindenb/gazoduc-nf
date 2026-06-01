@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="TABIX_BED">
+<description>sort , bgzip and index a bed file with tabix</description>
 <input>
 </input>
 <output>

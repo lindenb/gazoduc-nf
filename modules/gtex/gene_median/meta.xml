@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="NORMAGTEX_GENE_MEDIANL_IHC">
+<description>generate tabix bed for GTEX Median gene-level TPM by tissue.</description>
+<input>
+    <tuple>
+        <val name="meta"/>
+        <path name="gtf"/>
+    </tuple>
+</input>
+<output>
+    <tuple name="tabix">
+        <val name="meta"/>
+        <path pattern="*.bed.gz"/>
+        <path pattern="*.bed.gz.tbi"/>
+    </tuple>
+    <path name="versions" pattern="versions.yml"/>
+</output>
+<tools>
+    <tool name="jvarkit"/>
+    <tool name="tabix"/>
+</tools>
+</process>

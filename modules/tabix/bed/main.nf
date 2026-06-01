@@ -30,18 +30,20 @@ process TABIX_BED {
     input:
 		tuple val(meta ),path(bed)
     output:
-		tuple val(meta),path("*.gz"),path("*.gz.tbi"),emit: bed
+		tuple val(meta),path("*.bed.gz"),path("*.bed.gz.tbi"),emit: bed
 		path("versions.yml"),emit:versions
     script:
-		def prefix= task.ext.prefix?:(bed.name.endsWith(".bed")?bed:bed.baseName)
+		def prefix= task.ext.prefix?:"${meta.id}.tabix"
+		def cmd1 = task.ext.cmd1?:"cat"
     """
 	hostname 1>&2
 	mkdir -p TMP
 	${bed.name.endsWith(".gz")?"gunzip -c ":"cat"} "${bed}" |\\
-        C_ALL=C sort --buffer-size=${task.memory.mega}M -t '\t' -k1,1 -k2,2n -T TMP |\\
-        bgzip > ${prefix}.gz
+	${cmd1} |\\
+        LC_ALL=C sort --buffer-size=${task.memory.mega}M -t '\t' -k1,1 -k2,2n -T TMP |\\
+        bgzip > ${prefix}.bed.gz
 
-	tabix -p bed -f ${prefix}.gz
+	tabix -p bed -f ${prefix}.bed.gz
 
 
 cat << END_VERSIONS > versions.yml
@@ -51,8 +53,8 @@ END_VERSIONS
     """
 
 stub:
-def prefix= task.ext.prefix?:(bed.name.endsWith(".bed")?bed:bed.baseName)
+def prefix= task.ext.prefix?:"${meta.id}.tabix"
 """
-touch versions.yml ${prefix}.gz ${prefix}.gz.tbi
+touch versions.yml ${prefix}.bed.gz ${prefix}.bed.gz.tbi
 """
 }

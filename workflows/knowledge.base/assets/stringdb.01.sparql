@@ -1,0 +1,79 @@
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX obo: <http://purl.obolibrary.org/obo/>
+PREFIX my: <http://example.org/my#>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX u: <https://umr1087.univ-nantes.fr/rdf/>
+PREFIX dc: <http://purl.org/dc/elements/1.1/>
+PREFIX afn: <http://jena.apache.org/ARQ/function#>
+
+select  
+        ?chrom1
+        ?start1
+        ?end1
+        ?gene1_id
+        ?gene1_name
+        ?gene1_desc
+        ?chrom2
+        ?start2
+        ?end2
+        ?gene2_id
+        ?gene2_name
+        ?gene2_desc       
+        (str(?treshold) as ?score)
+WHERE {
+
+       
+        ?interaction a u:StringInteraction .
+        ?interaction u:protein_1 ?protein1 .
+        ?interaction u:protein_2 ?protein2 .
+        ?interaction u:treshold ?treshold .
+     
+        VALUES ?gene_ids {
+            __GENE_ID__
+        }
+
+        
+        ?gene1 a u:Gene .
+        ?transcript1 u:has_gene ?gene1 .
+        ?transcript1 a u:Transcript .
+        ?transcript1 u:has_protein ?protein1 .
+        ?protein1 a u:Protein .
+
+        ?gene2 a u:Gene .
+        ?transcript2 u:has_gene ?gene2 .
+        ?transcript2 a u:Transcript .
+        ?transcript2 u:has_protein ?protein2 .
+        ?protein2 a u:Protein .
+
+       
+        ?gene1 u:gene_id ?gene1_id .
+        ?gene1 u:chromosome ?chromosome1 .
+        ?chromosome1 dc:title ?chrom1 .
+        ?gene1 u:start ?start1 .
+        ?gene1 u:end ?end1 .
+
+        
+        ?gene2 u:gene_id ?gene2_id .
+        ?gene2 u:chromosome ?chromosome2 .
+        ?chromosome2 dc:title ?chrom2 .
+        ?gene2 u:start ?start2 .
+        ?gene2 u:end ?end2 .
+        
+        OPTIONAL {
+                ?gene1 u:description ?gene1_desc .
+                }
+        OPTIONAL {
+                ?gene1 u:gene_name ?gene1_name .
+                }
+        OPTIONAL {
+                ?gene2 u:description ?gene2_desc .
+                }
+       OPTIONAL {
+                ?gene2 u:gene_name ?gene2_name .
+                }
+        FILTER ( ?gene1 = ?gene_ids || ?gene2 = ?gene_ids ) .
+        FILTER ( ?protein1 != ?protein2 ) .
+        FILTER ( ?gene1 != ?gene2 ) .
+        }
+
