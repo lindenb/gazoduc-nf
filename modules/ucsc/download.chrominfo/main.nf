@@ -41,7 +41,7 @@ script:
 hostname 1>&2
 mkdir -p TMP
 
-curl -o TMP/jeter.txt.gz -L  "${url}"
+curl -L -o TMP/jeter.txt.gz -L  "${url}"
 gunzip   TMP/jeter.txt.gz
 mv  TMP/jeter.txt "${prefix}.txt"
 

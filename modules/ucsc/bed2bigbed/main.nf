@@ -54,11 +54,15 @@ bedToBigBed \\
 
 mv  TMP/jeter.bb ${prefix}.bb
 
+cat << EOF > versions.yml
+"${task.process}":
+    bedToBigBed: todo
+EOF
 """
 stub:
-	def prefix = task.ext.prefix?:"${meta.id}.chromInfo"
+	def prefix = task.ext.prefix?:"${meta.id}"
 """
-touch versions.yml "${prefix}.txt"
+touch versions.yml "${prefix}.bb"
 """
 }
 

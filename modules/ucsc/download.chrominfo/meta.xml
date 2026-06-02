@@ -1,8 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="DOWNLOAD_CHROM_INFO">
+<description>Download chromInfo for given ucsc build</description>
 <input>
+    <tuple>
+        <val name="meta"/>
+        <path name="fai"/>
+    </tuple>
 </input>
 <output>
+    <tuple name="chromInfo">
+        <val name="meta"/>
+        <path pattern="*.txt"/>
+    </tuple>
+    <path name="versions" pattern="versions.yaml"/>
 </output>
+<tools>
+    <tool name="curl"/>
+</tools>
 </process>

@@ -1,8 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <process>
-<description>No description available</description>
+<description>Convert a BED file to bigBed file</description>
 <input>
+     <tuple>
+        <val name="meta"/>
+        <path name="bed"/>
+    </tuple>
+    <tuple>
+        <val name="meta2"/>
+        <path name="schema"/>
+    </tuple>
+     <tuple>
+        <val name="meta3"/>
+        <path name="chromInfo"/>
+    </tuple>
 </input>
 <output>
+    <tuple name="bigBed">
+        <val name="meta"/>
+        <path pattern="*.bb"/>
+    </tuple>
+    <path name="versions" pattern="versions.yml"/>
 </output>
+<tools>
+    <tool name="bedToBigBed"/>
+</tools>
 </process>

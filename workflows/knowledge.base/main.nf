@@ -39,9 +39,16 @@ include { LINUX_SPLIT as LINUX_SPLIT_GTF          } from '../../modules/utils/li
 include { isBlank                                 } from '../../modules/utils/functions.nf'
 include { ECHO  as ECHO_SPARQL1                   } from '../../modules/utils/echo'
 include { ECHO  as ECHO_TERMS1                    } from '../../modules/utils/echo'
+include { ECHO as ECHO_TRACKDB                    } from '../../modules/utils/echo'
+include { ECHO as ECHO_TRACKHUB                   } from '../../modules/utils/echo'
+include { ECHO as ECHO_TRACKGENOMES               } from '../../modules/utils/echo'
 include { JENA_DESCENDANTS as DESCENDANTS1        } from '../../modules/jena/descendants'
 include { TABIX_BED                               } from '../../modules/tabix/bed'
 include { BED_TO_BIGBED                           } from '../../modules/ucsc/bed2bigbed'
+include { DOWNLOAD_CHROM_INFO                     } from '../../modules/ucsc/download.chrominfo'
+include { MULTIQC                                 } from '../../modules/multiqc'
+include { COMPILE_VERSIONS                        } from '../../modules/versions/main.nf'
+
 
 def XSD_NS = "http://www.w3.org/2001/XMLSchema"
 def U1087_NS = "https://umr1087.univ-nantes.fr/rdf/"
@@ -242,35 +249,85 @@ workflow {
 		TDB_LOADER.out.datadir,
 		PREPARE_STRINGDB_QUERY.out.sparql.combine(TDB_QUERY1.out.output.count()).map{meta,f,_c->[meta,f]} // prevent multiple access to DB
 		)
-	
+
+
+
 	TABIX_BED(TDB_QUERY1.out.output.mix(TDB_QUERY2.out.output))
 	versions = versions.mix(TABIX_BED.out.versions)
 
 
-	TABIX_BED.out.bed
-		.map{meta,bed,_tbi->[meta,bed]}
-		.join(Channel.of([[id:"stringdb"],file("${moduleDir}/assets/stringdb.as")]))
-
-
-	/*
 	
-	XSLTPROC(
-		[[id:"xslt"],file("${moduleDir}/../../src/xsl/gtf2rdf.xsl")],
-		GTF_TO_XML.out.xml
+	
+	dispatch_ch1 = TDB_QUERY2.out.output
+		.mix(TDB_QUERY1.out.output)
+		.join(Channel.of(
+			[[id:"stringdb"] ,file("${moduleDir}/assets/stringdb.as"),["type":"bed4+9"]],
+			[[id:"gwascat" ], file("${moduleDir}/assets/gwascat.as"), ["type":"bed3+4"]],
+			[[id:"mondo"   ], file("${moduleDir}/assets/mondo.as"),   ["type":"bed4+7"]],
+			))
+		.multiMap{meta1,bed,schema,meta2->
+			ch_bed: [meta1.plus(meta2),bed]
+			ch_as : [meta1.plus(meta2),schema]
+			}
+
+	/** convert to bigbed */
+	DOWNLOAD_CHROM_INFO(PREPARE_ONE_REFERENCE.out.dict)
+	versions = versions.mix(DOWNLOAD_CHROM_INFO.out.versions)
+
+	BED_TO_BIGBED(
+		dispatch_ch1.ch_bed,
+		dispatch_ch1.ch_as,
+		DOWNLOAD_CHROM_INFO.out.chromInfo,
 		)
-	versions = versions.mix(XSLTPROC.out.versions)
-	*/
-}
+	versions = versions.mix(BED_TO_BIGBED.out.versions)
 
-/*
-	
-	
-	
-	PROTEIN_ATLAS([id:"proteinatlas"])
+	ECHO_TRACKDB(
+		BED_TO_BIGBED.out.bigBed.map{meta,bb->"""
+			track ${meta.id}
+			bigDataUrl ${bb.name}
+			shortLabel ${bb.name}
+			longLabel ${bb.name}
+			type bigBed
 
+			"""}
+		.map{s->s.replaceAll("\n\\s+", "\n")}
+		.collect()
+		.map{array->array.join("\n\n")}
+		.combine(DOWNLOAD_CHROM_INFO.out.chromInfo)
+		.map{text,meta,_f->meta.plus([message:text,here_document:true])}
+		)
+
+	ECHO_TRACKHUB([
+		id:"trackhub",
+		here_document: true,
+		message:"""
+hub ${params.prefix}knowledgeBase
+shortLabel ${params.prefix}knowledgeBase
+longLabel ${params.prefix}knowledgeBase
+genomesFile genomes.txt
+email me@nowhere.com
+			"""
+		])
+	ECHO_TRACKGENOMES(
+		DOWNLOAD_CHROM_INFO.out.chromInfo.map{meta,_f->
+		"""
+		genome ${meta.ucsc_name}
+		trackDb ${meta.ucsc_name}/trackDb.txt
+		"""
+		}
+		.map{s->s.replaceAll("\n\\s+", "\n")}
+		.map{s->[id:"genomes",message:s,here_document:true]}
+	)
+
+	COMPILE_VERSIONS(versions.collect())
+    multiqc = multiqc.mix(COMPILE_VERSIONS.out.multiqc)
 	
+    MULTIQC(
+		[[id:"no_mqc_config"],[]],
+        multiqc.collect().map{[metadata,it]}
+		)
 	}
-*/
+
 
 process DOWNLOAD_NCBI_INFO {
 label "process_single"
