@@ -1,8 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="JSON_TO_XML">
+<description>Convert JSON to XML</description>
 <input>
+     <tuple >
+        <val name="meta"/>
+        <path name="json"/>
+    </tuple>
 </input>
 <output>
+    <tuple name="xml">
+        <val name="meta"/>
+        <path pattern="*.xml"/>
+    </tuple>
+    <path name="versions" pattern="versions.yml"/>
 </output>
+<tools>
+    <tool name="jvarkit"/>
+</tools>
 </process>

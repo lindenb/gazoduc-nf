@@ -23,7 +23,13 @@ SOFTWARE.
 
 */
 
-process HMC_DOWNLOAD{
+/**
+
+Homologous Missense Constraint (HMC) is a amino acid level measure of genetic intolerance
+of missense variants within human populations. 
+
+**/
+process HMC_DOWNLOAD {
 tag "${meta.id}"
 afterScript "rm -rf TMP"
 label "process_single"
@@ -31,7 +37,9 @@ conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 input:
     tuple val(meta),path(dict)
 output:
-	tuple val(meta),path("*.bed.gz"), path("*.bed.gz.tbi"), path("*.header"),emit:bed
+	tuple val(meta),path("*.bed.gz"), path("*.bed.gz.tbi"),emit:tabix
+    tuple val(meta),path("*.headers.txt"),emit:headers
+    tuple val(meta),path("*.columns.txt"),emit:columns
 	path("versions.yml"),emit:versions
 script:
 	def TAG=  task.ext.tag?:"HMC"
@@ -56,19 +64,27 @@ then
             bgzip > TMP/${prefix}.bed.gz
 
 
-    echo '##INFO=<ID=${TAG},Number=1,Type=Float,Description="Homologous Missense Constraint (HMC) is a amino acid level measure of genetic intolerance of missense variants within human populations. For all assessable amino-acid positions in Pfam domains, the number of missense substitutions directly observed in gnomAD (Observed) was counted and compared to the expected value under a neutral evolution model (Expected). The upper limit of a 95% confidence interval for the Observed/Expected ratio is defined as the HMC score. Missense variants disrupting the amino-acid positions with HMC<0.8 are predicted to be likely deleterious. This score only covers PFAM domains within coding regions . URL= ${url}">' > ${prefix}.header
-
 
 else
-    echo '##INFO=<ID=${TAG},Number=1,Type=Float,Description="Homologous Missense Constraint (HMC): Data is NOT available.">' > ${prefix}.header
 
     touch TMP/${prefix}.bed
     bgzip TMP/${prefix}.bed
 
 fi
 
-
 tabix -p bed -f TMP/${prefix}.bed.gz
+
+cat << EOF > > ${prefix}.headers.txt
+##INFO=<ID=${TAG},Number=1,Type=Float,Description="Homologous Missense Constraint (HMC) is a amino acid level measure of genetic intolerance of missense variants within human populations. For all assessable amino-acid positions in Pfam domains, the number of missense substitutions directly observed in gnomAD (Observed) was counted and compared to the expected value under a neutral evolution model (Expected). The upper limit of a 95% confidence interval for the Observed/Expected ratio is defined as the HMC score. Missense variants disrupting the amino-acid positions with HMC<0.8 are predicted to be likely deleterious. This score only covers PFAM domains within coding regions . URL= ${url}">' 
+EOF
+
+cat << EOF > > ${prefix}.columns.txt
+CHROM
+POS
+END
+${TAG} max
+EOF
+
 
 
 mv TMP/${prefix}.bed.gz ./
@@ -84,6 +100,6 @@ END_VERSIONS
 stub:
     def prefix  = "hmc"
 """
-touch versions.yml ${prefix}.bed.gz ${prefix}.bed.gz.tbi ${prefix}.header
+touch versions.yml ${prefix}.bed.gz ${prefix}.bed.gz.tbi ${prefix}.headers.txt ${prefix}.columns.txt 
 """
 }

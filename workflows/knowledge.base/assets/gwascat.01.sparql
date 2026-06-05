@@ -10,6 +10,7 @@ PREFIX afn: <http://jena.apache.org/ARQ/function#>
 select ?chrom 
         (afn:min(?start5,?start3) as ?start)
         (afn:max(?end5, ?end3)as ?end)
+        (MIN( ?gene_name) as ?genes )
         (MIN(?p_value ) as ?min_pvalue)
         (GROUP_CONCAT(DISTINCT ?studyTitle; SEPARATOR=";") as ?study_title )
         (GROUP_CONCAT(DISTINCT ?mapped_trait; SEPARATOR=";") as ?trait_id )
@@ -35,6 +36,10 @@ WHERE {
         ?downstream_gene_id u:start ?start3 .
         ?downstream_gene_id u:end ?end3 .
 
+
+        ?upstream_gene_id u:gene_name ?gene_name1 .
+        ?downstream_gene_id u:gene_name ?gene_name2 .
+
         ?chrom5 dc:title ?chrom .
 
 
@@ -43,6 +48,8 @@ WHERE {
         ?gwasStudy u:mappedTrait ?mapped_trait  .
         ?mapped_trait rdfs:label ?trait_name .
 
+
+        BIND (CONCAT(?gene_name1,"-",?gene_name2) AS ?gene_name) .
      
         VALUES ?mapped_trait  {
                __TERMS__
@@ -50,4 +57,4 @@ WHERE {
 
         FILTER ( ?chrom5 = ?chrom3 ) .
         } 
-GROUP BY ?chrom ?start5 ?end5 ?start3 ?end3
+GROUP BY ?chrom ?start5 ?end5 ?start3 ?end3 

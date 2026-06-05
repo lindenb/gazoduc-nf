@@ -38,7 +38,6 @@ include { DOWNLOAD_GTF_OR_GFF3 as DOWNLOAD_GTF    } from '../../modules/gtf/down
 include { LINUX_SPLIT as LINUX_SPLIT_GTF          } from '../../modules/utils/linuxsplit'
 include { isBlank                                 } from '../../modules/utils/functions.nf'
 include { ECHO  as ECHO_SPARQL1                   } from '../../modules/utils/echo'
-include { ECHO  as ECHO_TERMS1                    } from '../../modules/utils/echo'
 include { ECHO as ECHO_TRACKDB                    } from '../../modules/utils/echo'
 include { ECHO as ECHO_TRACKHUB                   } from '../../modules/utils/echo'
 include { ECHO as ECHO_TRACKGENOMES               } from '../../modules/utils/echo'
@@ -62,7 +61,10 @@ workflow {
 		log.warn("--fasta missing")
 		exit -1
 		}
-
+	if(params.accessions==null) {
+		log.warn("--accessions missing")
+		exit -1
+		}
 	
 	PREPARE_ONE_REFERENCE(
 			metadata.plus( skip_scatter : true ),
@@ -103,6 +105,8 @@ workflow {
 		)
 	versions = versions.mix(DOWNLOAD_ONTOLOGY.out.versions)
 	rdfdocs = rdfdocs.mix(DOWNLOAD_ONTOLOGY.out.rdf)
+
+	rdfdocs = rdfdocs.mix(Channel.of([[id:"custom"],file("${moduleDir}/assets/custom.rdf")]))
 
 
 	/** convert GTF to XML */
@@ -174,7 +178,9 @@ workflow {
 	versions = versions.mix(GWAS_CATALOG.out.versions)
 	rdfdocs = rdfdocs.mix(GWAS_CATALOG.out.rdf)
 	
-
+	DOWNLOAD_MONARCH([id:"monarch"])
+	versions = versions.mix(DOWNLOAD_MONARCH.out.versions)
+	rdfdocs = rdfdocs.mix(DOWNLOAD_MONARCH.out.rdf)
 
 	if(params.bed!=null) {
 		BED_TO_XML(
@@ -198,21 +204,21 @@ workflow {
 		)
 	versions = versions.mix(TDB_LOADER.out.versions)
 
-	
-	lock_db_ch = Channel.empty()
+	datadir_ch = TDB_LOADER.out.datadir
 
-	ECHO_TERMS1(
-		id:"terms1",
-		here_document:true,
-		message: "${params.accessions.replaceAll(' ','\n')}"
-		)
+	terms_ch = [[id:"terms"],file("${params.accessions}")]
 	
+	
+
 	DESCENDANTS1(
 		JENA_DOWNLOAD.out.tdbquery, 
-		TDB_LOADER.out.datadir,
-		ECHO_TERMS1.out.output
+		datadir_ch,
+		(params.exclude_accessions==null?
+			([[id:"noexclude"],[]]):
+			([[id:"exclude"],file("${params.exclude_accessions}")])
+			),
+		terms_ch
 		)
-	lock_db_ch =DESCENDANTS1.out.children
 	
 	PREPARE_QUERY(
 		DESCENDANTS1.out.children,
@@ -220,39 +226,50 @@ workflow {
 			[[id:"gwascat"],file("${moduleDir}/assets/gwascat.01.sparql")],
 			[[id:"mondo"],  file("${moduleDir}/assets/mondo.01.sparql")]
 			)
-	)
+		)
 
 	/*
 	BUILD_MONDO_QUERY(
 		DESCENDANTS1.out.children,
 		[[id:"chunck"],file("${moduleDir}/assets/mondo.01.sparql.m4")]
 		)*/
+	datadir_ch = datadir_ch.combine(PREPARE_QUERY.out.sparql.count()).map{m,f,_c->[m,f]}.first()
 
 
 	TDB_QUERY1(
 		JENA_DOWNLOAD.out.tdbquery, 
-		TDB_LOADER.out.datadir,
+		datadir_ch,
 		PREPARE_QUERY.out.sparql
 		)
 	versions = versions.mix(TDB_QUERY1.out.versions)
-	lock_db_ch = TDB_QUERY1.out.output
-	
-	
+		
 
 	PREPARE_STRINGDB_QUERY(
 		TDB_QUERY1.out.output.filter{meta,_f->meta.id=="mondo"},
 		[[id:"stringdb"],file("${moduleDir}/assets/stringdb.01.sparql")],	
 	)
 
+	datadir_ch = datadir_ch.combine(TDB_QUERY1.out.output.count()).map{m,f,_c->[m,f]}.first()
+
 	TDB_QUERY2(
 		JENA_DOWNLOAD.out.tdbquery, 
-		TDB_LOADER.out.datadir,
-		PREPARE_STRINGDB_QUERY.out.sparql.combine(TDB_QUERY1.out.output.count()).map{meta,f,_c->[meta,f]} // prevent multiple access to DB
+		datadir_ch,
+		PREPARE_STRINGDB_QUERY.out.sparql
 		)
 
+	SIMPLIFY_STRINGDB(
+		TDB_QUERY2.out.output
+		)
+	simplified_stringdb = SIMPLIFY_STRINGDB.out.bed.map{meta,f->[meta.plus(id:"stringdb2"),f]}
 
 
-	TABIX_BED(TDB_QUERY1.out.output.mix(TDB_QUERY2.out.output))
+	datadir_ch = datadir_ch.combine(TDB_QUERY2.out.output.count()).map{m,f,_c->[m,f]}.first()
+	MAKE_EXECUTABLE(
+		JENA_DOWNLOAD.out.tdbquery, 
+		datadir_ch
+		)
+
+	TABIX_BED(TDB_QUERY1.out.output.mix(TDB_QUERY2.out.output).mix(simplified_stringdb))
 	versions = versions.mix(TABIX_BED.out.versions)
 
 
@@ -260,10 +277,12 @@ workflow {
 	
 	dispatch_ch1 = TDB_QUERY2.out.output
 		.mix(TDB_QUERY1.out.output)
+		.mix(simplified_stringdb)
 		.join(Channel.of(
-			[[id:"stringdb"] ,file("${moduleDir}/assets/stringdb.as"),["type":"bed4+9"]],
-			[[id:"gwascat" ], file("${moduleDir}/assets/gwascat.as"), ["type":"bed3+4"]],
-			[[id:"mondo"   ], file("${moduleDir}/assets/mondo.as"),   ["type":"bed4+7"]],
+			[[id:"stringdb" ] ,file("${moduleDir}/assets/stringdb.as"),  ["type":"bed4+9"]],
+			[[id:"gwascat"  ], file("${moduleDir}/assets/gwascat.as"),   ["type":"bed4+4"]],
+			[[id:"mondo"    ], file("${moduleDir}/assets/mondo.as"),     ["type":"bed4+7"]],
+			[[id:"stringdb2"], file("${moduleDir}/assets/stringdb2.as"), ["type":"bed4+5"]],
 			))
 		.multiMap{meta1,bed,schema,meta2->
 			ch_bed: [meta1.plus(meta2),bed]
@@ -318,6 +337,13 @@ email me@nowhere.com
 		.map{s->s.replaceAll("\n\\s+", "\n")}
 		.map{s->[id:"genomes",message:s,here_document:true]}
 	)
+
+	README(
+		terms_ch,
+		DESCENDANTS1.out.children,
+		TDB_QUERY1.out.output.filter{meta,_f->meta.id=="mondo"}
+		)
+
 
 	COMPILE_VERSIONS(versions.collect())
     multiqc = multiqc.mix(COMPILE_VERSIONS.out.multiqc)
@@ -591,6 +617,80 @@ gzip string.rdf
 """
 }
 
+
+process DOWNLOAD_MONARCH {
+label "process_single"
+tag "${meta.id}"
+afterScript "rm -rf TMP"
+input:
+	val(meta)
+output:
+        tuple val(meta),path("*.rdf.gz"),emit:rdf
+		path("versions.yml"),emit:versions
+script:
+	def base=task.ext.base?:"https://data.monarchinitiative.org/monarch-kg/latest/tsv/all_associations"
+"""
+mkdir -p TMP
+cat << EOF > TMP/monarch.rdf
+<?xml version="1.0" encoding="UTF-8" ?>
+<rdf:RDF
+        xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+        xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+        xmlns:dc="http://purl.org/dc/elements/1.1/"
+		xmlns:owl ="http://www.w3.org/2002/07/owl#"
+		xmlns:biolink = "https://w3id.org/biolink/vocab/"
+        xmlns:u="${U1087_NS}"
+  >
+
+    <owl:Class rdf:about="https://w3id.org/biolink/vocab/gene_associated_with_condition">
+        <rdfs:label>gene associated with condition</rdfs:label>
+    </owl:Class>
+
+    <owl:Class rdf:about="https://w3id.org/biolink/vocab/contributes_to">
+        <rdfs:label>contributes_to</rdfs:label>
+    </owl:Class>
+
+    <owl:Class rdf:about="https://w3id.org/biolink/vocab/causes">
+        <rdfs:label>causes</rdfs:label>
+    </owl:Class>
+
+    <owl:Class rdf:about="https://w3id.org/biolink/vocab/associated_with_increased_likelihood_of">
+        <rdfs:label>associated with increased likelihood of</rdfs:label>
+    </owl:Class>
+
+EOF
+
+for U in  "${base}/correlated_gene_to_disease_association.all.tsv.gz"  "${base}/causal_gene_to_disease_association.all.tsv.gz"
+do
+
+	curl -L  "\${U}" |\\
+		gunzip -c |\\
+		awk -F '\t' '(NR>1 && \$3=="biolink:Gene" && \$4=="NCBITaxon:9606" && \$8 ~ /^MONDO:/) {
+		relation = "https://w3id.org/biolink/vocab/gene_associated_with_condition";
+		gsub(/^biolink:/,"",\$7);
+		printf("<u:Monarch>\\n");
+		printf("  <u:gene_name>%s</u:gene_name>\\n",\$2);
+		printf("  <u:gene_disease_relation rdf:resource=\\"https://w3id.org/biolink/vocab/%s\\"/>\\n",\$7);
+		printf("  <u:disease rdf:resource=\\"http://purl.obolibrary.org/obo/MONDO_%s\\"/>\\n",substr(\$8,7));
+		printf("</u:Monarch>\\n");
+		}'>> TMP/monarch.rdf
+
+done
+
+echo '</rdf:RDF>' >> TMP/monarch.rdf
+gzip --best TMP/monarch.rdf
+
+mv TMP/monarch.rdf.gz ./
+
+cat << EOF > versions.yml
+${task.process}:
+	base: ${base}
+EOF
+
+"""
+}
+
+
 process DOWNLOAD_GOA {
 label "process_single"
 input:
@@ -862,18 +962,23 @@ touch versions.yml
 }
 
 process PREPARE_STRINGDB_QUERY {
+label "process_single"
 tag "${meta.id}"
 input:
 	tuple val(meta1 ),path(table)
 	tuple val(meta ),path("template.sparql.txt")
 output:
 	tuple val(meta),path("*.sparql"),emit:sparql
+	tuple val(meta),path("genes.txt"),emit:genes
 	path("versions.yml"),emit:versions
 script:
 	def prefix = task.ext.prefix?:"${meta.id}.query"
 """
 mkdir -p TMP
-awk -F '\t'  '{printf("<http://rdf.ebi.ac.uk/resource/ensembl/%s>\\n", \$4);}' "${table}" > TMP/ids.txt
+
+cut -f 5 "${table}" | sort -T TMP | uniq > genes.txt
+
+awk -F '\t'  '{printf("<http://rdf.ebi.ac.uk/resource/ensembl/%s>\\n", \$0);}' genes.txt  > TMP/ids.txt
 
 sed '/__GENE_ID__/{
 	r TMP/ids.txt
@@ -882,5 +987,105 @@ sed '/__GENE_ID__/{
 
 rm TMP/ids.txt
 touch versions.yml
+"""
+}
+
+
+
+process MAKE_EXECUTABLE {
+tag "${meta.id}"
+input:
+	tuple val(meta1 ),path(tdbquery_exe)
+	tuple val(meta ),path(datadir)
+output:
+	tuple val(meta),path("*.arq.sh"),emit:executable
+script:
+	def prefix=task.ext.prefix?:"${meta.id}"
+"""
+cat << 'EOF' > jeter.arq.txt
+#!/bin/bash
+set -e
+${tdbquery_exe.toRealPath()} \\
+    --loc '${datadir.toRealPath()}' \\
+    --results=TSV \\
+    --query=\${1} 
+EOF
+
+chmod +x jeter.arq.txt
+mv jeter.arq.txt "${prefix}.arq.sh"
+"""
+}
+
+process SIMPLIFY_STRINGDB {
+tag "${meta.id}"
+conda "${moduleDir}/../../conda/bioinfo.01.yml"
+input:
+	tuple val(meta ),path(bed)
+output:
+	tuple val(meta),path("*.datamash.bed"),emit:bed
+	path("versions.yml"),emit:versions
+script:
+"""
+sort -T . -t '\t' -k1,1 -k2,2 -k3,3 -k5,5 "${bed}" |\\
+	datamash --group 1,2,3,5 first 4  first 6 unique 11 unique 10 unique 12|\\
+	awk -F '\t' '{printf("%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\\n",\$1,\$2,\$3,\$5,\$4,\$6,\$7,\$8,\$9);}' |\\
+	sort  -T .  -t '\t' -k1,1 -k2,2n > ${meta.id}.datamash.bed
+
+touch versions.yml
+"""
+}
+
+process README {
+tag "${meta.id}"
+input:
+	tuple val(meta1 ),path(accessions)
+	tuple val(meta2 ),path(children)
+	tuple val(meta  ),path(mondo)
+output:
+	tuple val(meta),path("README.md"),emit:readme
+script:
+"""
+
+cat << 'EOF' > jeter.txt
+
+# ${params.prefix?:""}
+
+## OUTPUT
+
+  - **mondo** is a BED extracted using the gene/disease assocuiation
+  - **gwascat** is a BED extracted using the gwas catalog and the disease associated to the association test.
+  - **strindb** is a BED of the proteins found in **stringdb** associated/linked/interacting to the genes in the **mondo** output.
+
+## INPUT URIS
+
+```
+EOF
+
+grep -v "^#" "${accessions}"  >> jeter.txt
+
+cat << 'EOF' >> jeter.txt
+ ```
+
+## COMPUTED TERMS 
+
+| uri | label |
+|-----|-------|
+EOF
+
+
+awk -F '\t' '(\$1!="uri") {printf("| [%s](%s) | %s |\\n",\$1,\$1,\$2);}' "${children}"  >> jeter.txt
+
+
+cat << 'EOF' >> jeter.txt
+
+---
+
+WorkDir : `${workflow.workDir}`
+EOF
+
+echo -n "Date : " >> jeter.txt
+date >> jeter.txt
+
+mv jeter.txt README.md
 """
 }

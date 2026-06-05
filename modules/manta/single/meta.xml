@@ -1,8 +1,50 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
-<input>
+<process name="MANTA_SINGLE">
+<description>find SV with manta</description>
+<input>	
+	<tuple>
+		<val name="meta1"/>
+		<path name="fasta"/>
+	</tuple>
+	<tuple>
+		<val name="meta2"/>
+		<path name="fai"/>
+	</tuple>
+	<tuple>
+		<val name="meta3"/>
+		<path name="dict"/>
+	</tuple>
+	<tuple>
+		<val name="meta4"/>
+		<path name="optional_bed"/>
+	</tuple>
+	<tuple>
+		<val name="meta"/>
+		<path name="bam"/>
+		<path name="bai"/>
+	</tuple>
+
 </input>
 <output>
+	<tuple name="diploidSV">
+		<val name="meta"/>
+		<path pattern="*.diploidSV.vcf.gz"/>
+		<path pattern="*.diploidSV.vcf.gz.tbi"/>
+	</tuple>
+	<tuple name="candidateSmallIndelsSV">
+		<val name="meta"/>
+		<path pattern="*.candidateSmallIndels.vcf.gz"/>
+		<path pattern="*.candidateSmallIndels.vcf.gz.tbi"/>
+	</tuple>
+	<tuple name="candidateSV">
+		<val name="meta"/>
+		<path pattern="*.candidateSV.vcf.gz"/>
+		<path pattern="*.candidateSV.vcf.gz.tbi"/>
+	</tuple>
+	<patn name="versions.yml" pattern="versions.yml"/>
 </output>
+<tools>
+	<tool name="manta"/>
+	<tool name="bcftools"/>
+</tools>
 </process>

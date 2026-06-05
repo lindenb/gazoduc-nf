@@ -1,8 +1,34 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="WGS_COVERAGE_PLOTTER">
+<description>Plot genome-wide BAM coverage</description>
 <input>
+    <tuple>
+        <val name="meta1"/>
+        <path name="fasta"/>
+    </tuple>
+    <tuple>
+        <val name="meta2"/>
+        <path name="fai"/>
+    </tuple>
+     <tuple>
+        <val name="meta3"/>
+        <path name="dict"/>
+    </tuple>
+    <tuple>
+        <val name="meta"/>
+        <path name="bam"/>
+        <path name="bai"/>
+    </tuple>
 </input>
 <output>
+    <tuple name="svg">
+        <val name="meta"/>
+        <path pattern="*.{svg,svg.gz}"/>
+    </tuple>
+    <path name="versions" pattern="versions.yml"/>
 </output>
+<tools>
+    <tool name="jvarkit"/>
+    <tool name="bcftools"/>
+</tools>
 </process>

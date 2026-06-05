@@ -45,8 +45,9 @@ mkdir -p "TDB.${suffix}"
 export JVM_ARGS="${jvm}"
 
 ${tdbloader_exe.toRealPath()} \\
+   ${args1} \\
    --loc=TDB.${suffix} \\
-    ${data_array.join(" ")}
+   ${data_array.join(" ")}
 
 cat << EOF > versions.yml
 "${task.process}"

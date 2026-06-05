@@ -68,10 +68,17 @@ include { BCFTOOLS_ANNOTATE_TABIX as PAI_ANNOT     } from '../../../modules/bcft
 include { BCFTOOLS_ANNOTATE_TABIX as ENSREG_ANNOT  } from '../../../modules/bcftools/annotate.tabix'
 include { BCFTOOLS_ANNOTATE_TABIX as DOSAGE_ANNOT_HI} from '../../../modules/bcftools/annotate.tabix'
 include { BCFTOOLS_ANNOTATE_TABIX as DOSAGE_ANNOT_TI} from '../../../modules/bcftools/annotate.tabix'
+include { BCFTOOLS_ANNOTATE_TABIX as REVEL_ANNOT   } from '../../../modules/bcftools/annotate.tabix'
+include { BCFTOOLS_ANNOTATE_TABIX as HMC_ANNOT     } from '../../../modules/bcftools/annotate.tabix'
 include { ECHO as ECHO_PAI_COLUMNS                 } from '../../../modules/utils/echo'
 include { ECHO as ECHO_PAI_HEADERS                 } from '../../../modules/utils/echo'
 include { ENSEMBL_REG_BUILD_TABIX                  } from '../../../modules/ensemblreg/build'
 include { DOSAGE_SENSIVITY_DOWNLOAD                } from '../../../modules/clinicalgenome/download'
+include { JVARKIT_VCFSPLICEAI as SPLICEAI_SNV      } from '../../../modules/jvarkit/vcfspliceai'
+include { JVARKIT_VCFSPLICEAI as SPLICEAI_INDEL    } from '../../../modules/jvarkit/vcfspliceai'
+include { REVEL_DOWNLOAD                           } from '../../../modules/revel/download'
+include { HMC_DOWNLOAD                             } from '../../../modules/hmc/download'
+
 workflow  {
 		versions = Channel.empty()
 		multiqc = Channel.empty()
@@ -173,8 +180,62 @@ workflow  {
 			versions = versions.mix(JVARKIT_VCF_BIGWIG.out.versions)
 			vcf = JVARKIT_VCF_BIGWIG.out.vcf
 			}
-
 		
+		/**
+		 * Add SPLICEAI
+		 */
+		if(parseBoolean(params.with_spliceai))  {
+			if(params.vep_spliceai_snv!=null) {
+				SPLICEAI_SNV(
+					[[id:"spliceaisnv"],file("${params.vep_spliceai_snv}"),file("${params.vep_spliceai_snv}.tbi")],
+					vcf
+					)
+				vcf = SPLICEAI_SNV.out.vcf
+				versions = versions.mix(SPLICEAI_SNV.out.versions)
+				}
+			if(params.vep_spliceai_indel!=null) {
+				SPLICEAI_INDEL(
+					[[id:"spliceaiindel"],file("${params.vep_spliceai_indel}"),file("${params.vep_spliceai_indel}.tbi")],
+					vcf
+					)
+				vcf = SPLICEAI_INDEL.out.vcf
+				versions = versions.mix(SPLICEAI_INDEL.out.versions)
+				}
+			}
+
+		/**
+		 * Add REVEL
+		 */
+		if(parseBoolean(params.with_revel))  {
+			REVEL_DOWNLOAD(PREPARE_ONE_REFERENCE.out.dict)
+			versions = versions.mix(REVEL_DOWNLOAD.out.versions)
+
+			REVEL_ANNOT(
+				REVEL_DOWNLOAD.out.tabix,
+				REVEL_DOWNLOAD.out.headers,
+				REVEL_DOWNLOAD.out.columns,
+				vcf
+				)
+			versions = versions.mix(REVEL_ANNOT.out.versions)
+			vcf = REVEL_ANNOT.out.vcf
+			}
+		
+		/**
+		 * Add HMC
+		 */
+		if(parseBoolean(params.with_revel))  {
+			HMC_DOWNLOAD(PREPARE_ONE_REFERENCE.out.dict)
+			versions = versions.mix(REVEL_DOWNLOAD.out.versions)
+
+			HMC_ANNOT(
+				HMC_DOWNLOAD.out.tabix,
+				HMC_DOWNLOAD.out.headers,
+				HMC_DOWNLOAD.out.columns,
+				vcf
+				)
+			versions = versions.mix(HMC_ANNOT.out.versions)
+			vcf = HMC_ANNOT.out.vcf
+			}
 
 		/**
 		 * Add ALPHAMISSENSE

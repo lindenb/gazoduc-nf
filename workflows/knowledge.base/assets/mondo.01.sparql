@@ -6,14 +6,14 @@ PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX oboInOwl: <http://www.geneontology.org/formats/oboInOwl#>
 PREFIX u: <https://umr1087.univ-nantes.fr/rdf/>
 PREFIX dc: <http://purl.org/dc/elements/1.1/>
-
+PREFIX biolink:<https://w3id.org/biolink/vocab/>
 
 select distinct 
   ?chrom
   ?start 
   ?end 
-  ?gene_id
   (GROUP_CONCAT(DISTINCT ?gene_name; SEPARATOR=";") as ?gene_name_col )
+  ?gene_id
   (GROUP_CONCAT(DISTINCT ?gene_desc ; SEPARATOR=";") as ?gene_description )
   (GROUP_CONCAT(DISTINCT ?hgnc; SEPARATOR=";") as ?col_hgnc)
   (GROUP_CONCAT(DISTINCT ?goTerm; SEPARATOR=";") as ?col_goTerm)
@@ -46,9 +46,17 @@ OPTIONAL {
     }
   UNION
     {
+    ?goa a u:GOAEntry .
     ?goa u:gene_name ?gene_name .
     ?goa u:has_go ?goTerm .
     ?goa u:has_evidence ?disease_gene_relation .
+    }
+  UNION
+    {
+    ?monarch a u:Monarch .
+    ?monarch u:gene_name ?gene_name .
+    ?monarch u:gene_disease_relation ?disease_gene_relation .
+    ?monarch u:disease ?goTerm .
     }
 
  OPTIONAL {   

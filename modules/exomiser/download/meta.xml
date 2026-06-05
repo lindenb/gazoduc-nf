@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="DOWNLOAD_EXOMISER">
+<description>download exomizer data</description>
+<input>
+    <tuple>
+        <val name="meta"/>
+        <path name="dict"/>
+    </tuple>
+</input>
+<output>
+    <tuple name="exomiser">
+        <val name="meta"/>
+        <path pattern="exomiser-cli-*"/>
+    </tuple>
+    <path name="versions" pattern="versions.yml"/>
+</output>
+<tools>
+    <tool name="curl"/>
+</tools>
+</process>

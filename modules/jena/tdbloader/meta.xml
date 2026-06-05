@@ -1,8 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="TDB_LOADER">
+<description>use jena to load RDF in a TDB database</description>
 <input>
+    <tuple>
+        <val name="meta1"/>
+        <path name="tdbloader_exe"/>
+    </tuple>
+     <tuple>
+        <val name="meta"/>
+        <path name="rdf_data_list"/>
+    </tuple>
 </input>
 <output>
+    <tuple name="datadir">
+        <val name="meta"/>
+        <path pattern="TDB.*"/>
+    </tuple>
+    <path pattern="versions.yml"/>
 </output>
+<tools>
+    <tool name="jena"/>
+</tools>
 </process>

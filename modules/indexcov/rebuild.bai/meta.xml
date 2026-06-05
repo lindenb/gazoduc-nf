@@ -2,8 +2,26 @@
 <process name="INDEXCOV_REBUILD_BAI">
 <description>rebuild bam index with an empty bam for indexcov, removing low mapq reads.</description>
 <input>
+	<tuple>
+		<val name="meta1"/>
+		<path name="fasta"/>
+	</tuple>
+	<tuple>
+		<val name="meta2"/>
+		<path name="fai"/>
+	</tuple>
+	<tuple>
+		<val name="meta"/>
+		<path name="bam"/>
+	</tuple>
 </input>
 <output>
+	<tuple name="bam">
+		<val name="meta"/>
+		<path pattern="*.bam"/>
+		<path pattern="*.bai"/>
+	</tuple>
+	<path name="versions" pattern="versions.yml"/>
 </output>
 <tools>
 	<tool name="samtools"/>

@@ -1,8 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="HMC_DOWNLOAD">
+<description>Homologous Missense Constraint (HMC) is a amino acid level measure of genetic intolerance of missense variants within human populations. </description>
 <input>
+    <tuple>
+        <val name="meta"/>
+        </path name="dict"/>
+    </tuple>
 </input>
 <output>
+    <tuple name="tabix">
+        <val name="meta"/>
+        </path pattern="*bed.gz"/>
+        </path pattern="*bed.gz.tbi"/>
+    </tuple>
 </output>
+<tools>
+    <tool name="curl"/>
+</tools>
 </process>

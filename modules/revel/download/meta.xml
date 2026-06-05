@@ -1,8 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="REVEL_DOWNLOAD">
+<description>Download REVEL data for annotation</description>
 <input>
+    <tuple>
+        <val name="meta"/>
+        </path name="dict"/>
+    </tuple>
 </input>
 <output>
+    <tuple name="tabix">
+        <val name="meta"/>
+        </path pattern="*bed.gz"/>
+        </path pattern="*bed.gz.tbi"/>
+    </tuple>
 </output>
+<tools>
+    <tool name="curl"/>
+</tools>
 </process>

@@ -87,6 +87,23 @@
             <default></default>
         </param>
 
+        <param name="with_spliceai">
+             <description>Add SpliceAI predictions</description>
+             <type>boolean</type>
+            <default>true</default>
+        </param>
+
+        <param name="with_revel">
+             <description>Add REVEL predictions</description>
+             <type>boolean</type>
+            <default>true</default>
+        </param>
+
+        <param name="with_hmc">
+             <description>Add HMC predictions</description>
+             <type>boolean</type>
+            <default>true</default>
+        </param>
     </section>
 </params>
 </schema>

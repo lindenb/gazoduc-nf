@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="JVARKIT_VCFSPLICEAI">
+<description>Annotate VCF with spliceai predictions</description>
+<input>
+    <tuple>
+        <val name="meta1"/>
+        <path name="annnotation"/>
+        <path name="annnotation_idx"/>
+    </tuple>
+      <tuple>
+        <val name="meta"/>
+        <path name="vcf"/>
+    </tuple>
+</input>
+<output>
+    <tuple name="vcf">
+        <val name="meta"/>
+        <path pattern="*.vcf.gz"/>
+    </tuple>
+    <path name="versions" pattern="versions.yml"/>
+</output>
+<tools>
+    <tool name="jvarkit"/>
+    <tool name="bcftools"/>
+</tools>
+</process>

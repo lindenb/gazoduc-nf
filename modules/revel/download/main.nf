@@ -30,24 +30,27 @@ conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 input:
 	tuple val(meta),path(dict)
 output:
-	tuple val(meta),path("*.bed.gz"),path("*.bed.gz.tbi"),path("*.header"),optional:true,emit:tabix
+	tuple val(meta),path("*.bed.gz"),path("*.bed.gz.tbi")emit:tabix
+	tuple val(meta),path("*.headers.txt"),emit:headers
+	tuple val(meta),path("*.columns.txt"),emit:columns
 	path("versions.yml"),emit:versions
-	path("doc.md"),emit:doc
 script:
-	def TAG = "REVEL"
-	def WHATIZ="REVEL is an ensemble method for predicting the pathogenicity of missense variants in the human genome. https://doi.org/10.1016/j.ajhg.2016.08.016 ."
+	def TAG = task.ext.tag?:"REVEL"
+	def WHATIZ= task.ext.whatiz?:"REVEL is an ensemble method for predicting the pathogenicity of missense variants in the human genome. https://doi.org/10.1016/j.ajhg.2016.08.016 ."
 	def url = task.ext.url?:"https://zenodo.org/records/7072866/files/revel-v1.3_all_chromosomes.zip?download=1"
-        def ucsc_name = meta.ucsc_name?:""
+    def ucsc_name = meta.ucsc_name?:""
 	def colpos= -1;
-        if(ucsc_name.isEmpty()) {
+    if(ucsc_name.isEmpty()) {
+		colpos= -1;
 		}
-	if(ucsc_name == "hg19") {
+	else if(ucsc_name == "hg19") {
 		colpos=2;
 		}
 	else if(ucsc_name == "hg38") {
 		colpos=3;
 		}
 	def prefix = task.ext.prefix?:"${TAG}.${meta.id}"
+	def task.ext.jvm?:" -Djava.io.tmpdir=TMP"
 """
 hostname 1>&2
 mkdir -p TMP
@@ -63,10 +66,16 @@ unzip -p TMP/jeter.zip  revel_with_transcript_ids |\\
 	cut -f 1,${colpos},4,5,8 |\\
 	awk -F '\t' '\$2!="."' |\\
 	uniq |\\
-	jvarkit  -Djava.io.tmpdir=TMP  bedrenamechr -R "${dict}" --column 1 --convert SKIP  |\\
+	jvarkit ${jvm}  bedrenamechr -R "${dict}" --column 1 --convert SKIP  |\\
 		LC_ALL=C sort -S ${task.memory.kilo} -T TMP -t '\t' -k1,1 -k2,2n |\\
 		uniq |\\
 		bgzip > TMP/${prefix}.bed.gz
+
+else
+
+	touch TMP/${prefix}.bed
+	bgzip TMP/${prefix}.bed
+fi
 
 tabix -s 1 -b 2 -e 2 -f TMP/${prefix}.bed.gz
 
@@ -74,19 +83,18 @@ tabix -s 1 -b 2 -e 2 -f TMP/${prefix}.bed.gz
 mv TMP/${prefix}.bed.gz ./
 mv TMP/${prefix}.bed.gz.tbi ./
 
-echo '##INFO=<ID=${TAG},Number=1,Type=Float,Description="${WHATIZ} ${url}">' > ${TAG}.header
-
-fi
-
-cat << 'EOF' > doc.md
-# annotations:revel
-
-`INFO/${TAG}` : REVEL
-
-> REVEL is an ensemble method for predicting the pathogenicity of missense variants in the 
-> human genome. https://doi.org/10.1016/j.ajhg.2016.08.016
-
+cat << EOF > ${prefix}.headers.txt
+##INFO=<ID=${TAG},Number=1,Type=Float,Description="${WHATIZ} ${url}">'
 EOF
+
+cat << EOF > ${prefix}.columns.txt
+CHROM
+POS
+REF
+ALT
+${TAG} max
+EOF
+
 
 cat << END_VERSIONS > versions.yml
 "${task.process}":

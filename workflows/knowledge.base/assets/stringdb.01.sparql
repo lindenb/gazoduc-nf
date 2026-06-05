@@ -11,14 +11,14 @@ select
         ?chrom1
         ?start1
         ?end1
-        ?gene1_id
         ?gene1_name
+        ?gene1_id
         ?gene1_desc
         ?chrom2
         ?start2
         ?end2
-        ?gene2_id
         ?gene2_name
+        ?gene2_id
         ?gene2_desc       
         (str(?treshold) as ?score)
 WHERE {

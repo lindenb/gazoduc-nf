@@ -31,6 +31,7 @@ afterScript "rm -rf TMP"
 input:
     tuple val(meta1),path(jena_executable)
 	tuple val(meta2),path(jena_database)
+    tuple val(meta3),path(opt_exclude)
     tuple val(meta ),path(terms)
 output:
 	tuple val(meta),path("*.tsv"),emit:children
@@ -40,19 +41,22 @@ script:
 	def f1 = file(jena_executable.toRealPath());
 	def f2 = f1.parent.toRealPath();
 	def prefix = task.ext.meta?:"${meta.id}.children"
+	def args1 = task.ext.args1?:""
 	def cmd1 = task.ext.cmd1?:"cat"
 	def cmd2 = task.ext.cmd2?:"cat"
 """
 mkdir -p TMP/TMP2
 
 # give a chance to change the input
-cat ${terms} | ${cmd1} > TMP/jeter.terms
+grep -v '^#'  ${terms} | ${cmd1} > TMP/jeter.terms
 
 cp -v  "${moduleDir}/Minikit.java" "TMP/TMP2/Minikit.java"
 javac -cp 'TMP:${f2}/../lib/*' -sourcepath TMP/TMP2 TMP/TMP2/Minikit.java
 jar cvf TMP/minikit.jar -C TMP/TMP2 .
 
 java ${jvm} -cp 'TMP/minikit.jar:TMP:${f2}/../lib/*' Minikit \\
+	${args1} \\
+	${opt_exclude?"--exclude \"${opt_exclude}\"":""} \\
 	-f TMP/jeter.terms \\
 	${jena_database} |\\
 	${cmd2} > TMP/jeter.tsv

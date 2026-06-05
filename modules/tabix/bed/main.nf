@@ -35,12 +35,13 @@ process TABIX_BED {
     script:
 		def prefix= task.ext.prefix?:"${meta.id}.tabix"
 		def cmd1 = task.ext.cmd1?:"cat"
+		def sort_v = task.ext.sort_v?:"V"
     """
 	hostname 1>&2
 	mkdir -p TMP
 	${bed.name.endsWith(".gz")?"gunzip -c ":"cat"} "${bed}" |\\
 	${cmd1} |\\
-        LC_ALL=C sort --buffer-size=${task.memory.mega}M -t '\t' -k1,1 -k2,2n -T TMP |\\
+        LC_ALL=C sort --buffer-size=${task.memory.mega}M -t '\t' -k1,1${sort_v} -k2,2n -T TMP |\\
         bgzip > ${prefix}.bed.gz
 
 	tabix -p bed -f ${prefix}.bed.gz

@@ -1,0 +1,83 @@
+print("contig");
+print("\t");
+print("start");
+print("\t");
+print("end");
+print("\t");
+print("length");
+print("\t");
+print("filters");
+print("\t");
+print("svtype");
+print("\t");
+print("genes");
+print("\t");
+print("features");
+print("\t");
+print("dosage");
+print("\t");
+print("gtex");
+print("\t");
+print("n-genotypes");
+print("\t");
+print("genotypes");
+println();
+
+final Set<String> set = new HashSet<>();
+
+while(iter.hasNext()) {
+	final VariantContext ctx= iter.next();
+	print(ctx.getContig());
+	print("\t");
+	print(ctx.getStart()-1);
+	print("\t");
+    print(ctx.getEnd());
+	print("\t");
+    print(ctx.getLengthOnReference());
+	print("\t");
+	print(ctx.isFiltered()?ctx.getFilters().stream().collect(Collectors.joining(",")):".");
+	print("\t");
+	print(ctx.getAttributeAsString("SVTYPE","."));
+	
+
+    set.clear();
+	ctx.getAttributeAsStringList("gene_name","").stream().forEach(S->set.add(S));
+    print("\t");
+	print(set.isEmpty()?".":String.join(",", set) );
+
+    set.clear();
+    if(ctx.hasAttribute("in_gene")) set.add("gene");
+    if(ctx.hasAttribute("in_transcript")) set.add("transcript");
+    if(ctx.hasAttribute("in_protein_coding")) set.add("protein_coding");
+    if(ctx.hasAttribute("in_exon")) set.add("exon");
+    if(ctx.hasAttribute("in_intron")) set.add("in_intron");
+    if(ctx.hasAttribute("in_cds")) set.add("cds");
+    if(ctx.hasAttribute("in_upstream")) set.add("upstream");
+    if(ctx.hasAttribute("in_downstream")) set.add("downstream");
+    print("\t");
+	print(set.isEmpty()?".":String.join(",", set) );
+
+    set.clear();
+    ctx.getAttributeAsStringList("DS_HI_DESC","").stream().forEach(S->set.add("hi_"+S));
+    ctx.getAttributeAsStringList("DS_TS_DESC","").stream().forEach(S->set.add("ts_"+S));
+    print("\t");
+    print(set.isEmpty()?".":String.join(",", set) );
+
+
+    set.clear();
+    ctx.getAttributeAsStringList("GTEX_MEDIAN","").stream().forEach(S->set.add(S));
+    print("\t");
+    print(set.isEmpty()?".":String.join(",", set) );
+
+    set.clear();
+    for(Genotype gt: ctx.getGenotypes()) {
+        if(gt.hasAltAllele()) set.add(gt.getSampleName());
+        }
+	print("\t");
+    print(set.size());
+    print("\t");
+    print(set.isEmpty()?".":String.join(",", set) );
+	println();
+}
+
+
