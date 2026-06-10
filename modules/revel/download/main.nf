@@ -30,7 +30,7 @@ conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 input:
 	tuple val(meta),path(dict)
 output:
-	tuple val(meta),path("*.bed.gz"),path("*.bed.gz.tbi")emit:tabix
+	tuple val(meta),path("*.bed.gz"),path("*.bed.gz.tbi"),emit:tabix
 	tuple val(meta),path("*.headers.txt"),emit:headers
 	tuple val(meta),path("*.columns.txt"),emit:columns
 	path("versions.yml"),emit:versions
@@ -50,7 +50,7 @@ script:
 		colpos=3;
 		}
 	def prefix = task.ext.prefix?:"${TAG}.${meta.id}"
-	def task.ext.jvm?:" -Djava.io.tmpdir=TMP"
+	def jvm = task.ext.jvm?:" -Djava.io.tmpdir=TMP"
 """
 hostname 1>&2
 mkdir -p TMP

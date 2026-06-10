@@ -16,5 +16,7 @@
 </output>
 <tools>
     <tool name="curl"/>
+    <tool name="tabix"/>
+    <tool name="bgzip"/>
 </tools>
 </process>

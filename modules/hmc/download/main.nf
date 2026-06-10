@@ -74,11 +74,11 @@ fi
 
 tabix -p bed -f TMP/${prefix}.bed.gz
 
-cat << EOF > > ${prefix}.headers.txt
-##INFO=<ID=${TAG},Number=1,Type=Float,Description="Homologous Missense Constraint (HMC) is a amino acid level measure of genetic intolerance of missense variants within human populations. For all assessable amino-acid positions in Pfam domains, the number of missense substitutions directly observed in gnomAD (Observed) was counted and compared to the expected value under a neutral evolution model (Expected). The upper limit of a 95% confidence interval for the Observed/Expected ratio is defined as the HMC score. Missense variants disrupting the amino-acid positions with HMC<0.8 are predicted to be likely deleterious. This score only covers PFAM domains within coding regions . URL= ${url}">' 
+cat << 'EOF' > ${prefix}.headers.txt
+##INFO=<ID=${TAG},Number=1,Type=Float,Description="Homologous Missense Constraint (HMC) is a amino acid level measure of genetic intolerance of missense variants within human populations. For all assessable amino-acid positions in Pfam domains, the number of missense substitutions directly observed in gnomAD (Observed) was counted and compared to the expected value under a neutral evolution model (Expected). The upper limit of a 95% confidence interval for the Observed/Expected ratio is defined as the HMC score. Missense variants disrupting the amino-acid positions with HMC lower than 0.8 are predicted to be likely deleterious. This score only covers PFAM domains within coding regions . URL= ${url}">
 EOF
 
-cat << EOF > > ${prefix}.columns.txt
+cat << 'EOF' > ${prefix}.columns.txt
 CHROM
 POS
 END
@@ -87,8 +87,8 @@ EOF
 
 
 
-mv TMP/${prefix}.bed.gz ./
-mv TMP/${prefix}.bed.gz.tbi ./
+mv -v TMP/${prefix}.bed.gz ./
+mv -v  TMP/${prefix}.bed.gz.tbi ./
 
 
 cat << END_VERSIONS > versions.yml

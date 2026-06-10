@@ -290,7 +290,7 @@ workflow {
     else if(params.method.equalsIgnoreCase("direct")) {
         HAPLOTYPECALLER_DIRECT(
             workflow_metadata,
-             PREPARE_ONE_REFERENCE.out.fasta,
+            PREPARE_ONE_REFERENCE.out.fasta,
             PREPARE_ONE_REFERENCE.out.fai,
             PREPARE_ONE_REFERENCE.out.dict,
             dbsnp,

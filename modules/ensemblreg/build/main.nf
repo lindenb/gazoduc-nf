@@ -42,8 +42,8 @@ script:
    	def TAG = task.ext.tag?:"ENSEMBL_REG"
     verify(!isBlank(TAG),"undefined TAG")
 	def whatis="Ensembl regulatory Features"
-    def ensembl_version = task.ext.ensembl_version?:"v115"
-    def base =  task.ext.base?:"https://ftp.ensembl.org/pub/current_regulation"
+    def ensembl_version = task.ext.ensembl_version?:"116"
+    def base =  task.ext.base?:"https://ftp.ensembl.org/pub"
     def ensembl_name = task.ext.ensembl_name?:""
     if(isBlank(ensembl_name) && !isBlank(meta.ucsc_name)) {
         if(meta.ucsc_name == "hg38") {
@@ -56,12 +56,12 @@ script:
     def url1= task.ext.url1?:"";
     if(isBlank(url1)) {
             verify(!isBlank(ensembl_name),"undefined ensembl_name")
-            url1 = "${base}/homo_sapiens/${ensembl_name}/annotation/Homo_sapiens.${ensembl_name}.regulatory_features.${ensembl_version}.gff3.gz"
+            url1 = "${base}/release-${ensembl_version}/regulation/homo_sapiens/${ensembl_name}/annotation/Homo_sapiens.${ensembl_name}.regulatory_features.v${ensembl_version}.gff3.gz"
             }
     def url2= task.ext.url2?:"";
     if(isBlank(url2)) {
             verify(!isBlank(ensembl_name),"undefined ensembl_name")
-            url2 = "${base}/homo_sapiens/${ensembl_name}/annotation/Homo_sapiens.${ensembl_name}.regulatory_activity.${ensembl_version}.tsv.gz"
+            url2 = "${base}/release-${ensembl_version}/regulation/homo_sapiens/${ensembl_name}/annotation/Homo_sapiens.${ensembl_name}.regulatory_activity.v${ensembl_version}.tsv.gz"
             }
     def cmd1 = task.ext.cmd1?:"cat"
     def cmd2 = task.ext.cmd2?:"cat"
