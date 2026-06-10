@@ -254,7 +254,7 @@ workflow {
 		vcf
 		)
 	versions = versions.mix(GTF_ANNOTATION.out.versions)
-
+	vcf = GTF_ANNOTATION.out.vcf
 
 	/** index vcf */
 	BCFTOOLS_INDEX1(vcf)
@@ -270,7 +270,7 @@ workflow {
 			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
 			PREPARE_ONE_REFERENCE.out.dict,
-			GTF_ANNOTATION.out.vcf
+			vcf
 			)
 		versions = versions.mix(ANNOTSV.out.versions)
 		}
@@ -278,7 +278,7 @@ workflow {
 	BCFTOOLS_VIEW_INDEL(
 		[[id:"nobed"],[]],
 		[[id:"no_sample"],[]],
-		GTF_ANNOTATION.out.vcf.map{meta,vcf->[meta,vcf,[]]}
+		vcf
 		)
 	versions = versions.mix(BCFTOOLS_VIEW_INDEL.out.versions)
 
@@ -286,7 +286,7 @@ workflow {
 	BCFTOOLS_QUERY_INDEL(BCFTOOLS_VIEW_INDEL.out.vcf)
 	versions = versions.mix(BCFTOOLS_QUERY_INDEL.out.versions)
 
-	
+
 	/** syntheses INDEL */
 	VCF_BIOALCIDAEJDK(
 			[[id:"script"],file("${moduleDir}/assets/synthese.code")],
@@ -386,7 +386,7 @@ EOF
 """
 }
 
-process SYNTHESE_SV {
+process APPEND_GENE_NAME {
 label "process_single"
 conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 afterScript "rm -rf TMP"
@@ -395,7 +395,7 @@ input:
 	tuple val(meta2),path(gtf)
 	tuple val(meta),path(vcf)
 output:
-	tuple val(meta),path("*.synthese.bed"),emit:bed
+	tuple val(meta),path("*.vcf.gz"),emit:vcf
 	path("versions.yml"),emit:versions
 script:
 	def prefix = task.ext.prefix?:"${meta.id}"
