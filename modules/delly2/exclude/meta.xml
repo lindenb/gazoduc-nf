@@ -1,8 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="DOWNLOAD_EXCLUDE">
+<description>Dowload exclusion data for Delly</description>
 <input>
+	<tuple>
+		<val name="meta1"/>
+		<path name="dict"/>
+	</tuple>
 </input>
 <output>
+	<tuple name="bed">
+		<val name="meta1"/>
+		<path pattern="*.bed"/>
+	</tuple>
+	<path name="versions" pattern="versions.yml"/>
 </output>
+<tools>
+	<tool name="curl"/>
+</tools>
 </process>

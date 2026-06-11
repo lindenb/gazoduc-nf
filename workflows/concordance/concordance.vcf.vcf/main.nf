@@ -206,7 +206,7 @@ script:
 """
 mkdir -p TMP/isec1  TMP/isec2
 set -x
-bcftools isec -c none ${call_vcf} "${truth_vcf}" -O z  -p TMP/isec1 -n =2 -w 1
+bcftools isec --threads "${task.cpus}" -c none ${call_vcf} "${truth_vcf}" -O z  -p TMP/isec1 -n =2 -w 1
 find TMP/isec1 -type f 1>&2
 cat TMP/isec1/sites.txt 1>&2
 
@@ -230,9 +230,9 @@ bcftools view  --apply-filters 'PASS,.' -m2 -M2 --types snps -Ov  TMP/isec1/0000
    jvarkit ${jvm} vcffilterjdk -f TMP/jeter.code  |\\
    bcftools view -O z -o TMP/jeter2.vcf.gz
 
-bcftools index -t -f  TMP/jeter2.vcf.gz
+bcftools index --threads "${task.cpus}" -t -f  TMP/jeter2.vcf.gz
 
-bcftools isec --write-index -c none TMP/jeter2.vcf.gz "${truth_vcf}" -O b  -p TMP/isec2 -n =2 -w 2
+bcftools isec --threads "${task.cpus}" --write-index -c none TMP/jeter2.vcf.gz "${truth_vcf}" -O b  -p TMP/isec2 -n =2 -w 2
 find TMP/isec2 -type f  1>&2
 cat TMP/isec2/sites.txt 1>&2
 
@@ -244,8 +244,8 @@ bcftools gtcheck -u GT -g TMP/jeter2.vcf.gz  TMP/isec2/0001.bcf |\
 
 if ${keep_vcf}
 then
-    bcftools merge --force-samples -O z -o TMP/merge.vcf.gz TMP/jeter2.vcf.gz  TMP/isec2/0001.bcf
-    bcftools index -t -f  TMP/merge.vcf.gz
+    bcftools merge --threads "${task.cpus}" --force-samples -O z -o TMP/merge.vcf.gz TMP/jeter2.vcf.gz  TMP/isec2/0001.bcf
+    bcftools index --threads "${task.cpus}" -t -f  TMP/merge.vcf.gz
     mv TMP/merge.vcf.gz ${prefix}.merge.truth.call.vcf.gz
     mv TMP/merge.vcf.gz.tbi ${prefix}.merge.truth.call.vcf.gz.tbi
 fi

@@ -26,7 +26,7 @@ SOFTWARE.
 process HAPLOTYPECALLER {
 tag "${meta.id?:""} ${optional_bed?optional_bed.name:""}"
 label "process_single"
-// afterScript "rm -rf TMP Makefile"
+afterScript "rm -rf TMP Makefile"
 conda "${moduleDir}/../../../conda/bioinfo.02.yml"
 input:
     tuple val(meta1),path("__reference.fa")
@@ -36,8 +36,8 @@ input:
     tuple val(meta5),path(optional_bed)
     tuple val(meta ),path("BAMS/*")
 output:
-    tuple val(meta),path("*.g.vcf.gz"),emit:gvcf
-    tuple val(meta),path("*.g.vcf.gz.tbi"),emit:tbi
+    tuple val(meta),path("*.g.vcf.gz"    , arity: '1..*'),emit:gvcf
+    tuple val(meta),path("*.g.vcf.gz.tbi", arity: '1..*'),emit:tbi
     path("versions.yml"),emit:versions
 script:
     def cpus1 = task.ext.cpus1?:1
@@ -68,7 +68,7 @@ cat -n Makefile 1>&2
 # just check Make is ok
 make -n 1>&2
 
-make -j ${cpus2} __CPUS1__=${cpus1}
+make -j ${cpus2} __CPUS1__=${cpus1} BED=${optional_bed?optional_bed:""}
 
 mv TMP/*.g.vcf.gz ./
 mv TMP/*.g.vcf.gz.tbi ./
