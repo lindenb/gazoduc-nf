@@ -1,11 +1,11 @@
 SHELL=/bin/bash
 REF=__reference.fa
-__MEMORY_PER_TASK__?=50m
-JVM=-XX:-UsePerfData -Xmx$(__MEMORY_PER_TASK__) -DGATK_STACKTRACE_ON_USER_EXCEPTION=true
+MEMORY_PER_TASK?=50m
+JVM=-XX:-UsePerfData -Xmx$(MEMORY_PER_TASK) -DGATK_STACKTRACE_ON_USER_EXCEPTION=true
 BED?=
 ARGS1?=-G StandardAnnotation -G AS_StandardAnnotation -G StandardHCAnnotation
 ARGS2=
-CPUS1?=1
+CPUS?=1
 .PHONY=all all2 clean
 
 
@@ -24,14 +24,17 @@ TMP/$(1).g.vcf.gz : $(2) $(3) $$(addsuffix .fai,$(3)) $$(addsuffix .dict,$$(base
 		-R "$(3)" \
 		-I "$(2)" \
 		-ERC GVCF \
-		--native-pair-hmm-threads $(CPUS1) \
+		--native-pair-hmm-threads $(CPUS) \
 		$(ARGS1) $(ARGS2) \
 		-O "TMP/$(1)/jeter.g.vcf.gz"
 	#
 	if ! cmp "$$(addsuffix .fai,$(3))" "$$(addsuffix .fai,$(REF))" ; then \
-		rodo ; \
+		java $(JVM) -Djava.io.tmpdir=TMP/$(1)/TMP \
+			-jar ${HOME}/jvarkit.jar vcfsetdict -R $(REF)  -n SKIP TMP/$(1)/jeter.g.vcf.gz |\
+			bcftools view --threads $(CPUS) -O z -o TMP/$(1)/jeter2.g.vcf.gz && \
+			mv -v TMP/$(1)/jeter2.g.vcf.gz   TMP/$(1)/jeter.g.vcf.gz  ; \
 	fi
-	bcftools index --threads $(CPUS1) --force --tbi "TMP/$(1)/jeter.g.vcf.gz"
+	bcftools index --threads $(CPUS) --force --tbi "TMP/$(1)/jeter.g.vcf.gz"
 	mv "TMP/$(1)/jeter.g.vcf.gz" $$@
 	mv "TMP/$(1)/jeter.g.vcf.gz.tbi" $$(addsuffix .tbi,$$@)
 

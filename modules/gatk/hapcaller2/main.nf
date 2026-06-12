@@ -22,9 +22,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+/**
 
+inspired by Thimothée Chaumier's snakemake
+
+*/
 process HAPLOTYPECALLER {
-tag "${meta.id?:""} ${optional_bed?optional_bed.name:""}"
+tag "${meta.id?:""} ${optional_bed?optional_bed.name:""} N=${bam_and_bai_files.size()/2}"
 label "process_single"
 afterScript "rm -rf TMP Makefile"
 conda "${moduleDir}/../../../conda/bioinfo.02.yml"
@@ -34,14 +38,16 @@ input:
     tuple val(meta3),path("__reference.dict")
     tuple val(meta4),path("REFS/*") //bag fasta/fai will be used change the dict if ref(bam) is not the fasta
     tuple val(meta5),path(optional_bed)
-    tuple val(meta ),path("BAMS/*")
+    tuple val(meta ),path(bam_and_bai_files)
 output:
     tuple val(meta),path("*.g.vcf.gz"    , arity: '1..*'),emit:gvcf
     tuple val(meta),path("*.g.vcf.gz.tbi", arity: '1..*'),emit:tbi
     path("versions.yml"),emit:versions
 script:
-    def cpus1 = task.ext.cpus1?:1
-    def cpus2 = task.ext.cpus2?:java.lang.Math.max(1,((task.cpus/(cpus1 as int)) as int))
+    def n_bams= bam_and_bai_files.size()/2
+    def n_parallel_jobs = ((task.ext.n_parallel_jobs?:n_bams) as int)
+    def memory_giga_per_hc= task.ext.memory_giga_per_hc?:"${java.lang.Math.max(1,((task.memory.giga/n_parallel_jobs) as int))}"
+    def cpus_per_haplotypecaller = task.ext.cpus_per_haplotypecaller?:java.lang.Math.max(1,((task.cpus/n_parallel_jobs) as int))
 """
 hostname 1>&2
 mkdir -p TMP
@@ -49,7 +55,10 @@ set -x
 
 cat "${moduleDir}/makefile.template" > Makefile
 
-find BAMS/ \\( -name "*.bam" -o -name "*.cram" \\) |sort -T TMP > TMP/bams.list
+cat << EOF |grep -E '\\.(bam|cram)\$' | sort -T TMP > TMP/bams.list
+${bam_and_bai_files.join("\n")}
+EOF
+
 test -s TMP/bams.list
 
 # if not build because no other ref
@@ -65,13 +74,17 @@ samtools samples < TMP/bams.list |\\
 
 cat -n Makefile 1>&2
 
+
 # just check Make is ok
 make -n 1>&2
 
-make -j ${cpus2} __CPUS1__=${cpus1} BED=${optional_bed?optional_bed:""}
+make -j ${n_parallel_jobs} \\
+    CPUS=${cpus_per_haplotypecaller} \\
+    MEMORY_PER_TASK=${memory_giga_per_hc}G \\
+    BED=${optional_bed?optional_bed:""}
 
-mv TMP/*.g.vcf.gz ./
-mv TMP/*.g.vcf.gz.tbi ./
+mv -v TMP/*.g.vcf.gz ./
+mv -v TMP/*.g.vcf.gz.tbi ./
 
 cat << EOF > versions.yml
 ${task.process}:
@@ -81,11 +94,12 @@ ${task.process}:
 EOF
 """
 
-
 stub:
 
 
 """
+touch S1.g.vcf.gz S2.g.vcf.gz S3.g.vcf.gz
+touch S1.g.vcf.gz.tbi S2.g.vcf.gz.tbi S3.g.vcf.gz.tbi 
 touch versions.yml
 """
 }

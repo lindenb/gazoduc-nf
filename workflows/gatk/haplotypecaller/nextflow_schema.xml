@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema>
+    <params>
+        <section>
+            <param name="make_batch_size" type="int">
+                <description>when using 'make' strategy, it's the number of bam files called with gatk via <code>make -j $(make_batch_size)</code></description>
+            </param>
+        </section>
+    </params>
+</schema>

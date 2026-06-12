@@ -60,6 +60,7 @@ include {BCFTOOLS_INDEX                      } from '../../../modules/bcftools/i
 include {BCFTOOLS_CONCAT as CONCAT_ANNOT     } from '../../../modules/bcftools/concat3'
 include { JVARKIT_VCF_TO_TABLE as VCF2TXT    } from '../../../modules/jvarkit/vcf2table'
 include { JVARKIT_VCF_TO_TABLE as VCF2HTML   } from '../../../modules/jvarkit/vcf2table'
+include { HAPLOTYPECALLER_MAKE               } from '../../../subworkflows/gatk/haplotypecaller.make'
 
 // Print help message, supply typical command line usage for the pipeline
 if (params.help) {
@@ -239,6 +240,7 @@ workflow {
 
     vcf_ch = Channel.empty()
 
+    
     if(params.method.equalsIgnoreCase("gvcf")) {
         HAPLOTYPECALLER(
             workflow_metadata.plus([
@@ -257,6 +259,26 @@ workflow {
             )
         versions = versions.mix(HAPLOTYPECALLER.out.versions)
         vcf_ch = HAPLOTYPECALLER.out.vcf
+        }
+    else if(params.method.equalsIgnoreCase("make") || params.method.equalsIgnoreCase("makefile")) {
+        HAPLOTYPECALLER_MAKE(
+            workflow_metadata.plus([
+                id:"hapcaller",
+                gvcf_merge_method:params.gvcf_merge_method,
+                with_split_bed : parseBoolean(params.with_split_bed),
+                batch_size : (params.make_batch_size?:10)
+                ]),
+            PREPARE_ONE_REFERENCE.out.fasta,
+            PREPARE_ONE_REFERENCE.out.fai,
+            PREPARE_ONE_REFERENCE.out.dict,
+            META_TO_BAMS.out.all_references,
+            dbsnp,
+            META_TO_PED.out.pedigree_gatk,
+            beds_ch,
+            bams_ch
+            )
+        versions = versions.mix(HAPLOTYPECALLER_MAKE.out.versions)
+        vcf_ch = HAPLOTYPECALLER_MAKE.out.vcf
         }
     else if(params.method.equalsIgnoreCase("bam2vcf")) {
         if(params.divide_and_conquer==true) {

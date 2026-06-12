@@ -1,0 +1,52 @@
+nextflow_workflow {
+
+    name "Test Workflow HAPLOTYPECALLER_MAKE"
+    script "subworkflows/gatk/haplotypecaller.make/main.nf"
+    workflow "HAPLOTYPECALLER_MAKE"
+    tag "subworkflows"
+    tag "subworkflows/gatk"
+    tag "subworkflows/gatk/haplotypecaller.make"
+    config "./nextflow.config"
+
+
+    test("BASIC") {
+	tag "gitlab_ci"
+
+        when {
+            params {
+                // define parameters here. Example:
+                // outdir = "tests/results"
+            }
+             workflow {
+                """
+                input[0] = [id:"hc.gvcf", gvcf_merge_method:"combinegvcfs", batch_size:2]
+                input[1] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa")]
+                input[2] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa.fai")]
+                input[3] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.dict")]
+                input[4] = [[id:"all_refs"],[]]
+                input[5] = [[id:"nodbsnp"],[],[]]
+                input[6] = [[id:"ped"],[]]
+                input[7] = Channel.of(
+                            [[id:"bed1"],file("${projectDir}/tests/data/rotavirus_rf.01.bed")],
+                            [[id:"bed2"],file("${projectDir}/tests/data/rotavirus_rf.02.bed")]
+                            )
+                input[8] = Channel.of(
+                            [[id:"S1"],file("https://gitlab.univ-nantes.fr/pierre.lindenbaum/gazoduc-nf/-/raw/master/tests/data/S1.bam"),file("https://gitlab.univ-nantes.fr/pierre.lindenbaum/gazoduc-nf/-/raw/master/tests/data/S1.bam.bai")], 
+                            [[id:"S2"],file("https://gitlab.univ-nantes.fr/pierre.lindenbaum/gazoduc-nf/-/raw/master/tests/data/S2.bam"),file("https://gitlab.univ-nantes.fr/pierre.lindenbaum/gazoduc-nf/-/raw/master/tests/data/S2.bam.bai")], 
+                            [[id:"S3"],file("https://gitlab.univ-nantes.fr/pierre.lindenbaum/gazoduc-nf/-/raw/master/tests/data/S3.bam"),file("https://gitlab.univ-nantes.fr/pierre.lindenbaum/gazoduc-nf/-/raw/master/tests/data/S3.bam.bai")], 
+                            [[id:"S4"],file("https://gitlab.univ-nantes.fr/pierre.lindenbaum/gazoduc-nf/-/raw/master/tests/data/S4.bam"),file("https://gitlab.univ-nantes.fr/pierre.lindenbaum/gazoduc-nf/-/raw/master/tests/data/S4.bam.bai")], 
+                            [[id:"S5"],file("https://gitlab.univ-nantes.fr/pierre.lindenbaum/gazoduc-nf/-/raw/master/tests/data/S5.bam"),file("https://gitlab.univ-nantes.fr/pierre.lindenbaum/gazoduc-nf/-/raw/master/tests/data/S5.bam.bai")]
+                            )
+                """
+            }
+        }
+
+        then {
+            assert workflow.success
+            //assert snapshot(workflow.out).match()
+        }
+    }
+
+
+
+}
