@@ -34,7 +34,7 @@ include {assertKeyMatchRegex                 } from '../../../modules/utils/func
 include {parseBoolean                        } from '../../../modules/utils/functions.nf'
 include {isBlank                             } from '../../../modules/utils/functions.nf'
 include {VCF_STATS                           } from '../../../subworkflows/vcfstats'
-include {BEDTOOLS_MAKEWINDOWS                } from '../../../modules/bedtools/makewindows'
+include {BEDTOOLS_MAKEWINDOWS as BEDTOOLS_MAKEWINDOWS1 } from '../../../modules/bedtools/makewindows'
 include {BED_CLUSTER                         } from '../../../modules/jvarkit/bedcluster'
 include {GATK_BAM2VCF                        } from '../../../subworkflows/gatk/bam2vcf'
 include {GATK_BAM2VCF_DNC                    } from '../../../subworkflows/gatk/bam2vcf.dnc'
@@ -218,20 +218,20 @@ workflow {
     /* split input bed  */
    if ( parseBoolean(params.with_split_bed)) {
         /* cut the bed/genome into parts for SV calling per region */
-        BEDTOOLS_MAKEWINDOWS(bed)
-        versions = versions.mix(BEDTOOLS_MAKEWINDOWS.out.versions)
+        BEDTOOLS_MAKEWINDOWS1(bed)
+        versions = versions.mix(BEDTOOLS_MAKEWINDOWS1.out.versions)
 
         /* if it's an exome , group the small genome together in BED */
         BED_CLUSTER(
                 PREPARE_ONE_REFERENCE.out.dict,
-                BEDTOOLS_MAKEWINDOWS.out.bed
+                BEDTOOLS_MAKEWINDOWS1.out.bed
                 )
         versions = versions.mix(BED_CLUSTER.out.versions)
         beds_ch = BED_CLUSTER.out.bed
                 .map{_meta,beds->beds}
                 .map{beds->beds instanceof List?beds:[beds]}
                 .flatMap()
-                .map{bed->[[id:bed.baseName],bed]}
+                .map{bedf->[[id:bedf.baseName],bedf]}
         }
     else {
         /* use input bed as is */

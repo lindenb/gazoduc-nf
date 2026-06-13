@@ -55,7 +55,7 @@ then
 gatk --java-options "${jvm}" \\
     CombineGVCFs \\
     -R "${fasta}" \\
-    ${optional_bed?"-L \"${optional_bed}\"":""} \\
+    ${(optional_bed?true:false)?"-L \"${optional_bed}\"":""} \\
     -V TMP/jeter.list \\
     -O "TMP/combine.g.vcf.gz" \\
     ${args1} ${args2}

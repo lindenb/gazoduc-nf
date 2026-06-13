@@ -46,8 +46,8 @@ output:
 script:
     def n_bams= bam_and_bai_files.size()/2
     def n_parallel_jobs = ((task.ext.n_parallel_jobs?:n_bams) as int)
-    def memory_giga_per_hc= task.ext.memory_giga_per_hc?:"${java.lang.Math.max(1,((task.memory.giga/n_parallel_jobs) as int))}"
-    def cpus_per_haplotypecaller = task.ext.cpus_per_haplotypecaller?:java.lang.Math.max(1,((task.cpus/n_parallel_jobs) as int))
+    def memory_giga_per_hc= task.ext.memory_giga_per_hc?:"${java.lang.Math.max((1 as int),((task.memory.giga/n_parallel_jobs) as int))}"
+    def cpus_per_haplotypecaller = task.ext.cpus_per_haplotypecaller?:java.lang.Math.max((1 as int),((task.cpus/n_parallel_jobs) as int))
 """
 hostname 1>&2
 mkdir -p TMP

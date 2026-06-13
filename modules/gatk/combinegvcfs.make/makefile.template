@@ -1,0 +1,32 @@
+SHELL=/bin/bash
+REF=__reference.fa
+MEMORY_PER_TASK?=50m
+JVM=-XX:-UsePerfData -Xmx$(MEMORY_PER_TASK) -DGATK_STACKTRACE_ON_USER_EXCEPTION=true
+BED?=
+ARGS1?=-G StandardAnnotation -G AS_StandardAnnotation -G StandardHCAnnotation
+ARGS2=
+.PHONY=all all2 clean
+
+
+# 1 : sample name
+# 2 : bam 
+# 3 : fasta
+
+define run
+
+TMP/$(1).g.vcf.gz : $(2) $(REF) $$(addsuffix .fai,$(REF)) $$(addsuffix .dict,$$(basename $(REF))) $(BED)
+	mkdir -p TMP/$(1)/TMP
+	gatk --java-options  "-Djava.io.tmpdir=TMP/$(1)/TMP $(JVM)"  \
+		CombineGVCFs \
+		-R "$(REF)" \
+		$$(if $(BED),-L $(BED) ) \
+		-V $$< \
+		$(ARGS1) $(ARGS2) \
+		-O "TMP/$(1)/jeter.g.vcf.gz"
+	mv -v "TMP/$(1)/jeter.g.vcf.gz" $$@
+	mv -v "TMP/$(1)/jeter.g.vcf.gz.tbi" $$(addsuffix .tbi,$$@)
+
+endef
+
+all: all2
+
