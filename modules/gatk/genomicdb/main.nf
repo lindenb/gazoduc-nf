@@ -25,12 +25,12 @@ SOFTWARE.
 process GENOMICDB_IMPORT_AND_GENOTYPE {
 tag "${meta.id}"
 label "process_single"
-afterScript "rm -rf TMP"
+afterScript "rm -rf TMP Makefile"
 conda "${moduleDir}/../../../conda/bioinfo.02.yml"
 input:
-        tuple val(meta1),path(fasta)
-        tuple val(meta2),path(fai)
-        tuple val(meta3),path(dict)
+        tuple val(meta1),path("__reference.fa")
+        tuple val(meta2),path("__reference.fa.fai")
+        tuple val(meta3),path("__reference.dict")
 		tuple val(meta4),path(dbsnp),path(dbsnp_tbi)
         tuple val(meta5),path(bed)
         tuple val(meta ),path("VCFS/*")
@@ -44,10 +44,13 @@ script:
     def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g  -XX:-UsePerfData -Djava.io.tmpdir=TMP  --enable-native-access=ALL-UNNAMED"
     def args1 = task.ext.args1?:"--bypass-feature-reader"
     def args2 = task.ext.args2?:"-G StandardAnnotation -G StandardHCAnnotation"
+    def memory_giga_per_genotypegvcf = java.lang.Math.max(((task.memory.giga/task.cpus) as int),(1 as int))
 """
 hostname 1>&2
-mkdir -p TMP
+mkdir -p TMP/BEDS
 set -x
+
+cat ${moduleDir}/makefile.template > Makefile
 
 find ./VCFS -name "*.vcf.gz" | sort -T TMP > TMP/jeter.list
 test -s TMP/jeter.list
@@ -55,7 +58,7 @@ test -s TMP/jeter.list
 SQRT=`awk 'END{X=NR;if(X<10){print(X);} else {z=sqrt(X); print (z==int(z)?z:int(z)+1);}}' TMP/jeter.list`
 
 gatk --java-options "${jvm}" GenomicsDBImport \\
-        -R ${fasta} \\
+        -R __reference.fa \\
         ${args1} \\
         --batch-size ${(batchSize as int) <= 0 ? "\${SQRT}" : "${batchSize}"} \\
         ${(task.cpus as int) > 1 ? "  --reader-threads ${task.cpus}" : "" } \\
@@ -63,15 +66,35 @@ gatk --java-options "${jvm}" GenomicsDBImport \\
         --variant TMP/jeter.list \\
         --genomicsdb-workspace-path "TMP/database"
 
+WINDOW_SIZE=\$(awk -F '\t' 'BEGIN{T=0;} {T+=(int(\$3)-int(\$2));} END {N=T/${task.cpus};if(N<100) N=100; printf("%d\\n",N)}' "${bed}")
 
-gatk --java-options "${jvm}" GenotypeGVCFs \\
-        -R "${fasta}"  \\
-        -V "gendb://TMP/database" \\
-        -L "${bed}" \\
-        ${dbsnp?"--dbsnp ${dbsnp}":""} \\
-       --max-alternate-alleles ${max_alternate_alleles} \\
-       ${args2} \\
-       -O "TMP/jeter.vcf.gz"
+bedtools makewindows -w \${WINDOW_SIZE} -b "${bed}" |\\
+    sort -T TMP -t '\t' -k1,1 -k2,2n |\\
+    bedtools split -i - -n 10 -a simple --prefix TMP/BEDS/split
+
+find  TMP/BEDS/ -type f -name "split*.bed" |sort |\\
+    awk -F '\t' '{printf("\$(eval \$(call run,split.%d,%s))\\n",NR,\$0);}'  >> Makefile
+
+find  TMP/BEDS/ -type f -name "split*.bed" |sort |\\
+    awk -F '\t' 'BEGIN {printf("TMP/jeter.vcf.gz: ");} { printf(" TMP/split.%d.vcf.gz",NR);} END{printf("\\n");}' >> Makefile
+
+cat << 'EOF' >> Makefile
+\tbcftools concat --no-version --threads ${task.cpus} --allow-overlaps --rm-dups exact -O z -o TMP/jeter.vcf.gz \$^
+
+TMP/jeter.vcf.gz.tbi : TMP/jeter.vcf.gz
+\tbcftools index -f -t  --threads ${task.cpus}  \$<
+
+EOF
+
+cat -n Makefile 1>&2
+
+# just check it works
+make -n
+
+make -j ${task.cpus} \
+    MEMORY_PER_TASK=${memory_giga_per_genotypegvcf}G \
+    DBSNP=${dbsnp?"${dbsnp}":""} \
+    ARGS2="--max-alternate-alleles ${max_alternate_alleles} ${args2}"
 
 mv -v TMP/jeter.vcf.gz "${prefix}.vcf.gz"
 mv -v TMP/jeter.vcf.gz.tbi "${prefix}.vcf.gz.tbi"

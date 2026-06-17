@@ -1,0 +1,34 @@
+SHELL=/bin/bash
+REF=__reference.fa
+MEMORY_PER_TASK?=50m
+JVM=-XX:-UsePerfData -Xmx$(MEMORY_PER_TASK) -DGATK_STACKTRACE_ON_USER_EXCEPTION=true --enable-native-access=ALL-UNNAMED
+BED?=
+DBSNP?=
+ARGS2?=
+.PHONY=all all2 clean
+
+
+# 1 : sample name
+# 2 : BED
+
+define run
+
+
+
+TMP/$(1).vcf.gz : $(2) $(REF) $$(if $(DBSNP), $(DBSNP) $$(addsuffix .tbi,$(DBSNP))) 
+	mkdir -p TMP/$(1)/TMP
+	gatk --java-options "-Djava.io.tmpdir=TMP/$(1)/TMP $(JVM)" GenotypeGVCFs \
+    	-R "$(REF)" \
+        -V "gendb://TMP/database" \
+        -L "$$<" \
+		$$(if $(DBSNP),--dbsnp $(DBSNP)) \
+    	$(ARGS2) \
+       -O "TMP/$(1)/jeter.vcf.gz" && \
+	mv -v "TMP/$(1)/jeter.vcf.gz" $$@ && \
+	mv -v "TMP/$(1)/jeter.vcf.gz.tbi" $$(addsuffix .tbi,$$@)
+
+endef
+
+all:  TMP/jeter.vcf.gz.tbi
+	@echo "Done $<"
+
