@@ -23,6 +23,7 @@ TMP/$(1).vcf.gz : $(2) $(REF) $$(if $(DBSNP), $(DBSNP) $$(addsuffix .tbi,$(DBSNP
         -L "$$<" \
 		$$(if $(DBSNP),--dbsnp $(DBSNP)) \
     	$(ARGS2) \
+		--verbosity ERROR \
        -O "TMP/$(1)/jeter.vcf.gz" && \
 	mv -v "TMP/$(1)/jeter.vcf.gz" $$@ && \
 	mv -v "TMP/$(1)/jeter.vcf.gz.tbi" $$(addsuffix .tbi,$$@)
