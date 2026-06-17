@@ -246,7 +246,8 @@ workflow {
             workflow_metadata.plus([
                 id:"hapcaller",
                 gvcf_merge_method:params.gvcf_merge_method,
-                with_split_bed : parseBoolean(params.with_split_bed)
+                with_split_bed : parseBoolean(params.with_split_bed),
+                with_genomicdb : parseBoolean(params.with_genomicdb)
                 ]),
             PREPARE_ONE_REFERENCE.out.fasta,
             PREPARE_ONE_REFERENCE.out.fai,
@@ -266,7 +267,8 @@ workflow {
                 id:"hapcaller",
                 gvcf_merge_method:params.gvcf_merge_method,
                 with_split_bed : parseBoolean(params.with_split_bed),
-                batch_size : (params.make_batch_size?:10)
+                batch_size : (params.make_batch_size?:10),
+                with_genomicdb : parseBoolean(params.with_genomicdb)
                 ]),
             PREPARE_ONE_REFERENCE.out.fasta,
             PREPARE_ONE_REFERENCE.out.fai,

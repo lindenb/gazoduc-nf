@@ -5,6 +5,10 @@
             <param name="make_batch_size" type="int">
                 <description>when using 'make' strategy, it's the number of bam files called with gatk via <code>make -j $(make_batch_size)</code></description>
             </param>
+
+            <param name="with_genomicdb" type="boolean">
+                <description>Using genomicdb import instead of gatk combinegvcs</description>
+            </param>
         </section>
     </params>
 </schema>

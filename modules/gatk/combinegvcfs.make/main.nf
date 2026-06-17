@@ -29,7 +29,7 @@ include { makeKey } from '../../../modules/utils/functions.nf'
 process COMBINEGVCFS_MAKE {
 tag "${meta.id?:""} ${optional_bed?optional_bed.name:""} N=${gvcf_and_tbis.size()/2}"
 label "process_single"
-afterScript "rm -rf TMP"
+afterScript "rm -rf TMP Makefile"
 conda "${moduleDir}/../../../conda/bioinfo.02.yml"
 input:
     tuple val(meta1),path("__reference.fa")
@@ -46,7 +46,7 @@ script:
    def args2 = task.ext.args2?:""
    def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP -XX:-UsePerfData"
    def n_gvcfs = gvcf_and_tbis.findAll{F->F.name.endsWith(".g.vcf.gz")}.size()
-   def n_gvcf_per_group = java.lang.Math.max((25 as int), (java.lang.Math.sqrt(n_gvcfs) as int))
+   def n_gvcf_per_group = java.lang.Math.max((1 as int), ((n_gvcfs/task.cpus) as int))
    def n_groups = java.lang.Math.max((1 as int), ((n_gvcfs/n_gvcf_per_group) as int));
    def n_parallel_jobs = java.lang.Math.min(n_groups,task.cpus)
    def memory_giga_per_combinegvcfs= task.ext.memory_giga_per_combinegvcfs?:"${java.lang.Math.max((1 as int),((task.memory.giga/n_parallel_jobs) as int))}"

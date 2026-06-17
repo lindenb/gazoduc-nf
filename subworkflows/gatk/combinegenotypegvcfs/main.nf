@@ -21,12 +21,14 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-include {COMBINE_GVCFS     } from '../combinegvcfs'
-include {GENOTYPEGVCFS     } from '../../../modules/gatk/genotypegvcfs'
+include {COMBINE_GVCFS                 } from '../combinegvcfs'
+include {GENOTYPEGVCFS                 } from '../../../modules/gatk/genotypegvcfs'
+include {GENOMICDB_IMPORT_AND_GENOTYPE } from '../../../modules/gatk/genomicdb'
+include {parseBoolean                  } from '../../../modules/utils/functions.nf'
 
 workflow COMBINE_GENOTYPE_GVCFS {
     take:
-        meta
+        metadata
         fasta
         fai
         dict
@@ -36,15 +38,42 @@ workflow COMBINE_GENOTYPE_GVCFS {
         versions = Channel.empty()
         multiqc = Channel.empty()
 
-        COMBINE_GVCFS(meta,fasta,fai,dict,gvcfs_bed)
-        versions = versions.mix(COMBINE_GVCFS.out.versions)
-        multiqc = multiqc.mix(COMBINE_GVCFS.out.multiqc)
+        if(metadata.with_genomicdb==null) {
+            log.warn("COMBINE_GENOTYPE_GVCFS: undefined  with_genomicdb")
+           }
+
+        if(metadata.with_genomicdb!=null && parseBoolean(metadata.with_genomicdb)) {
+            dispatch_ch = gvcfs_bed
+                .map{meta,gvcf,tbi,bed->[[meta,bed.toRealPath()],gvcf,tbi]}
+                .groupTuple()
+                .map{key,gvcfs,tbis->[key[0],file(key[1]),gvcfs.plus(tbis).sort()]}
+                .multiMap{meta,bed,files->
+                    bed: [meta,bed]
+                    vcf: [meta,files]
+                    }
+            GENOMICDB_IMPORT_AND_GENOTYPE(
+                fasta,
+                fai,
+                dict,
+                dbsnp,
+                dispatch_ch.bed,
+                dispatch_ch.vcf
+                )
+            versions = versions.mix(GENOMICDB_IMPORT_AND_GENOTYPE.out.versions)
+            vcf = GENOMICDB_IMPORT_AND_GENOTYPE.out.vcf
+            }
+        else
+            {
+            COMBINE_GVCFS(metadata,fasta,fai,dict,gvcfs_bed)
+            versions = versions.mix(COMBINE_GVCFS.out.versions)
+            multiqc = multiqc.mix(COMBINE_GVCFS.out.multiqc)
 
 
-        GENOTYPEGVCFS(fasta,fai,dict,dbsnp , COMBINE_GVCFS.out.gvcf)
-        versions = versions.mix(GENOTYPEGVCFS.out.versions)
+            GENOTYPEGVCFS(fasta,fai,dict,dbsnp , COMBINE_GVCFS.out.gvcf)
+            versions = versions.mix(GENOTYPEGVCFS.out.versions)
 
-        vcf = GENOTYPEGVCFS.out.vcf
+            vcf = GENOTYPEGVCFS.out.vcf
+            }
 
     emit:
         versions

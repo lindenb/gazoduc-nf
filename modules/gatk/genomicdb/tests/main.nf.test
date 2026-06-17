@@ -1,0 +1,41 @@
+nextflow_process {
+
+    name "Test Process GENOMICDB_IMPORT_AND_GENOTYPE"
+    script "modules/gatk/genomicdb/main.nf"
+    process "GENOMICDB_IMPORT_AND_GENOTYPE"
+    tag "modules"
+    tag "modules/gatk"
+    tag "modules/gatk/genomicdb"
+
+    test("WITH_BED") {
+
+        when {
+            process {
+                """
+		input[0] = [ [id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa")]
+		input[1] = [ [id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa.fai")]
+		input[2] = [ [id:"x2"],  file("${projectDir}/tests/data/rotavirus_rf.dict")]
+        input[3] = [ [id:"dbsnp"],[],[]]
+        input[4] = [ [id:"bed"],  file("${projectDir}/tests/data/rotavirus_rf.01.bed")]
+        input[5] = [ [id:"x3"], [
+				file("${projectDir}/tests/data/S1.RF01.g.vcf.gz"),
+				file("${projectDir}/tests/data/S2.RF01.g.vcf.gz"),
+				file("${projectDir}/tests/data/S1.RF01.g.vcf.gz.tbi"),
+				file("${projectDir}/tests/data/S2.RF01.g.vcf.gz.tbi")
+			    ]]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            //assert snapshot(process.out).match()
+        }
+
+    }
+
+
+
+
+
+}

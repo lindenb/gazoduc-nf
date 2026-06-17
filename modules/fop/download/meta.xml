@@ -1,8 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="FOP_DOWNLOAD">
+<description>Downoad APACHE FOP</description>
 <input>
+    <val name="meta"/>
 </input>
 <output>
+    <tuple name="fop">
+        <val name="meta"/>
+        <path pattern="fop"/>
+    </tuple>
+     <path pattern="versions.yml" name="versions"/>
 </output>
+<tools>
+    <tool name="curl"/>
+</tools>
 </process>

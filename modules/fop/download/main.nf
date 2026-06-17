@@ -26,14 +26,14 @@ SOFTWARE.
 
 process FOP_DOWNLOAD {
 tag "2.11"
-executor "single"
+executor "process_single"
 input:
 	val(meta)
 output:
 	tuple val(meta),path("fop-2.11/fop/fop"),emit:fop
 	path("versions.yml"),emit:versions
 script:
-	def url="https://www.apache.org/dyn/closer.cgi?filename=/xmlgraphics/fop/binaries/fop-2.11-bin.tar.gz&action=download
+	def url=task.ext.url?:"https://www.apache.org/dyn/closer.cgi?filename=/xmlgraphics/fop/binaries/fop-2.11-bin.tar.gz&action=download
 """
 curl -L -o jeter.zip "${url}"
 unzip jeter.zip
@@ -43,5 +43,11 @@ cat << EOF > versions.yml
 "${task.process}"
 	fop: "${url}"
 EOF
+"""
+
+stub:
+"""
+mkdir -p "fop-2.11/fop"
+touch "fop-2.11/fop/fop" versions.yml
 """
 }

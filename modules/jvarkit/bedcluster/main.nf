@@ -38,7 +38,7 @@ process BED_CLUSTER {
 	script:
 		def args = task.ext.args?:""
 		if(args.trim().isEmpty()) throw new IllegalArgumentException("args for bedcluter must be defined in ${task.process}")
-		def prefix = task.ext.prefix?:"${meta.id}"
+		def prefix = task.ext.prefix?:"${meta.id}_"
 		def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP  -XX:-UsePerfData"
 		def jvarkit  = "java ${jvm} -jar \${HOME}/jvarkit.jar" //todo , use conda version
 	"""
@@ -59,7 +59,7 @@ EOF
 """
 	
 stub:
-	def prefix = task.ext.prefix?:"${meta.id}"
+	def prefix = task.ext.prefix?:"${meta.id}_"
 """
 mkdir BEDS
 split --additional-suffix=.bed --lines=1 "${bed}" BEDS/${prefix}.cluster

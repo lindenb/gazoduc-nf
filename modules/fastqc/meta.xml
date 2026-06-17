@@ -1,8 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="FASTQC">
+<description>Apply fastqc</description>
 <input>
+    <tuple>
+        <val name="meta"/>
+        <path name="fastqs"/>
+    </tuple>
 </input>
 <output>
+    <tuple name="zip">
+        <val name="meta"/>
+        <path pattern="*.zip"/>
+    </tuple>
+    <tuple name="html">
+        <val name="meta"/>
+        <path pattern="*.html"/>
+    </tuple>
+    <path name="versions" pattern="versions.yml"/>
 </output>
+<tools>
+    <tool name="fastqc"/>
+</tools>
 </process>

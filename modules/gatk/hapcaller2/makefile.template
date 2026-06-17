@@ -49,7 +49,7 @@ TMP/$(1)/optional.bed: $(BED) $$(addsuffix .fai,$(3)) $$(addsuffix .dict,$$(base
 		jvarkit -Djava.io.tmpdir=TMP/$(1) $(JVM) bedrenamechr -f "$(3)" --column 1 --convert SKIP $$< > $$@ ; \
 	fi
 	if ! test -s $$@ ; then \
-		 awk -F '\t' '{printf("%s\t0\t1\n",$$1);}' "$$(addsuffix .fai,$(3))" | tail -n 1 > $$@ ; \
+		 awk -F '\t' '{printf("%s\t0\t1\n",$$$$1);}' "$$(addsuffix .fai,$(3))" | tail -n 1 > $$@ ; \
 	fi
 
 

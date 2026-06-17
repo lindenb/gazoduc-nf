@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="APPLY_BQSR">
+<description>Gatk: apply bqsr</description>
 <input>
 </input>
 <output>
