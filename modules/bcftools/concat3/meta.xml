@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="BCFTOOLS_CONCAT">
+<description>concatenate vcf files using bcftools</description>
 <input>
 </input>
 <output>
 </output>
+<tools>
+    <tool name="bcftools"/>
+</tools>
 </process>

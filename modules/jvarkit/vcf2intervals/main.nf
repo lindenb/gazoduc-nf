@@ -29,15 +29,17 @@ process JVARKIT_VCF_TO_INTERVALS {
 	afterScript "rm -rf TMP"
 	tag "${meta.id}"
 	input:
-		tuple val(meta),path(vcf),path(idx),path(optional_bed)
+		tuple val(meta1),path(optional_bed)
+		tuple val(meta ),path(vcf),path(optional_idx)
 	output:
-		tuple val(meta),path("*.bed"),emit:bed /* chrom/start/end/vcf/idx */
+		tuple val(meta),path("*.bed"),optional:true,emit:bed // optional because no variant in the vcf or in the optional_bed
 		path("versions.yml"),emit:versions
 	script:
-		def cpu2 = java.lang.Math.max(1,task.cpus-3)
-		def prefix = task.ext.prefix?:"${meta.id}"
+		def cpu2 = java.lang.Math.max(1,task.cpus-2)
+		def prefix = task.ext.prefix?:"${meta.id}${optional_bed?:".${meta1.id}"}"
 		def awk_expr = task.ext.awk_expr?:"(1==1)"
 		def jvm = task.ext.jvm?:"-Djava.io.tmpdir=TMP -Xmx${task.memory.giga}G"
+		def jvarkit = "java ${jvm}  -jar \${HOME}/jvarkit.jar"
 		def args1 = task.ext.args1?:""
 		def args2 = task.ext.args2?:""
 		
@@ -46,10 +48,17 @@ process JVARKIT_VCF_TO_INTERVALS {
 	mkdir -p TMP
 
 	bcftools view -G --threads ${cpu2} ${args1} ${optional_bed?"--regions-file \"${optional_bed.name}\"":""} "${vcf}" |\\
-	java ${jvm}  -jar \${HOME}/jvarkit.jar  vcf2intervals  --bed  ${args2} |\\
-		awk  -F '\t' '${awk_expr} {printf("%s\t%s\t%s\t%s\t%s\\n",\$1,\$2,\$3,"${vcf.toRealPath()}","${idx?idx.toRealPath().toString():""}");}' > TMP/intervals.bed
+  	${jvarkit} vcf2intervals --bed  ${args2} > TMP/jeter.bed
 
-	mv TMP/intervals.bed "${prefix}.bed"
+	if test-s TMP/jeter.bed
+	then
+
+		awk  -F '\t' '${awk_expr} {printf("%s\t%s\t%s\\n",\$1,\$2,\$3);}'  TMP/jeter.bed |\\
+			sort -S ${task.memory.kilo} -T TMP -t '\t' -k1,1 -k2,2n > TMP/intervals.bed
+
+		mv TMP/intervals.bed "${prefix}.bed"
+	
+	fi
 
 cat << EOF > versions.yml
 ${task.process}:
@@ -57,7 +66,7 @@ ${task.process}:
 EOF
 	"""
 stub:
-	def prefix = task.ext.prefix?:"${meta.id}"
+	def prefix = task.ext.prefix?:"${meta.id}${optional_bed?:".${meta1.id}"}"
 """
 touch versions.yml "${prefix}.bed"
 """

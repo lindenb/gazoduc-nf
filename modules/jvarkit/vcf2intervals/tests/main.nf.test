@@ -18,7 +18,8 @@ nextflow_process {
             }
             process {
                 """
-                input[0] = [[id:"vcf"],file("${projectDir}/tests/data/rotavirus_rf.vcf.gz"),[],[]]
+                input[0] = [[id:"bed"],[]]
+                input[1] = [[id:"vcf"],file("${projectDir}/tests/data/rotavirus_rf.vcf.gz"),[]]
                 """
             }
         }
@@ -40,7 +41,8 @@ nextflow_process {
             }
             process {
                 """
-                input[0] = [[id:"vcf"],file("${projectDir}/tests/data/rotavirus_rf.vcf.gz"),[],[]]
+                input[0] = [[id:"bed"],[]]
+                input[1] = [[id:"vcf"],file("${projectDir}/tests/data/rotavirus_rf.vcf.gz"),[]]
                 """
             }
         }

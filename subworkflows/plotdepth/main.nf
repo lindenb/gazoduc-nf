@@ -74,7 +74,7 @@ process EXTEND_BED {
 		tuple val(meta3),path(dict)
 		tuple val(meta),path(bed)
 	output:
-		tuple val(meta),path("*.bed"),emit:bed
+		tuple val(meta),path("*.bed"),optional:true,emit:bed
 		path("versions.yml"),emit:versions
 	script:
 		def extend = task.ext.extend_bed?:"3.0"
@@ -83,6 +83,11 @@ process EXTEND_BED {
 	"""
 	hostname 1>&2
 	mkdir TMP
+	set -x
+	
+if test -s "${bed}"
+then
+
 	cut -f1,2 "${fai}" > TMP/jeter.genome
 
 cat << 'EOF' > jeter.awk
@@ -117,6 +122,8 @@ EOF
 	test -s TMP/extend.bed
 
 	mv TMP/extend.bed ./
+fi
+
 
 	touch versions.yml
 	"""

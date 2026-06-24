@@ -24,34 +24,36 @@ SOFTWARE.
 */
 
 
-include { validateParameters                       } from 'plugin/nf-schema'
-include { paramsHelp                               } from 'plugin/nf-schema'
-include { paramsSummaryLog                         } from 'plugin/nf-schema'
-include { parseBoolean                             } from '../../modules/utils/functions.nf'
-include { flatMapByIndex                           } from '../../modules/utils/functions.nf'
-//include { WGSELECT_02                              } from '../../subworkflows/wgselect/wgselect2'
-include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref'
-include { BEDTOOLS_INTERSECT                       } from '../../modules/bedtools/intersect' 
-include { PREPARE_USER_BED                         } from '../../subworkflows/bedtools/prepare.user.bed'
-include { ENCODE_BLACKLIST                         } from '../../modules/encode/blacklist' 
-include { BEDTOOLS_SUBTRACT                        } from '../../modules/bedtools/subtract' 
-include { SPLIT_N_VARIANTS                         } from '../../modules/jvarkit/splitnvariants'
-include { VCF_INPUT                                } from '../../subworkflows/nf/vcf_input'
-include { VCF_TO_BED                               } from '../../modules/bcftools/vcf2bed'
-include { VCF_STATS as VCF_STATS_BEFORE            } from '../../subworkflows/vcfstats'
-include { VCF_STATS as VCF_STATS_AFTER             } from '../../subworkflows/vcfstats'
-include { WGSELECT                                 } from '../../modules/wgselect'
-include { SNPEFF_DOWNLOAD                          } from '../../modules/snpeff/download'
-include { BCFTOOLS_CONCAT                          } from '../../modules/bcftools/concat3'
-include { MULTIQC as MQC1                          } from '../../modules/multiqc'
-include { MULTIQC as MQC2                          } from '../../modules/multiqc'
-include { JVARKIT_MULTIQCPOSTPROC                  } from '../../modules/jvarkit/multiqcpostproc'
-include { JVARKIT_VCF_FLATTEN                      } from '../../modules/jvarkit/vcfflatten'
-include { JVARKIT_VCFSTATS                         } from '../../modules/jvarkit/vcfstats'
-include { BCFTOOLS_CONTRAST                        } from '../../modules/bcftools/contrast'
-include { BCFTOOLS_QUERY as EXTRACT_TO_QQMAN       } from '../../modules/bcftools/query'
-include { BCFTOOLS_QUERY as BCFTOOLS_GET_METHOD    } from '../../modules/bcftools/query'
-include { QQMAN                                    } from '../../modules/qqman'
+include { validateParameters                                      } from 'plugin/nf-schema'
+include { paramsHelp                                              } from 'plugin/nf-schema'
+include { paramsSummaryLog                                        } from 'plugin/nf-schema'
+include { parseBoolean                                            } from '../../modules/utils/functions.nf'
+include { flatMapByIndex                                          } from '../../modules/utils/functions.nf'
+include { makeKey                                                 } from '../../modules/utils/functions.nf'
+include { PREPARE_ONE_REFERENCE                                   } from '../../subworkflows/samtools/prepare.one.ref'
+include { BEDTOOLS_INTERSECT                                      } from '../../modules/bedtools/intersect' 
+include { PREPARE_USER_BED                                        } from '../../subworkflows/bedtools/prepare.user.bed'
+include { ENCODE_BLACKLIST                                        } from '../../modules/encode/blacklist' 
+include { BEDTOOLS_SUBTRACT                                       } from '../../modules/bedtools/subtract' 
+include { VCF_INPUT                                               } from '../../subworkflows/nf/vcf_input'
+include { VCF_STATS as VCF_STATS_BEFORE                           } from '../../subworkflows/vcfstats'
+include { VCF_STATS as VCF_STATS_AFTER                            } from '../../subworkflows/vcfstats'
+include { WGSELECT                                                } from '../../modules/wgselect'
+include { SNPEFF_DOWNLOAD                                         } from '../../modules/snpeff/download'
+include { BCFTOOLS_CONCAT_ALL                                     } from '../../subworkflows/bcftools/concat.all'
+include { MULTIQC as MQC1                                         } from '../../modules/multiqc'
+include { MULTIQC as MQC2                                         } from '../../modules/multiqc'
+include { JVARKIT_MULTIQCPOSTPROC                                 } from '../../modules/jvarkit/multiqcpostproc'
+include { JVARKIT_VCF_FLATTEN                                     } from '../../modules/jvarkit/vcfflatten'
+include { JVARKIT_VCFSTATS                                        } from '../../modules/jvarkit/vcfstats'
+include { BCFTOOLS_CONTRAST                                       } from '../../modules/bcftools/contrast'
+include { BCFTOOLS_QUERY as EXTRACT_TO_QQMAN                      } from '../../modules/bcftools/query'
+include { BCFTOOLS_QUERY as BCFTOOLS_GET_METHOD                   } from '../../modules/bcftools/query'
+include { QQMAN                                                   } from '../../modules/qqman'
+include { SPLIT_BED_PER_CHROMOSOME as SPLIT_BED_PER_CHROMOSOME1   } from '../../modules/bed/splitchr'
+include { JVARKIT_VCF_TO_INTERVALS                                } from '../../modules/jvarkit/vcf2intervals'
+include { LINUX_SPLIT as LINUX_SPLIT_FOR_BED                      } from '../../modules/utils/linuxsplit'
+
 
 workflow {
 	
@@ -164,27 +166,42 @@ workflow {
 	
 	vcf = VCF_INPUT.out.vcf
 		.map{meta,vcf,tbi->[meta.plus(id:vcf.toRealPath().toString().md5()),vcf,tbi]}
-		
 
-	VCF_TO_BED(vcf)
-	versions = versions.mix(VCF_INPUT.out.versions)
+	/** split each chromosome for each bed */
+	SPLIT_BED_PER_CHROMOSOME1(bed)
+	versions = versions.mix(SPLIT_BED_PER_CHROMOSOME1.out.versions)
 
-	vcf = VCF_TO_BED.out.bed
-		.splitCsv(header:false,sep:'\t')
-		.map{meta,row->[meta,row[0]]}
+	/* join each bed to the original vcf */
+	dispatch1_ch = SPLIT_BED_PER_CHROMOSOME1.out.beds
+		.flatMap{row->flatMapByIndex(row,1)}
+		.map{meta,bed->[meta.plus(id:makeKey(bed),bed)]}
+		.map{meta,bed->[meta,bed,bed]} //duplicated bed
+		.splitCsv(header:false,sep:'\t',limit:1) /* limit to one row per bed */
+		.map{meta,bed_line,bed->[meta.plus(contig:bed_line[0]),bed]}
 		.combine(vcf)
-		.filter{meta1,_contig,meta2,_vcf,_tbi->meta1.id==meta2.id}
-		.map{meta1,ctg,_meta2,vcffile,tbi->[meta1.plus(contig:ctg),vcffile,tbi]}
-		
+		.multiMap{meta1,bedfile,meta,vcffile,tbi->
+			bed: [meta1,bedfile]
+			vcf: [meta.plus(contig:meta1.contig),vcffile,tbi]
+		}
 	
-	SPLIT_N_VARIANTS( bed, vcf )
-	versions = versions.mix(VCF_INPUT.out.versions)
-
-	vcfs = SPLIT_N_VARIANTS.out.vcf.flatMap(row->flatMapByIndex(row,1))
-            .combine(SPLIT_N_VARIANTS.out.tbi.flatMap(row->flatMapByIndex(row,1)))
-            .filter{meta1,vcf,meta2,tbi->meta1.id==meta2.id && "${vcf.name}.tbi" == tbi.name}
-            .map{meta1,vcf,meta2,tbi->[meta1.plus(id:vcf.name.md5()),vcf,tbi]}
-			
+	/* take each vcf for each contig.bed and extract intervals as bed */
+	JVARKIT_VCF_TO_INTERVALS(
+		dispatch1_ch.bed,
+		dispatch1_ch.vcf
+		)
+	versions = versions.mix(JVARKIT_VCF_TO_INTERVALS.out.versions)
+	
+	/** one line per BED */
+	LINUX_SPLIT_FOR_BED(JVARKIT_VCF_TO_INTERVALS.out.bed)
+	versions = versions.mix(LINUX_SPLIT_FOR_BED.out.versions)
+	
+	/* join chunck of bed to it's original vcf */
+	vcfs = LINUX_SPLIT_FOR_BED.out.output
+		.flatMap{row->flatMapByIndex(row,1)}
+		.combine(vcf)
+		.filter{meta1,_bed,meta2,_vcf,_tbi->meta1.id==meta2.id}
+		.map{meta1,bed,meta,vcffile,tbi->[meta.plus(contig:meta1.contig),vcffile,tbi,bed]}
+	
 	
 	if(params.gnomad==null) {
 		gnomad_vcf = [[id:"nognomad"],[],[]]
@@ -257,24 +274,21 @@ workflow {
 		controls_ch,
 		alphamissense,
 		phyloPBigWig,
-		vcfs.map{meta,vcffile,tbi->[meta,vcffile,tbi,[]]}
+		vcfs
 		)
 	versions = versions.mix(WGSELECT.out.versions)
 
-	BCFTOOLS_CONCAT(
-		WGSELECT.out.vcf
-			.map{_meta,vcf,tbi->[vcf,tbi]}
-			.flatMap()
-			.collect()
-			.map{files->[[id:"wgselect"],files.sort()]}
+	BCFTOOLS_CONCAT_ALL(
+		metadata.plus(force_level2:true),
+		WGSELECT.out.vcf.map{meta,vcf,tbi->[meta.plus(id:"${parseBoolean(params.group_by_contig)?meta.contig:"wgselect")}"),vcf,tbi]}
 		)
-	versions = versions.mix(BCFTOOLS_CONCAT.out.versions)
+	versions = versions.mix(BCFTOOLS_CONCAT_ALL.out.versions)
 
 	/**
 	 * run BCFTOOLS_CONTRAST to get a quick burden
 	 */
 	if(params.cases!=null && params.controls!=null && parseBoolean(params.with_contrast)) {
-		JVARKIT_VCF_FLATTEN(BCFTOOLS_CONCAT.out.vcf.map{meta,vcf,_tbi->[meta,vcf]} )
+		JVARKIT_VCF_FLATTEN(BCFTOOLS_CONCAT_ALL.out.vcf.map{meta,vcf,_tbi->[meta,vcf]} )
 		versions = versions.mix(JVARKIT_VCF_FLATTEN.out.versions)
 
 		BCFTOOLS_CONTRAST(
@@ -328,7 +342,7 @@ workflow {
 		MAKE_PEDIGREE.out.pedigree.ifEmpty([[id:"nopedigree"],[]]),
 		MAKE_PEDIGREE.out.sample2pop.ifEmpty([[id:"nogroup2sample"],[]]),
 		bed,
-		BCFTOOLS_CONCAT.out.vcf
+		BCFTOOLS_CONCAT_ALL.out.vcf
 		)
 	versions = versions.mix(VCF_STATS_AFTER.out.versions)
 	multiqc = multiqc.mix(VCF_STATS_AFTER.out.multiqc)
@@ -336,7 +350,7 @@ workflow {
 	
 	JVARKIT_VCFSTATS(
 		MAKE_PEDIGREE.out.sample2pop.ifEmpty([[id:"nogroup2sample"],[]]),
-		BCFTOOLS_CONCAT.out.vcf
+		BCFTOOLS_CONCAT_ALL.out.vcf
 		)
 	versions = versions.mix(JVARKIT_VCFSTATS.out.versions)
 	multiqc = multiqc.mix(JVARKIT_VCFSTATS.out.json.flatMap{_meta,json->json}.map{json->[[id:"${json.name}"],json]})

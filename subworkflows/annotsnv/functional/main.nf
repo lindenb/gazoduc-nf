@@ -28,7 +28,7 @@ include { SNPEFF              } from '../../../subworkflows/snpeff'
 include { JVARKIT_VCFGNOMAD   } from '../../../modules/jvarkit/vcfgnomad'
 include { JVARKIT_VCFFILTERSO } from '../../../modules/jvarkit/vcffilterso'
 include { BCFTOOLS_NORM       } from '../../../modules/bcftools/norm'
-include { SIMPLE_VEP          } from '../../../modules/vep/simple'
+include { VEP                 } from '../../../subworkflows/vep'
 include { BCFTOOLS_BCSQ       } from '../../../modules/bcftools/bcsq'
 include { NF_FIRST            } from '../../../subworkflows/nf/first'
 
@@ -42,6 +42,10 @@ take:
     vep_directory // must be channel
     snpeff_directory
     gff3
+    gnomad // [meta,gnomad,tbi]
+    loeuf // for vep [meta,tabix,tbi]
+    spliceai_snv  // [meta,tabix,tbi]
+    spliceai_indel  // [meta,tabix,tbi]
     vcf
 main:
     versions = Channel.empty()
@@ -85,14 +89,20 @@ main:
         }
 
     if(metadata.with_vep ==null || parseBoolean(metadata.with_vep)) {
-        SIMPLE_VEP(
+        VEP(
+            metadata,
             fasta,
             fai,
+            dict,
             vep_directory,
+            gnomad,
+            loeuf,
+            spliceai_snv,
+            spliceai_indel,
             vcf
             )
-        versions = versions.mix(SIMPLE_VEP.out.versions)
-        vcf = SIMPLE_VEP.out.vcf
+        versions = versions.mix(VEP.out.versions)
+        vcf = VEP.out.vcf
         }
     
      if(metadata.with_filterso==null || parseBoolean(metadata.with_filterso)) {

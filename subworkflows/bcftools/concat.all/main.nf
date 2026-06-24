@@ -25,9 +25,10 @@ SOFTWARE.
 include {BCFTOOLS_CONCAT as BCFTOOLS_CONCAT_LEVEL1    } from '../../../modules/bcftools/concat3'
 include {BCFTOOLS_CONCAT as BCFTOOLS_CONCAT_LEVEL2    } from '../../../modules/bcftools/concat3'
 include { makeKey                                     } from '../../../modules/utils/functions.nf'
+include { parseBoolean                                } from '../../../modules/utils/functions.nf'
 
 List makeSQRT(def meta,def vcf_files) {
-        int n = (int)Math.ceil(Math.sqrt(vcf_files.size()));
+        int n = (int)java.lang.Math.ceil(Math.sqrt(vcf_files.size()));
         if(n<25) n=25;
 	//log.info("makeSQRT n=${n} for size=${vcf_files.size()}");
         def returnList = [];
@@ -53,12 +54,16 @@ List makeSQRT(def meta,def vcf_files) {
  */
 workflow BCFTOOLS_CONCAT_ALL {
 take:
-	metadata
+	metadata //  metadata.force_level2 == force second level concat . Needed if a publish directory is invoked for CONCAT_LEVEL2
 	vcfs //meta,vcf,tbi
 main:
 	versions = Channel.empty()
 	multiqc  = Channel.empty()
 	
+	if( metadata.force_level2 ==null) {
+		log.warn("BCFTOOLS_CONCAT_ALL metadata.force_level2 undefined")
+		}
+
 	leve1_ch = vcfs
 		.map{meta,vcf,tbi->[meta,[vcf,tbi]]}
 		.groupTuple()
@@ -77,14 +82,20 @@ main:
 	out_vcf = Channel.empty()
 
 	ch3 = ch2.branch{meta,array->
-		it_is_done : array.size()==1
+		it_is_done : array.size()==1 && (metadata.force_level2==null || !parseBoolean( metadata.force_level2)) //force level2 if level 2 contains a publishDir...
 		need_level2 : true
 		}
 	// add to vcf, those who just need level1
 	out_vcf = out_vcf.mix( ch3.it_is_done.map{meta,array->[meta.minus(save_id:meta.save_id),array[0][0],array[0][1]]})
 
 	//apply level 2
-	BCFTOOLS_CONCAT_LEVEL2(ch3.need_level2.map{meta,array->[meta.minus(save_id:meta.save_id), array.flatten().sort()]})
+	BCFTOOLS_CONCAT_LEVEL2(
+		ch3.need_level2
+			.map{meta,array->[
+					meta.minus(save_id:meta.save_id),
+					array.flatten().sort()
+				]}
+		)
 	versions = versions.mix(BCFTOOLS_CONCAT_LEVEL2.out.versions)
 	out_vcf = out_vcf.mix( BCFTOOLS_CONCAT_LEVEL2.out.vcf)
 

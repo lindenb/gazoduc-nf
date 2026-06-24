@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="VEP_INSTALL_PLUGINS">
+<description>Install plugins for VEP</description>
 <input>
 </input>
 <output>

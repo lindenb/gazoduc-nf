@@ -34,7 +34,7 @@ include {BEDTOOLS_INTERSECT       } from '../../modules/bedtools/intersect'
  * call jvarkit vcf2intervals for one or more vcf
  *
  */
-workflow VCF_TO_INTERVALS {
+workflow VCF_TO_INTERVALS_DEPRECATED {
 	take:
 		meta
 		vcf /* meta,vcf,idx*/

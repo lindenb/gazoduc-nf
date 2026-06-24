@@ -32,7 +32,7 @@ output:
 	tuple val(meta),path("*.plugins.dir"),emit:directory
 	path("versions.yml"),emit:versions
 script:
-	def plugins=task.ext.plugins?:""
+	def plugins=task.ext.plugins?:"${meta.plugins?:"SpliceAI,LOEUF,UTRAnnotator"}"
 	def prefix = task.ext.prefix?:"vep"
 """
 set -x

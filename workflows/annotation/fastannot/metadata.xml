@@ -55,6 +55,17 @@
             <type>boolean</type>
             <default>true</default>
         </param>
+        <param name="vep_plugins">
+            <description>VEP plugins to install</description>
+            <type>string</type>
+            <default>SpliceAI,LOEUF,UTRAnnotator</default>
+        </param>
+        <param name="with_loeuf">
+            <description>apply VEP/loeuf</description>
+            <type>boolean</type>
+            <default>true</default>
+        </param>
+
 
         <param name="with_snpeff">
             <description>Add SNPEFF annotations</description>

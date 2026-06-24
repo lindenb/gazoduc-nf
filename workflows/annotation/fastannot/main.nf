@@ -111,13 +111,46 @@ workflow  {
 			.flatMap{row->flatMapByIndex(row,1)}
 			.map{_meta,vcf->[[id:makeKey(vcf)],vcf]}
 
+		/**
+		 * setup spliceAI
+		 */
+		if(parseBoolean(params.with_spliceai)) {
+			spliceai_snv_ch   = [[id:"spliceaisnv"],file("${params.vep_spliceai_snv}"),file("${params.vep_spliceai_snv}.tbi")];
+			spliceai_indel_ch = [[id:"spliceaiindel"],file("${params.vep_spliceai_indel}"),file("${params.vep_spliceai_indel}.tbi")];
+			}
+		else
+			{
+			spliceai_snv_ch   = [[id:"nospliceaisnv"],[],[]];
+			spliceai_indel_ch = [[id:"nospliceaiindel"],[],[]];
+			}
 
+		/**
+		 * setup gnomad
+		 */		
+		if(parseBoolean(params.with_gnomad)) {
+			gnomad_ch = [[id:"gnomad"],file(params.gnomad),file(params.gnomad+".tbi")];
+			}
+		else 
+			{
+			gnomad_ch = [[id:"nognomad"],[],[]];
+			}
+		
+
+		/**
+		 * setup loeuf
+		 */				
+		loeuf_ch = [[id:"vep_loeuf"],(isBlank(params.vep_loeuf)?[]:file("${params.vep_loeuf}")),(isBlank(params.vep_loeuf)?[]:file("${params.vep_loeuf}.tbi"))];
+
+		/**
+		 * Call functional annotations
+		 */	
 		FUNCTIONAL_ANNOT_SNV(
 			metadata.plus(
 				with_vep: (params.vep_directory!=null && parseBoolean(params.with_vep)),
 				with_snpeff : (params.snpeff_database_directory!=null && parseBoolean(params.with_snpeff)),
 				with_bcftools_csq : (params.gff3!=null && parseBoolean(params.with_bcftools_csq)),
-				with_filterso : !isBlank(params.soacn)
+				with_filterso : !isBlank(params.soacn),
+				with_spliceai : parseBoolean(params.with_spliceai)
 				),
 			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
@@ -125,6 +158,10 @@ workflow  {
 			[[id:"vepdir"],(params.vep_directory==null?([]):file( params.vep_directory))],
 			Channel.of([[id:"snpeff"],(params.snpeff_database_directory==null?([]):file(params.snpeff_database_directory))]),
 			[[id:"gff3"],(params.gff3!=null?file(params.gff3):([])), (params.gff3!=null?file(params.gff3+".tbi"):([])) ],
+			gnomad_ch,
+			loeuf_ch,
+			spliceai_snv_ch,
+			spliceai_indel_ch,
 			vcf
 			)
 		vcf = FUNCTIONAL_ANNOT_SNV.out.vcf
@@ -133,7 +170,7 @@ workflow  {
 
 		if(!isBlank(params.gnomad) && parseBoolean(params.with_gnomad)) {
 			JVARKIT_VCFGNOMAD(
-				[[id:"gnomad"],file(params.gnomad),file(params.gnomad+".tbi")],
+				gnomad_ch,
 				vcf
 				)
 			versions = versions.mix(JVARKIT_VCFGNOMAD.out.versions)
@@ -187,7 +224,7 @@ workflow  {
 		if(parseBoolean(params.with_spliceai))  {
 			if(params.vep_spliceai_snv!=null) {
 				SPLICEAI_SNV(
-					[[id:"spliceaisnv"],file("${params.vep_spliceai_snv}"),file("${params.vep_spliceai_snv}.tbi")],
+					spliceai_snv_ch ,
 					vcf
 					)
 				vcf = SPLICEAI_SNV.out.vcf
@@ -195,7 +232,7 @@ workflow  {
 				}
 			if(params.vep_spliceai_indel!=null) {
 				SPLICEAI_INDEL(
-					[[id:"spliceaiindel"],file("${params.vep_spliceai_indel}"),file("${params.vep_spliceai_indel}.tbi")],
+					spliceai_indel_ch,
 					vcf
 					)
 				vcf = SPLICEAI_INDEL.out.vcf

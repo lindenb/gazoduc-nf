@@ -368,7 +368,33 @@ workflow {
 
 	PDF_NAVIGATION_INV(GHOSTSCRIPT_MERGE.out.pdf.map{m,pdf->pdf}.collect().map{L->[[id:"inversions"],L.sort()]})
 	versions = versions.mix(PDF_NAVIGATION_INV.out.versions)
+
+	README()
 }
+
+
+
+process README {
+label "process_single"
+conda "${moduleDir}/../../../conda/bioinfo.01.yml"
+afterScript "rm -rf TMP"
+output:
+	path("*.md"),emit:readme
+script:
+"""
+touch README.md
+
+cat << 'EOF' >> README.md
+
+input was : ${params.input}
+
+SV with a SVLEN   between  `${params.min_svlen} < SVLEN < ${param.max_svlen}` were kept. The othere were discarded.
+
+EOF
+
+
+"""
+}	
 
 
 process MAKE_SAMPLESHEET2 {
@@ -385,6 +411,9 @@ ${L.join("\n")}
 EOF
 """
 }
+
+
+
 
 process APPEND_GENE_NAME {
 label "process_single"
@@ -442,3 +471,4 @@ stub:
 touch versions.yml "${prefix}.synthese.bed"
 """
 }
+
