@@ -27,7 +27,7 @@ process JVARKIT_VCF_TO_INTERVALS {
 	label "process_single"
 	conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 	afterScript "rm -rf TMP"
-	tag "${meta.id}"
+	tag "${meta.id} ${optional_bed?" BED: ${optional_bed.name}":""}"
 	input:
 		tuple val(meta1),path(optional_bed)
 		tuple val(meta ),path(vcf),path(optional_idx)
@@ -39,7 +39,7 @@ process JVARKIT_VCF_TO_INTERVALS {
 		def prefix = task.ext.prefix?:"${meta.id}${optional_bed?:".${meta1.id}"}"
 		def awk_expr = task.ext.awk_expr?:"(1==1)"
 		def jvm = task.ext.jvm?:"-Djava.io.tmpdir=TMP -Xmx${task.memory.giga}G"
-		def jvarkit = "java ${jvm}  -jar \${HOME}/jvarkit.jar"
+		def jvarkit = "java ${jvm} -jar \${HOME}/jvarkit.jar"
 		def args1 = task.ext.args1?:""
 		def args2 = task.ext.args2?:""
 		
@@ -50,7 +50,7 @@ process JVARKIT_VCF_TO_INTERVALS {
 	bcftools view -G --threads ${cpu2} ${args1} ${optional_bed?"--regions-file \"${optional_bed.name}\"":""} "${vcf}" |\\
   	${jvarkit} vcf2intervals --bed  ${args2} > TMP/jeter.bed
 
-	if test-s TMP/jeter.bed
+	if test -s TMP/jeter.bed
 	then
 
 		awk  -F '\t' '${awk_expr} {printf("%s\t%s\t%s\\n",\$1,\$2,\$3);}'  TMP/jeter.bed |\\

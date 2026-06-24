@@ -40,7 +40,7 @@ include { VCF_STATS as VCF_STATS_BEFORE                           } from '../../
 include { VCF_STATS as VCF_STATS_AFTER                            } from '../../subworkflows/vcfstats'
 include { WGSELECT                                                } from '../../modules/wgselect'
 include { SNPEFF_DOWNLOAD                                         } from '../../modules/snpeff/download'
-include { BCFTOOLS_CONCAT_ALL                                     } from '../../subworkflows/bcftools/concat.all'
+include { BCFTOOLS_CONCAT_NAIVE                                   } from '../../modules/bcftools/concat.naive'
 include { MULTIQC as MQC1                                         } from '../../modules/multiqc'
 include { MULTIQC as MQC2                                         } from '../../modules/multiqc'
 include { JVARKIT_MULTIQCPOSTPROC                                 } from '../../modules/jvarkit/multiqcpostproc'
@@ -60,7 +60,8 @@ workflow {
 	if( params.help ) {
 		log.info(paramsHelp())
 		exit 0
-		}  else {
+		} 
+	else {
 		// Print summary of supplied parameters
 		log.info paramsSummaryLog(workflow)
 		}
@@ -163,9 +164,10 @@ workflow {
 		unique : false
 		]))
 	versions = versions.mix(VCF_INPUT.out.versions)
-	
+
+
 	vcf = VCF_INPUT.out.vcf
-		.map{meta,vcf,tbi->[meta.plus(id:vcf.toRealPath().toString().md5()),vcf,tbi]}
+		.map{meta,vcf,tbi->[meta.plus(id:makeKey(vcf)),vcf,tbi]}
 
 	/** split each chromosome for each bed */
 	SPLIT_BED_PER_CHROMOSOME1(bed)
@@ -174,23 +176,23 @@ workflow {
 	/* join each bed to the original vcf */
 	dispatch1_ch = SPLIT_BED_PER_CHROMOSOME1.out.beds
 		.flatMap{row->flatMapByIndex(row,1)}
-		.map{meta,bed->[meta.plus(id:makeKey(bed),bed)]}
-		.map{meta,bed->[meta,bed,bed]} //duplicated bed
-		.splitCsv(header:false,sep:'\t',limit:1) /* limit to one row per bed */
-		.map{meta,bed_line,bed->[meta.plus(contig:bed_line[0]),bed]}
+		.map{meta,bed->[meta.plus([id:makeKey(bed)]),bed]}
+		.map{meta,bed->[meta,bed,bed]} //duplicated bed to save chromosome in splitCsv
+		.splitCsv(header:false,sep:'\t',limit:1) // limit to one row per bed 
+		.map{meta,bed_line,bed->[meta.plus([contig:bed_line[0]]),bed]}
 		.combine(vcf)
 		.multiMap{meta1,bedfile,meta,vcffile,tbi->
 			bed: [meta1,bedfile]
-			vcf: [meta.plus(contig:meta1.contig),vcffile,tbi]
+			vcf: [meta.plus([contig:meta1.contig]),vcffile,tbi]
 		}
-	
+
 	/* take each vcf for each contig.bed and extract intervals as bed */
 	JVARKIT_VCF_TO_INTERVALS(
 		dispatch1_ch.bed,
 		dispatch1_ch.vcf
 		)
 	versions = versions.mix(JVARKIT_VCF_TO_INTERVALS.out.versions)
-	
+
 	/** one line per BED */
 	LINUX_SPLIT_FOR_BED(JVARKIT_VCF_TO_INTERVALS.out.bed)
 	versions = versions.mix(LINUX_SPLIT_FOR_BED.out.versions)
@@ -200,9 +202,9 @@ workflow {
 		.flatMap{row->flatMapByIndex(row,1)}
 		.combine(vcf)
 		.filter{meta1,_bed,meta2,_vcf,_tbi->meta1.id==meta2.id}
-		.map{meta1,bed,meta,vcffile,tbi->[meta.plus(contig:meta1.contig),vcffile,tbi,bed]}
+		.map{meta1,bed,meta,vcffile,tbi->[meta.plus(contig:meta1.contig,id:makeKey([vcffile,bed])),vcffile,tbi,bed]}
 	
-	
+
 	if(params.gnomad==null) {
 		gnomad_vcf = [[id:"nognomad"],[],[]]
 		}
@@ -278,17 +280,34 @@ workflow {
 		)
 	versions = versions.mix(WGSELECT.out.versions)
 
-	BCFTOOLS_CONCAT_ALL(
-		metadata.plus(force_level2:true),
-		WGSELECT.out.vcf.map{meta,vcf,tbi->[meta.plus(id:"${parseBoolean(params.group_by_contig)?meta.contig:"wgselect")}"),vcf,tbi]}
+
+	vcfs = WGSELECT.out.vcf
+	
+	if(parseBoolean(params.group_by_contig)) {
+		vcfs = vcfs.map{meta,vcf,tbi->[ [id:"${meta.contig}"],vcf,tbi]}
+		}
+	else
+		{
+		vcfs = vcfs.map{meta,vcf,tbi->[[id:"wgselect"],vcf,tbi]}
+		}
+
+	
+	BCFTOOLS_CONCAT_NAIVE(
+		vcfs
+			.map{meta,vcf,tbi->[meta,[vcf,tbi]]}
+			.groupTuple()
+			.map{meta,array->[meta,array.flatten().sort()]}
 		)
-	versions = versions.mix(BCFTOOLS_CONCAT_ALL.out.versions)
+	versions = versions.mix(BCFTOOLS_CONCAT_NAIVE.out.versions)
+	
+	vcfs = BCFTOOLS_CONCAT_NAIVE.out.vcf.mix(BCFTOOLS_CONCAT_NAIVE.out.bcf).view()
+
 
 	/**
 	 * run BCFTOOLS_CONTRAST to get a quick burden
 	 */
 	if(params.cases!=null && params.controls!=null && parseBoolean(params.with_contrast)) {
-		JVARKIT_VCF_FLATTEN(BCFTOOLS_CONCAT_ALL.out.vcf.map{meta,vcf,_tbi->[meta,vcf]} )
+		JVARKIT_VCF_FLATTEN(vcfs.map{meta,vcf,_tbi->[meta,vcf]} )
 		versions = versions.mix(JVARKIT_VCF_FLATTEN.out.versions)
 
 		BCFTOOLS_CONTRAST(
@@ -321,7 +340,6 @@ workflow {
 		}
 
 	
-
 	def gtf    = [[id:"gtf"], file(params.gtf), file(params.gtf+".tbi") ]
 	def gff3    = [[id:"gff3"], file(params.gff3), file(params.gff3+".tbi") ]
 
@@ -342,7 +360,7 @@ workflow {
 		MAKE_PEDIGREE.out.pedigree.ifEmpty([[id:"nopedigree"],[]]),
 		MAKE_PEDIGREE.out.sample2pop.ifEmpty([[id:"nogroup2sample"],[]]),
 		bed,
-		BCFTOOLS_CONCAT_ALL.out.vcf
+		vcfs
 		)
 	versions = versions.mix(VCF_STATS_AFTER.out.versions)
 	multiqc = multiqc.mix(VCF_STATS_AFTER.out.multiqc)
@@ -350,7 +368,7 @@ workflow {
 	
 	JVARKIT_VCFSTATS(
 		MAKE_PEDIGREE.out.sample2pop.ifEmpty([[id:"nogroup2sample"],[]]),
-		BCFTOOLS_CONCAT_ALL.out.vcf
+		vcfs
 		)
 	versions = versions.mix(JVARKIT_VCFSTATS.out.versions)
 	multiqc = multiqc.mix(JVARKIT_VCFSTATS.out.json.flatMap{_meta,json->json}.map{json->[[id:"${json.name}"],json]})
@@ -370,22 +388,6 @@ workflow {
 		[[id:"no_mqc_config"],[]],
 		JVARKIT_MULTIQCPOSTPROC.out.json.map{_meta,f->f}.collect().map{files->[metadata.plus(id:"perpop"),files.sort()]}
 		)
-
-	//VCF_TO_BED.out.bed.
-	
-	/*
-	WGSELECT_02(
-		metadata,
-		PREPARE_ONE_REFERENCE.out.fasta,
-		PREPARE_ONE_REFERENCE.out.fai,
-		PREPARE_ONE_REFERENCE.out.dict,
-		Channel.fromPath(params.vcf),
-		file(params.samples),
-		file(params.bed)
-		)
-	versions = versions.mix(WGSELECT_02.out.versions)
-	multiqc = versions.mix(WGSELECT_02.out.multiqc)
-	*/
 	}
 
 process MAKE_PEDIGREE {

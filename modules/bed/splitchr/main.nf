@@ -36,6 +36,7 @@ output:
 script:
     def prefix = task.ext.prefix?:"${meta.id}.percontig"
     def with_bgzip = task.ext.with_bgzip?:false
+    def awk_expr = task.ext.awk_expr?:"(1==1)"
 """
 mkdir -p TMP
 
@@ -47,7 +48,7 @@ ${bed.endsWith(".gz")?"gunzip -c":"cat"} "${bed}" |\\
 		PREV = "";
 		OFS = "\t";
 		}
-	{
+	(${awk_expr}) {
 	C=\$1;
 	if(PREV != C) {
 		if(PREV!="") close(f);

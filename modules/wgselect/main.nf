@@ -339,8 +339,14 @@ touch TMP/variant_list.txt
 	# low or high DP
 
 cat << __EOF__ > TMP/jeter.code
-final double dp= variant.getGenotypes().stream().filter(G->G.isCalled() && G.hasDP()).mapToInt(G->G.getDP()).average().orElse(${minDP});
-return dp>=${minDP} && dp<=${maxDP};'
+final double dp= variant.getGenotypes()
+	.stream().
+	filter(G->G.isCalled() && G.hasDP())
+	.mapToInt(G->G.getDP())
+	.average()
+	.orElse(${minDP});
+
+return dp>=${minDP} && dp<=${maxDP};
 __EOF__
 
 	${jvarkit} vcffilterjdk --nocode  -f TMP/jeter.code  TMP/jeter1.vcf > TMP/jeter2.vcf
@@ -434,7 +440,7 @@ __EOF__
 		if ${phyloP_treshold >= 0}
 		then
 			${jvarkit} vcffilterjdk --nocode   \\
-					-e 'final String tag= "PHYLOP"; return !variant.hasAttribute(tag) ||  (variant.getAttributeAsDouble(tag,0.0)> ${${phyloP_treshold} );' TMP/jeter1.vcf > TMP/jeter2.vcf
+					-e 'final String tag= "PHYLOP"; return !variant.hasAttribute(tag) ||  (variant.getAttributeAsDouble(tag,0.0)> ${phyloP_treshold} ;' TMP/jeter1.vcf > TMP/jeter2.vcf
 			countIt "PHYLOP" TMP/jeter1.vcf TMP/jeter2.vcf
 			mv TMP/jeter2.vcf TMP/jeter1.vcf
 		fi
@@ -480,8 +486,7 @@ __EOF__
 
 	   	 # snpeff
 		 snpEff ${jvm}  eff -dataDir "\${PWD}/${snpEffDir}" \\
-			${bed?"-interval \"${bed}\"":""} \\
-				-nodownload -noNextProt -noMotif -noInteraction -noLog -noStats -chr chr -i vcf -o vcf `cat ${snpeff_dbname}`  TMP/jeter1.vcf > TMP/jeter2.vcf
+			-nodownload -noNextProt -noMotif -noInteraction -noLog -noStats -chr chr -i vcf -o vcf `cat ${snpeff_dbname}`  TMP/jeter1.vcf > TMP/jeter2.vcf
 	         mv TMP/jeter2.vcf TMP/jeter1.vcf
 
 	    fi
