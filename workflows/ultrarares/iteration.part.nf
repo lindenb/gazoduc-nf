@@ -22,19 +22,19 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include {GATK_BAM2VCF                      } from '../../modules/gatk/bam2vcf'
-include {JVARKIT_VCFGNOMAD                 } from '../../modules/jvarkit/vcfgnomad'
-include {JVARKIT_VCFFILTERJDK              } from '../../modules/jvarkit/vcffilterjdk'
-include {SNPEFF_APPLY                      } from '../../modules/snpeff/apply'
-include { BCFTOOLS_NORM                    } from '../../modules/bcftools/norm'
-include { BCFTOOLS_SORT                    } from '../../modules/bcftools/sort'
-include { BCFTOOLS_INDEX                   } from '../../modules/bcftools/index'
-include { BCFTOOLS_CONCAT                  } from '../../modules/bcftools/concat3'
-include { VCF_TO_BED                       } from '../../modules/bcftools/vcf2bed2'
-include { BED_CLUSTER                      } from '../../modules/jvarkit/bedcluster'
-include { BEDTOOLS_SLOP                    } from '../../modules/bedtools/slop'
-include { BEDTOOLS_MERGE as BEDTOOLS_MERGE1} from '../../modules/bedtools/merge'
-include { BEDTOOLS_MERGE as BEDTOOLS_MERGE2} from '../../modules/bedtools/merge'
+include {GATK_BAM2VCF_MAKE as ANY_ITER_GATK_BAM2VCF_MAKE  } from '../../modules/gatk/bam2vcf.make'
+include {JVARKIT_VCFGNOMAD                     } from '../../modules/jvarkit/vcfgnomad'
+include {JVARKIT_VCFFILTERJDK                  } from '../../modules/jvarkit/vcffilterjdk'
+include {SNPEFF_APPLY                          } from '../../modules/snpeff/apply'
+include { BCFTOOLS_NORM                        } from '../../modules/bcftools/norm'
+include { BCFTOOLS_SORT                        } from '../../modules/bcftools/sort'
+include { BCFTOOLS_INDEX                       } from '../../modules/bcftools/index'
+include { BCFTOOLS_CONCAT                      } from '../../modules/bcftools/concat3'
+include { VCF_TO_BED                           } from '../../modules/bcftools/vcf2bed2'
+include { BED_CLUSTER                          } from '../../modules/jvarkit/bedcluster'
+include { BEDTOOLS_SLOP                        } from '../../modules/bedtools/slop'
+include { BEDTOOLS_MERGE as BEDTOOLS_MERGE1    } from '../../modules/bedtools/merge'
+include { BEDTOOLS_MERGE as BEDTOOLS_MERGE2    } from '../../modules/bedtools/merge'
 include { parseBoolean                         } from '../../modules/utils/functions.nf'
 include { BCFTOOLS_ANNOTATE_TABIX as AM_ANNOT  } from '../../modules/bcftools/annotate.tabix'
 include { ECHO as ECHO_AM_COLUMNS              } from '../../modules/utils/echo'
@@ -60,7 +60,7 @@ main:
 	versions = Channel.empty()
 	multiqc = Channel.empty()
 
-	GATK_BAM2VCF(
+	ANY_ITER_GATK_BAM2VCF_MAKE(
 		fasta,
 		fai,
 		dict,
@@ -70,8 +70,8 @@ main:
 		bam_files.combine(bed_in)
 			.map{meta1,hts_files,_meta2,bed->[meta1.plus(id:bed.baseName),hts_files,bed]}
 		)
-	versions = versions.mix(GATK_BAM2VCF.out.versions)
-	vcfs = GATK_BAM2VCF.out.vcf.map{meta,vcf,tbi,bed->[meta,vcf]}
+	versions = versions.mix(ANY_ITER_GATK_BAM2VCF_MAKE.out.versions)
+	vcfs = ANY_ITER_GATK_BAM2VCF_MAKE.out.vcf.map{meta,vcf,tbi,bed->[meta,vcf]}
 
         if(metadata.with_norm==null || parseBoolean(metadata.with_norm)) {
 		BCFTOOLS_NORM(

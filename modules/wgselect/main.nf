@@ -58,13 +58,13 @@ script:
 	def polyx = ((task.ext.polyx?:10) as int)
 	def gnomadPop = (task.ext.gnomadPop?:"AF_nfe")
 	def gnomadAF = ((task.ext.gnomadAF?:0.01) as double)
-	def soacn = (task.ext.soacn?: "SO:0001629,SO:0001818")
+	def soacn = (task.ext.soacn?: "") // please setup in config like SO:0001629,SO:0001818
 	def exclude_soacn = task.ext.exclude_soacn?:""
 	def inverse_so = parseBoolean(task.ext.inverse_so?:false)
 	def f_missing = (task.ext.f_missing?:0.01) as double
 	
 	def with_homvar = (task.ext.with_homvar?:true) as boolean
-	def maxmaf = ((task.ext.max_maf?:0.1) as double)
+	def max_maf = ((task.ext.max_maf?:0.1) as double)
 	def fisherh = ((task.ext.fisherh?:0.05) as double)
 	def minDP= ((task.ext.minDP?:20) as int)
 	def maxDP= ((task.ext.maxDP?:100) as int)
@@ -316,9 +316,9 @@ touch TMP/variant_list.txt
 
 	# test MAF
 	
-	if ${maxmaf>=0} && test -s TMP/pedigree.ped ; then
+	if ${max_maf>=0} && test -s TMP/pedigree.ped ; then
 		${jvarkit} vcfburdenmaf \
-			--pedigree TMP/pedigree.ped --prefix "" --min-maf 0  --max-maf "${maxmaf}"  TMP/jeter1.vcf   > TMP/jeter2.vcf
+			--pedigree TMP/pedigree.ped --prefix "" --min-maf 0  --max-maf "${max_maf}"  TMP/jeter1.vcf   > TMP/jeter2.vcf
 		countIt "MAF" TMP/jeter1.vcf TMP/jeter2.vcf
 		mv TMP/jeter2.vcf TMP/jeter1.vcf
 

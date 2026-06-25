@@ -98,6 +98,10 @@ List fractionate(List Lsrc,int count) {
 		}
 	}
 
+def has_step(def steps,def search) {
+	if(steps.trim().isEmpty()) return true;
+	return steps.split("[,]").contains(search);
+	}
 
 workflow {
 	if(!workflow.stubRun) {
@@ -371,99 +375,112 @@ workflow {
 		phylop_ch = [[id:"no_phyloPBigWig"],[]]
 		}
 
+	iter_out = bed
 
-	ITER_10(
-		metadata.plus([id:"list10"]).plus(other_params),
-		PREPARE_ONE_REFERENCE.out.fasta,
-		PREPARE_ONE_REFERENCE.out.fai,
-		PREPARE_ONE_REFERENCE.out.dict,
-		all_references.first(),
-		SNPEFF_DOWNLOAD.out.database,
-		pedigree_ch,
-		GNOMAD_INPUT.out.vcf.first(),
-		jvarkit_filter,
-		alpha_missense,
-		phylop_ch,
-		bed,
-		bams_list10
-		)
-	versions = versions.mix(ITER_10.out.versions)
-	multiqc = multiqc.mix(ITER_10.out.multiqc)
+	if(has_step(params.steps,"10")) {
+		ITER_10(
+			metadata.plus([id:"list10"]).plus(other_params),
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+			PREPARE_ONE_REFERENCE.out.dict,
+			all_references.first(),
+			SNPEFF_DOWNLOAD.out.database,
+			pedigree_ch,
+			GNOMAD_INPUT.out.vcf.first(),
+			jvarkit_filter,
+			alpha_missense,
+			phylop_ch,
+			iter_out,
+			bams_list10
+			)
+		versions = versions.mix(ITER_10.out.versions)
+		multiqc = multiqc.mix(ITER_10.out.multiqc)
+		iter_out = ITER_10.out.bed
+		}
 
+	if(has_step(params.steps,"100")) {
+		ITER_100(
+			metadata.plus([id:"list100"]).plus(other_params),
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+			PREPARE_ONE_REFERENCE.out.dict,
+			all_references,
+			SNPEFF_DOWNLOAD.out.database,
+			pedigree_ch,
+			GNOMAD_INPUT.out.vcf.first(),
+			jvarkit_filter,
+			alpha_missense,
+			phylop_ch,
+			iter_out,
+			bams_list100
+			)
+		versions = versions.mix(ITER_100.out.versions)
+		multiqc = multiqc.mix(ITER_100.out.multiqc)
+		iter_out = ITER_100.out.bed
+		}
 
+	if(has_step(params.steps,"250")) {
+		ITER_250(
+			metadata.plus([id:"list250"]).plus(other_params),
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+			PREPARE_ONE_REFERENCE.out.dict,
+			all_references,
+			SNPEFF_DOWNLOAD.out.database,
+			pedigree_ch,
+			GNOMAD_INPUT.out.vcf.first(),
+			jvarkit_filter,
+			alpha_missense,
+			phylop_ch,
+			iter_out,
+			bams_list250
+			)
+		versions = versions.mix(ITER_250.out.versions)
+		multiqc = multiqc.mix(ITER_250.out.multiqc)
+		iter_out = ITER_250.out.bed
+		}
 
-	ITER_100(
-		metadata.plus([id:"list100"]).plus(other_params),
-		PREPARE_ONE_REFERENCE.out.fasta,
-		PREPARE_ONE_REFERENCE.out.fai,
-		PREPARE_ONE_REFERENCE.out.dict,
-		all_references,
-		SNPEFF_DOWNLOAD.out.database,
-		pedigree_ch,
-		GNOMAD_INPUT.out.vcf.first(),
-		jvarkit_filter,
-		alpha_missense,
-		phylop_ch,
-		ITER_10.out.bed,
-		bams_list100
-		)
-	versions = versions.mix(ITER_100.out.versions)
-	multiqc = multiqc.mix(ITER_100.out.multiqc)
+	if(has_step(params.steps,"500")) {
+		ITER_500(
+			metadata.plus([id:"list500"]).plus(other_params),
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+			PREPARE_ONE_REFERENCE.out.dict,
+			all_references,
+			SNPEFF_DOWNLOAD.out.database,
+			pedigree_ch,
+			GNOMAD_INPUT.out.vcf.first(),
+			jvarkit_filter,
+			alpha_missense,
+			phylop_ch,
+			iter_out,
+			bams_list500
+			)
+		versions = versions.mix(ITER_500.out.versions)
+		multiqc = multiqc.mix(ITER_500.out.multiqc)
+		iter_out = ITER_500.out.bed
+		}
 
-	ITER_250(
-		metadata.plus([id:"list250"]).plus(other_params),
-		PREPARE_ONE_REFERENCE.out.fasta,
-		PREPARE_ONE_REFERENCE.out.fai,
-		PREPARE_ONE_REFERENCE.out.dict,
-		all_references,
-		SNPEFF_DOWNLOAD.out.database,
-		pedigree_ch,
-		GNOMAD_INPUT.out.vcf.first(),
-		jvarkit_filter,
-		alpha_missense,
-		phylop_ch,
-		ITER_100.out.bed,
-		bams_list250
-		)
-	versions = versions.mix(ITER_250.out.versions)
-	multiqc = multiqc.mix(ITER_250.out.multiqc)
-
-
-	ITER_500(
-		metadata.plus([id:"list500"]).plus(other_params),
-		PREPARE_ONE_REFERENCE.out.fasta,
-		PREPARE_ONE_REFERENCE.out.fai,
-		PREPARE_ONE_REFERENCE.out.dict,
-		all_references,
-		SNPEFF_DOWNLOAD.out.database,
-		pedigree_ch,
-		GNOMAD_INPUT.out.vcf.first(),
-		jvarkit_filter,
-		alpha_missense,
-		phylop_ch,
-		ITER_250.out.bed,
-		bams_list500
-		)
-	versions = versions.mix(ITER_500.out.versions)
-	multiqc = multiqc.mix(ITER_500.out.multiqc)
-
-	ITER_1000(
-		metadata.plus([id:"list1000"]).plus(other_params),
-		PREPARE_ONE_REFERENCE.out.fasta,
-		PREPARE_ONE_REFERENCE.out.fai,
-		PREPARE_ONE_REFERENCE.out.dict,
-		all_references,
-		SNPEFF_DOWNLOAD.out.database,
-		pedigree_ch,
-		GNOMAD_INPUT.out.vcf.first(),
-		jvarkit_filter,
-		alpha_missense,
-		phylop_ch,
-		ITER_500.out.bed,
-		bams_list1000
-		)
-	versions = versions.mix(ITER_1000.out.versions)
-	multiqc = multiqc.mix(ITER_1000.out.multiqc)
+	if(has_step(params.steps,"1000")) {
+		ITER_1000(
+			metadata.plus([id:"list1000"]).plus(other_params),
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+			PREPARE_ONE_REFERENCE.out.dict,
+			all_references,
+			SNPEFF_DOWNLOAD.out.database,
+			pedigree_ch,
+			GNOMAD_INPUT.out.vcf.first(),
+			jvarkit_filter,
+			alpha_missense,
+			phylop_ch,
+			iter_out,
+			bams_list1000
+			)
+		versions = versions.mix(ITER_1000.out.versions)
+		multiqc = multiqc.mix(ITER_1000.out.multiqc)
+		iter_out = ITER_1000.out.bed
+		}
 
 	ITER_ALL(
 		metadata.plus([id:"list_all"]).plus(other_params),
@@ -477,7 +494,7 @@ workflow {
 		jvarkit_filter,
 		alpha_missense,
 		phylop_ch,
-		ITER_1000.out.bed,
+		iter_out,
 		bams_listALL
 		)
 	versions = versions.mix(ITER_ALL.out.versions)
@@ -598,13 +615,19 @@ __EOF__
 
 fi
 
+cat << '__EOF__' >> README.md
+variants are filtered using gnomad "${params.gnomad}" and <code>jvarkit/vcfgnomad<code>.
+
+Gnomad Population: <b>${params.gnomad_af_population}</b>
+Gnomad Frequency: <b>${params.gnomad_af}</b>
+__EOF__
 
 
 cat << '__EOF__' >> README.md
 
 # Output
 
-  - <code>*.list_all.genes.bed</code> contient la list des genes trouves.
+  - <code>*.list_all.genes.bed</code> contient la liste des genes trouves.
   - <code>*.list_all.sort.vcf.gz</code> les variants trouves, sous forme de fichier VCF
   - <code>*.list_all.table.html</code> les variants trouvés, sous forme de table html à ouvrir dans un navigateur web
   - <code>*.list_all.table.txt</code> les variants trouvés, sous forme de table en texte.

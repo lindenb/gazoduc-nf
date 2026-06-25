@@ -5,6 +5,28 @@
     <section name="Input">
       <param name="fasta" type="path">
       </param>
+
+     <param name="gnomad_af_population" type="string">
+        <description>AF population observed for jvarkit vcfgnomad</description>
+        <default>AF_nfe</default>
+      </param>
+
+      <param name="gnomad_af" type="double">
+        <description>AF observed for jvarkit vcfgnomad</description>
+        <default>1E-10</default>
+      </param>
+
+      <param name="cpus_for_haplotypecaller" type="int">
+        <description>number of CPUS for make -j x for GATK HaplotypeCaller</description>
+        <default>10</default>
+      </param>
+
+
+     <param name="steps" type="string">
+        <description>the name of the iterations to perform.</description>
+        <default>10,100,250,500,1000</default>
+      </param>
+
     </section>
   </params>
 

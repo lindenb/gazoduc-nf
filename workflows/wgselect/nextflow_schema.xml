@@ -36,10 +36,12 @@
             <type>boolean</type>
             <default>false</default>
         </param>
-
-
-
         
+         <param name="soacn">
+            <description>if not blank, use jvarkit/filterso to filter the variant with those sequence ontology terms</description>
+            <type>string</type>
+            <default>SO:0001629,SO:0001818</default>
+        </param>
 
     </section>
 </params>

@@ -86,6 +86,7 @@ do
      -I "\${BAM}" \\
      -ERC GVCF \\
      ${args1} \\
+	 --native-pair-hmm-threads ${task.cpus} \\
      -G StandardAnnotation -G AS_StandardAnnotation -G StandardHCAnnotation \\
      -O "TMP/jeter.\${i}.g.vcf.gz"
 

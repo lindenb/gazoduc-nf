@@ -1,0 +1,59 @@
+SHELL=/bin/bash
+REF=_reference.fa
+MEMORY_PER_TASK?=50m
+JVM?=-XX:-UsePerfData -Xmx$(MEMORY_PER_TASK) -DGATK_STACKTRACE_ON_USER_EXCEPTION=true
+BED?=undefined
+ARGS1?=-G StandardAnnotation -G AS_StandardAnnotation -G StandardHCAnnotation
+ARGS2=
+CPUS?=1
+.PHONY=all all2 clean
+
+
+# 1 : sample name
+# 2 : bam 
+# 3 : fasta
+
+define run
+
+TMP/$(1).g.vcf.gz : $(2) $(REF) $$(addsuffix .fai,$(REF)) $$(addsuffix .dict,$$(basename $(REF))) TMP/$(1).bed
+	mkdir -p TMP/$(1)/TMP
+	gatk --java-options  "-Djava.io.tmpdir=TMP/$(1)/TMP $(JVM)"  \
+			HaplotypeCaller \
+			-ERC GVCF \
+			-R "$(3)" \
+			-L TMP/$(1).bed \
+			-I $$< \
+			 --native-pair-hmm-threads $(CPUS) \
+			$(ARGS1) $(ARGS2) \
+			-O "TMP/$(1)/jeter.g.vcf.gz"
+	if ! cmp "$$(addsuffix .fai,$(REF))" "$$(addsuffix .fai,$(3))" ; \
+	then \
+		jvarkit -Djava.io.tmpdir=TMP/$(1)/TMP $(JVM) vcfsetdict \
+					-n SKIP \
+					-R "$(REF)" \
+					"TMP/$(1)/jeter.g.vcf.gz" > TMP/$(1)/jeter2.vcf && \
+		bcftools sort  -T TMP/sort  --max-mem "$(MEMORY_PER_TASK)" -O z -o "TMP/$(1)/jeter.g.vcf.gz" TMP/$(1)/jeter2.vcf && \
+		bcftools index --threads $(CPUS) --force --tbi "TMP/$(1)/jeter.g.vcf.gz" ; \
+	fi
+	mv -v "TMP/$(1)/jeter.g.vcf.gz" $$@
+	mv -v "TMP/$(1)/jeter.g.vcf.gz.tbi" $$(addsuffix .tbi,$$@)
+
+TMP/$(1).bed: $(BED) $(3) $$(addsuffix .fai,$(3))
+	# no the same reference ? change the BED according to chr notation
+	if cmp "$$(addsuffix .fai,$(REF))" "$$(addsuffix .fai,$(3))"; \
+	then \
+		cp -v "$(BED)" $$@ ;\
+	else \
+		jvarkit $(JVM) -Djava.io.tmpdir=TMP/$(1)/TMP bedrenamechr \
+			-f "$$(addsuffix .fai,$(3))" --column 1 --convert SKIP "$(BED)" > $$@ ;\
+		if ! test -s $$@ ;\
+		then \
+			awk -F '\t' '{printf("%s\t0\t1\\n",\$1);}' "$$(addsuffix .fai,$(REF))" | tail -n 1 > $$@ ;\
+		fi ;\
+	fi
+	test -s $$@
+
+endef
+
+all: TMP/gvcfs.list
+
