@@ -31,7 +31,8 @@ include { parseBoolean                                            } from '../../
 include { flatMapByIndex                                          } from '../../modules/utils/functions.nf'
 include { makeKey                                                 } from '../../modules/utils/functions.nf'
 include { PREPARE_ONE_REFERENCE                                   } from '../../subworkflows/samtools/prepare.one.ref'
-include { BEDTOOLS_INTERSECT                                      } from '../../modules/bedtools/intersect' 
+include { BEDTOOLS_INTERSECT as BEDTOOLS_INTERSECT1               } from '../../modules/bedtools/intersect' 
+include { BEDTOOLS_INTERSECT as BEDTOOLS_INTERSECT2               } from '../../modules/bedtools/intersect' 
 include { PREPARE_USER_BED                                        } from '../../subworkflows/bedtools/prepare.user.bed'
 include { ENCODE_BLACKLIST                                        } from '../../modules/encode/blacklist' 
 include { BEDTOOLS_SUBTRACT                                       } from '../../modules/bedtools/subtract' 
@@ -117,11 +118,11 @@ workflow {
 	*
 	*/
 	if(params.bed==null) {
-		bed = PREPARE_ONE_REFERENCE.out.scatter_bed
+		bed_input_ch = PREPARE_ONE_REFERENCE.out.scatter_bed
 		}
 	else
 		{
-		BEDTOOLS_INTERSECT(
+		BEDTOOLS_INTERSECT1(
 			PREPARE_ONE_REFERENCE.out.fai,
 			 Channel.of(params.bed)
 			 	.map{bed->file(bed)}
@@ -129,10 +130,11 @@ workflow {
 				.combine(PREPARE_ONE_REFERENCE.out.scatter_bed)
 				.map{meta1,bed1,meta2,bed2->[meta1,bed1,bed2]}
 			)
-		versions = versions.mix(BEDTOOLS_INTERSECT.out.versions)
-		bed = BEDTOOLS_INTERSECT.out.bed
+		versions = versions.mix(BEDTOOLS_INTERSECT1.out.versions)
+		bed_input_ch = BEDTOOLS_INTERSECT1.out.bed
 		}
-	bed = bed.first()
+	bed_input0_ch = bed_input_ch.first()
+	bed_input_ch = bed_input0_ch
 	
 	black_list_bed_ch = [[id:"noblacklist"],[]]
 	if(parseBoolean(params.with_encode_blacklist)) {
@@ -145,9 +147,9 @@ workflow {
 		versions = versions.mix(ENCODE_BLACKLIST.out.versions)
 		black_list_bed_ch = ENCODE_BLACKLIST.out.bed
 		
-		BEDTOOLS_SUBTRACT(bed.combine(ENCODE_BLACKLIST.out.bed).map{meta1,bed1,_meta2,bed2->[meta1,bed1,bed2]})
+		BEDTOOLS_SUBTRACT(bed_input_ch.combine(ENCODE_BLACKLIST.out.bed).map{meta1,bed1,_meta2,bed2->[meta1,bed1,bed2]})
 		versions = versions.mix(BEDTOOLS_SUBTRACT.out.versions)
-		bed = BEDTOOLS_SUBTRACT.out.bed.first()
+		bed_input_ch = BEDTOOLS_SUBTRACT.out.bed.first()
 		}
 
 	
@@ -170,7 +172,7 @@ workflow {
 		.map{meta,vcf,tbi->[meta.plus(id:makeKey(vcf)),vcf,tbi]}
 
 	/** split each chromosome for each bed */
-	SPLIT_BED_PER_CHROMOSOME1(bed)
+	SPLIT_BED_PER_CHROMOSOME1(bed_input_ch)
 	versions = versions.mix(SPLIT_BED_PER_CHROMOSOME1.out.versions)
 
 	/* join each bed to the original vcf */
@@ -197,9 +199,23 @@ workflow {
 	LINUX_SPLIT_FOR_BED(JVARKIT_VCF_TO_INTERVALS.out.bed)
 	versions = versions.mix(LINUX_SPLIT_FOR_BED.out.versions)
 	
+	/*
+	we need to get intersect with original bed
+	jvarkit vcf2interval : ===================================
+	original bed         : ======       ===           ========
+	*/
+	BEDTOOLS_INTERSECT2(
+			PREPARE_ONE_REFERENCE.out.fai,
+			LINUX_SPLIT_FOR_BED.out.output
+				.flatMap{row->flatMapByIndex(row,1)}
+				.combine(bed_input_ch)
+				.map{meta1,bed1,meta2,bed2->[meta1,bed1,bed2]}
+			)
+	versions = versions.mix(BEDTOOLS_INTERSECT2.out.versions)
+	bed_input_ch = BEDTOOLS_INTERSECT2.out.bed
+
 	/* join chunck of bed to it's original vcf */
-	vcfs = LINUX_SPLIT_FOR_BED.out.output
-		.flatMap{row->flatMapByIndex(row,1)}
+	vcfs = bed_input_ch
 		.combine(vcf)
 		.filter{meta1,_bed,meta2,_vcf,_tbi->meta1.id==meta2.id}
 		.map{meta1,bed,meta,vcffile,tbi->[meta.plus(contig:meta1.contig,id:makeKey([vcffile,bed])),vcffile,tbi,bed]}
@@ -359,7 +375,7 @@ workflow {
 		Channel.of(gff3),
 		MAKE_PEDIGREE.out.pedigree.ifEmpty([[id:"nopedigree"],[]]),
 		MAKE_PEDIGREE.out.sample2pop.ifEmpty([[id:"nogroup2sample"],[]]),
-		bed,
+		bed_input0_ch,
 		vcfs
 		)
 	versions = versions.mix(VCF_STATS_AFTER.out.versions)

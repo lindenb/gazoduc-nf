@@ -43,7 +43,7 @@ output:
 	tuple val(meta),path("*.md5"),optional:true,emit:md5
 	path("versions.yml"),emit:versions
 script:
-	def args1 = task.ext.args1?:"--no-version "
+	def args1 = task.ext.args1?:""
 	def prefix = task.ext.prefix?:"${meta.id}.concat"	
 	def with_md5 =  parseBoolean(task.ext.with_md5?:true)
 
@@ -70,30 +70,30 @@ do
 	set +o pipefail
 
 	bcftools query -f '%CHROM\t%POS\t%END' "\$V" |\\
-		awk -F '\t' '(NR==1) {printf("%s\t%s\t%s\t",\$1,\$2,\$3);exit 0 ;} END {if(NR==0) printf("_\t0\t1\t");}' >> TMP/jeter2.list
+		awk -F '\t' '(NR==1) {printf("%s\t%s\t%s\t",\$1,\$2,\$3);exit 0 ;}' >> TMP/jeter2.list
 	echo "\${V}" >> TMP/jeter2.list
 	set -o pipefail
 done
 
-test -s TMP/jeter2.list
+# all the vcfs are empty ?
+if test -s TMP/jeter2.list
+then
 
+	# get VCF ordered by first variant
+	sort -t '\t' -T TMP -k1,1V -k2,2n -k3,3n -k4,4 TMP/jeter2.list | cut -f4 > TMP/jeter1.list
 
-sort -t '\t' -T TMP -k1,1V -k2,2n -k3,3n -k4,4 TMP/jeter2.list | cut -f4 > TMP/jeter1.list
+	bcftools concat \\
+		--threads ${task.cpus} \\
+		--naive \\
+		${args1} \\
+		--file-list TMP/jeter1.list \\
+		-O ${is_bcf?"b9":"z9"} \\
+		-o TMP/jeter.${suffix}
+	
+	bcftools index -f ${is_vcf?"-t":""} --threads ${task.cpus}  TMP/jeter.${suffix}
 
-
-
-		bcftools concat \\
-			--threads ${task.cpus} \\
-			--naive \\
-			${args1} \\
-			--file-list TMP/jeter1.list \\
-			-O ${is_bcf?"b9":"z9"} \\
-			-o TMP/jeter.${suffix}
-		
-		bcftools index -f ${is_vcf?"-t":""} --threads ${task.cpus}  TMP/jeter.${suffix}
-
-		mv -v TMP/jeter.${suffix} ${prefix}.${suffix}
-		mv -v TMP/jeter.${suffix2} ${prefix}.${suffix2}
+	mv -v TMP/jeter.${suffix} ${prefix}.${suffix}
+	mv -v TMP/jeter.${suffix2} ${prefix}.${suffix2}
 
 
 	# Generate MD5 if needed
@@ -101,7 +101,7 @@ sort -t '\t' -T TMP -k1,1V -k2,2n -k3,3n -k4,4 TMP/jeter2.list | cut -f4 > TMP/j
 	then 
 		md5sum ${prefix}.${suffix} > ${prefix}.${suffix}.md5
 	fi
-
+fi
 
 cat << END_VERSIONS > versions.yml
 "${task.process}":
@@ -112,7 +112,6 @@ END_VERSIONS
 stub:
 
 """
-find VCFS/ \\( -name "*.vcf.gz" -o -name "*.bcf" \\) | sort -V -T . 1>&2
 touch versions.yml ${meta.id}.vcf.gz  ${meta.id}.vcf.gz.tbi   ${meta.id}.vcf.gz.md5
 """
 }

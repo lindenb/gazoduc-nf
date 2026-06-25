@@ -1,0 +1,56 @@
+nextflow_process {
+
+    name "Test Process BCFTOOLS_CONCAT_NAIVE"
+    script "modules/bcftools/concat.naive/main.nf"
+    process "BCFTOOLS_CONCAT_NAIVE"
+    tag "gitlab_ci"
+    tag "modules"
+    tag "modules/bcftools"
+    tag "modules/bcftools/concat.naive"
+
+
+
+
+    test("BASIC") {
+
+        when {
+        process {
+                """
+              input[0] = [
+                            [id:"ref"],
+                            [file("${projectDir}/tests/data/rotavirus_rf.vcf.gz")]
+                            ]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            //assert snapshot(process.out).match()
+        }
+
+    }
+
+
+    test("STUB") {
+    options "-stub"
+	tag "stub"
+            when {
+               
+                process {
+                    """
+               input[0] = [
+                            [id:"ref"],
+                            [file("${projectDir}/tests/data/rotavirus_rf.vcf.gz")]
+                            ]
+                    """
+                }
+            }
+
+            then {
+                assert process.success
+                //assert snapshot(process.out).match()
+            }
+
+        }
+}

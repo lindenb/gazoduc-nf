@@ -2,8 +2,27 @@
 <process name="BCFTOOLS_CONCAT_NAIVE">
 <description>concatenate vcf files using bcftools</description>
 <input>
+    <tuple>
+        <val name="meta"/>
+        <path name="vcf_files"/>
+    </tuple>
 </input>
 <output>
+    <tuple name="vcf" optional="true">
+        <val name="meta"/>
+        <path pattern="*.vcf.gz"/>
+        <path pattern="*.vcf.gz.tbi"/>
+    </tuple>
+    <tuple name="bcf" optional="true">
+        <val name="meta"/>
+        <path pattern="*.bcf"/>
+        <path pattern="*.bcf.csi"/>
+    </tuple>
+    <tuple name="md5" optional="true">
+        <val name="meta"/>
+        <path pattern="*.md5"/>
+    </tuple>
+    <path pattern="versions.yml" name="versions"/>
 </output>
 <tools>
     <tool name="bcftools"/>
