@@ -78,6 +78,8 @@ include { JVARKIT_VCFSPLICEAI as SPLICEAI_SNV      } from '../../../modules/jvar
 include { JVARKIT_VCFSPLICEAI as SPLICEAI_INDEL    } from '../../../modules/jvarkit/vcfspliceai'
 include { REVEL_DOWNLOAD                           } from '../../../modules/revel/download'
 include { HMC_DOWNLOAD                             } from '../../../modules/hmc/download'
+include { DOWNLOAD_CYTOBAND                        } from '../../../modules/ucsc/download.cytobands'
+include { BCFTOOLS_CLOSEST as CLOSEST_CENTROMER    } from '../../../modules/bcftools/closest'
 
 workflow  {
 		versions = Channel.empty()
@@ -351,7 +353,18 @@ workflow  {
 			versions = versions.mix(DOSAGE_ANNOT_TI.out.versions)
 			vcf = DOSAGE_ANNOT_TI.out.vcf
 			}
-
+		/** distance to centromer */
+		if(parseBoolean(params.with_centromer)) {
+			DOWNLOAD_CYTOBAND(PREPARE_ONE_REFERENCE.out.dict)
+			versions = versions.mix(DOWNLOAD_CYTOBAND.out.versions)
+			
+			CLOSEST_CENTROMER(
+				DOWNLOAD_CYTOBAND.out.bed
+				vcf
+				)
+			versions = versions.mix(CLOSEST_CENTROMER.out.versions)
+			vcf = CLOSEST_CENTROMER.out.vcf
+			}
 		/**
 		 * Index VCF
 		 */

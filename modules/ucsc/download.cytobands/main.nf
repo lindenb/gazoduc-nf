@@ -41,7 +41,7 @@ script:
 		url = "https://hgdownload.cse.ucsc.edu/goldenPath/${ucsc_name}/database/cytoBandIdeo.txt.gz"	
 		}
 	def prefix = task.ext.prefix?:"${meta.id}"
-
+	def cmd = task.ext.cmd?:"cat"
 """
 hostname 1>&2
 mkdir -p TMP
@@ -58,6 +58,7 @@ else
 	curl -L  "${url}" |\\
 			gunzip -c |\\
 			jvarkit bedrenamechr -f "${dict}" --column 1 --convert SKIP |\\
+			${cmd} |\\
 			LC_ALL=C sort -S ${task.memory.kilo}  -T TMP -t '\t' -k1,1 -k2,2n  > "${prefix}.cytoBandIdeo.bed" 
 
 fi

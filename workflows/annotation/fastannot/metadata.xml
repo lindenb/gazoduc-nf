@@ -73,6 +73,15 @@
             <default>true</default>
         </param>
 
+
+        
+        <param name="with_centromer">
+            <description>Add distance to centromer</description>
+            <type>boolean</type>
+            <default>true</default>
+        </param>
+
+
         <param name="with_bcftools_csq">
             <description>Add <code>bcftools csq</code> annotations</description>
             <type>boolean</type>

@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="DOWNLOAD_CYTOBAND">
+<description>Download cytobands coordinate as BED from UCSC</description>
 <input>
 </input>
 <output>
 </output>
+<tools>
+	<tool name="curl"/>
+</tools>
 </process>

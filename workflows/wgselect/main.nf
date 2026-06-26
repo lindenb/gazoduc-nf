@@ -315,7 +315,7 @@ workflow {
 		)
 	versions = versions.mix(BCFTOOLS_CONCAT_NAIVE.out.versions)
 	
-	vcfs = BCFTOOLS_CONCAT_NAIVE.out.vcf.mix(BCFTOOLS_CONCAT_NAIVE.out.bcf).view()
+	vcfs = BCFTOOLS_CONCAT_NAIVE.out.vcf.mix(BCFTOOLS_CONCAT_NAIVE.out.bcf)
 
 	/**
 	 * run BCFTOOLS_CONTRAST to get a quick burden
