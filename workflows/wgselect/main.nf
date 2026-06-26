@@ -352,13 +352,14 @@ workflow {
 		multiqc = multiqc.mix(QQMAN.out.manhattan)
 		multiqc = multiqc.mix(QQMAN.out.qqplot)
 		}
+	
+	MAKE_PEDIGREE(cases_ch,controls_ch)
+	versions = versions.mix(MAKE_PEDIGREE.out.versions)
 
 	if(parseBoolean(params.with_stats)) {
 		def gtf    = [[id:"gtf"], file(params.gtf), file(params.gtf+".tbi") ]
 		def gff3    = [[id:"gff3"], file(params.gff3), file(params.gff3+".tbi") ]
 
-		MAKE_PEDIGREE(cases_ch,controls_ch)
-		versions = versions.mix(MAKE_PEDIGREE.out.versions)
 
 		VCF_STATS_AFTER(
 			metadata.plus(
