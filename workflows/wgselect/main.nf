@@ -317,7 +317,6 @@ workflow {
 	
 	vcfs = BCFTOOLS_CONCAT_NAIVE.out.vcf.mix(BCFTOOLS_CONCAT_NAIVE.out.bcf).view()
 
-	if
 	/**
 	 * run BCFTOOLS_CONTRAST to get a quick burden
 	 */
