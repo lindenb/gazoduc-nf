@@ -5,7 +5,10 @@ JVM?=-XX:-UsePerfData -Xmx$(MEMORY_PER_TASK) -DGATK_STACKTRACE_ON_USER_EXCEPTION
 BED?=undefined
 ARGS1?=-G StandardAnnotation -G AS_StandardAnnotation -G StandardHCAnnotation
 ARGS2=
+ARGS3=
+ARGS4=
 CPUS?=1
+DBSNP?=
 .PHONY=all all2 clean
 
 
@@ -13,7 +16,7 @@ CPUS?=1
 # 2 : bam 
 # 3 : fasta
 
-define run
+define run1
 
 TMP/$(1).g.vcf.gz : $(2) $(REF) $$(addsuffix .fai,$(REF)) $$(addsuffix .dict,$$(basename $(REF))) TMP/$(1).bed
 	mkdir -p TMP/$(1)/TMP
@@ -55,5 +58,53 @@ TMP/$(1).bed: $(BED) $(3) $$(addsuffix .fai,$(3))
 
 endef
 
-all: TMP/gvcfs.list
 
+#
+# 1 : name
+# 2: bed
+#
+
+define run2
+
+TMP/$(1).flag: TMP/gvcfs.list  $(REF) $(2)
+	mkdir -p TMP/$(1)/TMP
+	gatk --java-options "-Djava.io.tmpdir=TMP/$(1)/TMP $(JVM)" GenomicsDBImport \
+		-R "$(REF)" \
+		--batch-size 100 \
+		--reader-threads $(CPUS) \
+		-L "$(2)" \
+		$(ARGS3) \
+		--variant $$< \
+		--genomicsdb-workspace-path "TMP/$(1)/database"
+	touch $$@
+
+TMP/$(1).vcf.gz : $(2) $(REF) $$(if $(DBSNP), $(DBSNP) $$(addsuffix .tbi,$(DBSNP))) TMP/$(1).flag
+	mkdir -p TMP/$(1)/TMP
+	gatk --java-options "-Djava.io.tmpdir=TMP/$(1)/TMP $(JVM)" GenotypeGVCFs \
+		-R "$(REF)" \
+		-V "gendb://TMP/$(1)/database" \
+		-L "$$<" \
+		$$(if $(DBSNP),--dbsnp $(DBSNP)) \
+		$(ARGS4) \
+		--verbosity ERROR \
+		-O "TMP/$(1)/jeter.vcf.gz" && \
+	mv -v "TMP/$(1)/jeter.vcf.gz" $$@ && \
+	mv -v "TMP/$(1)/jeter.vcf.gz.tbi" $$(addsuffix .tbi,$$@)
+
+endef
+
+
+
+
+all: TMP/jeter.vcf.gz.tbi
+	@echo "Done $@"
+
+TMP/jeter.vcf.gz : TMP/vcfs.list
+	gatk --java-options "-Djava.io.tmpdir=TMP $(JVM)" MergeVcfs \
+		-I $< \
+		--COMPRESSION_LEVEL 9 \
+		-O "TMP/jeter.merge.vcf.gz" && \
+	mv -v "TMP/jeter.merge.vcf.gz" $@
+
+TMP/jeter.vcf.gz.tbi : TMP/jeter.vcf.gz
+	bcftools index -f -t  --threads $(CPUS) $<

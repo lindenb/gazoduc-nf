@@ -43,6 +43,13 @@
             <default>SO:0001629,SO:0001818</default>
         </param>
 
+        <param name="with_stats">
+            <description>if true, compute statistics about the VCF</description>
+            <type>boolean</type>
+            <default>false</default>
+        </param>
+
+
     </section>
 </params>
 </schema>

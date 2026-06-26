@@ -37,7 +37,6 @@ include { PREPARE_USER_BED                                        } from '../../
 include { ENCODE_BLACKLIST                                        } from '../../modules/encode/blacklist' 
 include { BEDTOOLS_SUBTRACT                                       } from '../../modules/bedtools/subtract' 
 include { VCF_INPUT                                               } from '../../subworkflows/nf/vcf_input'
-include { VCF_STATS as VCF_STATS_BEFORE                           } from '../../subworkflows/vcfstats'
 include { VCF_STATS as VCF_STATS_AFTER                            } from '../../subworkflows/vcfstats'
 include { WGSELECT                                                } from '../../modules/wgselect'
 include { SNPEFF_DOWNLOAD                                         } from '../../modules/snpeff/download'
@@ -318,7 +317,7 @@ workflow {
 	
 	vcfs = BCFTOOLS_CONCAT_NAIVE.out.vcf.mix(BCFTOOLS_CONCAT_NAIVE.out.bcf).view()
 
-
+	if
 	/**
 	 * run BCFTOOLS_CONTRAST to get a quick burden
 	 */
@@ -355,40 +354,41 @@ workflow {
 		multiqc = multiqc.mix(QQMAN.out.qqplot)
 		}
 
+	if(parseBoolean(params.with_stats)) {
+		def gtf    = [[id:"gtf"], file(params.gtf), file(params.gtf+".tbi") ]
+		def gff3    = [[id:"gff3"], file(params.gff3), file(params.gff3+".tbi") ]
+
+		MAKE_PEDIGREE(cases_ch,controls_ch)
+		versions = versions.mix(MAKE_PEDIGREE.out.versions)
+
+		VCF_STATS_AFTER(
+			metadata.plus(
+				with_bcftools_stats  : true,
+				gatk_denovo : false,
+				ad_ratio : true
+			),
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+			PREPARE_ONE_REFERENCE.out.dict,
+			Channel.of(gtf),
+			Channel.of(gff3),
+			MAKE_PEDIGREE.out.pedigree.ifEmpty([[id:"nopedigree"],[]]),
+			MAKE_PEDIGREE.out.sample2pop.ifEmpty([[id:"nogroup2sample"],[]]),
+			bed_input0_ch,
+			vcfs
+			)
+		versions = versions.mix(VCF_STATS_AFTER.out.versions)
+		multiqc = multiqc.mix(VCF_STATS_AFTER.out.multiqc)
+
+		
+		JVARKIT_VCFSTATS(
+			MAKE_PEDIGREE.out.sample2pop.ifEmpty([[id:"nogroup2sample"],[]]),
+			vcfs
+			)
+		versions = versions.mix(JVARKIT_VCFSTATS.out.versions)
+		multiqc = multiqc.mix(JVARKIT_VCFSTATS.out.json.flatMap{_meta,json->json}.map{json->[[id:"${json.name}"],json]})
+		}
 	
-	def gtf    = [[id:"gtf"], file(params.gtf), file(params.gtf+".tbi") ]
-	def gff3    = [[id:"gff3"], file(params.gff3), file(params.gff3+".tbi") ]
-
-	MAKE_PEDIGREE(cases_ch,controls_ch)
-	versions = versions.mix(MAKE_PEDIGREE.out.versions)
-
-	VCF_STATS_AFTER(
-		metadata.plus(
-			with_bcftools_stats  : true,
-			gatk_denovo : false,
-			ad_ratio : true
-		),
-		PREPARE_ONE_REFERENCE.out.fasta,
-		PREPARE_ONE_REFERENCE.out.fai,
-		PREPARE_ONE_REFERENCE.out.dict,
-		Channel.of(gtf),
-		Channel.of(gff3),
-		MAKE_PEDIGREE.out.pedigree.ifEmpty([[id:"nopedigree"],[]]),
-		MAKE_PEDIGREE.out.sample2pop.ifEmpty([[id:"nogroup2sample"],[]]),
-		bed_input0_ch,
-		vcfs
-		)
-	versions = versions.mix(VCF_STATS_AFTER.out.versions)
-	multiqc = multiqc.mix(VCF_STATS_AFTER.out.multiqc)
-
-	
-	JVARKIT_VCFSTATS(
-		MAKE_PEDIGREE.out.sample2pop.ifEmpty([[id:"nogroup2sample"],[]]),
-		vcfs
-		)
-	versions = versions.mix(JVARKIT_VCFSTATS.out.versions)
-	multiqc = multiqc.mix(JVARKIT_VCFSTATS.out.json.flatMap{_meta,json->json}.map{json->[[id:"${json.name}"],json]})
-
 	MQC1(
 		[[id:"no_mqc_config"],[]],
 		multiqc.map{_meta,f->f}.collect().map{files->[metadata,files.sort()]}

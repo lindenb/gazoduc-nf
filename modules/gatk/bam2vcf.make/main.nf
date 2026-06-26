@@ -36,7 +36,7 @@ input:
 	tuple val(meta6),path("REFS/*")	
 	tuple val(meta),path(bam_and_bai_files),path(bed)
 output:
-	tuple  val(meta),path("*.vcf.gz"),path("*.vcf.gz.tbi"),path(bed),emit:vcf
+	tuple  val(meta),path("*.vcf.gz"),path("*.vcf.gz.tbi"),path(bed),optional:true,emit:vcf
 	path("versions.yml"),emit:versions
 script:
 	def fasta = "_reference.fa";
@@ -48,7 +48,7 @@ script:
 	def args2 = task.ext.args2?:""
 """
 hostname 1>&2
-mkdir -p TMP REFS
+mkdir -p TMP/BEDS REFS 
 set -x
 
 cat "${moduleDir}/makefile.template" > Makefile
@@ -63,10 +63,25 @@ EOF
 
 test -s TMP/bams.tsv
 
-awk -F '\t' '{printf("\$(eval \$(call run,%s,%s,%s))\\n",\$1,\$2,\$3);}'  TMP/bams.tsv >> Makefile
-awk -F '\t' 'BEGIN {printf("\\nTMP/gvcfs.list: ");} { printf(" TMP/%s.g.vcf.gz",\$1);} END{printf("\\n");}'  TMP/bams.tsv >> Makefile
+awk -F '\t' '{printf("\$(eval \$(call run1,%s,%s,%s))\\n",\$1,\$2,\$3);}'  TMP/bams.tsv >> Makefile
+awk -F '\t' 'BEGIN {printf("\\nTMP/gvcfs.list: ");} { printf(" TMP/%s.g.vcf.gz",\$1);} END{printf("\\n\trm -f \$@\\n");}'  TMP/bams.tsv >> Makefile
 awk -F '\t' '{printf("\techo TMP/%s.g.vcf.gz >> \$@\\n",\$1);}'  TMP/bams.tsv >> Makefile
 
+
+WINDOW_SIZE=\$(awk -F '\t' 'BEGIN{T=0;} {T+=(int(\$3)-int(\$2));} END {N=T/${task.cpus};if(N<100) N=100; printf("%d\\n",N)}' "${bed}")
+
+
+bedtools makewindows -w \${WINDOW_SIZE} -b "${bed}" |\\
+	sort -T TMP -t '\t' -k1,1 -k2,2n |\\
+	bedtools split -i - -n 10 -a simple --prefix "TMP/BEDS/split" 1>&2
+
+
+find  TMP/BEDS/ -type f -name "split*.bed" |sort > TMP/split.list
+
+awk -F '\t' '{printf("\$(eval \$(call run2,split.%d,%s))\\n",NR,\$0);}' TMP/split.list  >> Makefile
+
+awk -F '\t' 'BEGIN {printf("\\nTMP/vcfs.list: ");} { printf(" TMP/split.%d.vcf.gz",NR);}END{printf("\\n\trm -f \$@\\n");}'   TMP/split.list >> Makefile
+awk -F '\t' '{printf("\techo TMP/split.%d.vcf.gz >> \$@\\n",NR);}' TMP/split.list >> Makefile
 
 
 cat -n Makefile 1>&2
@@ -76,34 +91,19 @@ cat -n Makefile 1>&2
 make -n  BED=${bed}  1>&2
 
 # run make
-make -j ${n_parallel_jobs} \\
+make -j ${n_parallel_jobs} --no-keep-going  \\
     MEMORY_PER_TASK=${memory_giga_per_hc}G \\
     BED=${bed} \\
 	CPUS=1 \\
+	DBSNP=${dbsnp?dbsnp:""} \\
 	ARGS2="${args2}" 1>&2
 
-test -s TMP/gvcfs.list
 
-gatk --java-options "${jvm} -Djava.io.tmpdir=TMP" GenomicsDBImport \\
-        -R "${fasta}" \\
-        --batch-size ${batch_size} \\
-        ${(task.cpus as int) > 1 ? "  --reader-threads ${task.cpus}" : "" } \\
-        -L "${bed}" \\
-        --variant TMP/gvcfs.list \\
-        --genomicsdb-workspace-path "TMP/database"
-
-gatk --java-options "${jvm} -Djava.io.tmpdir=TMP" GenotypeGVCFs \
-    	-R "${fasta}" \\
-        -V "gendb://TMP/database" \\
-        -L "${bed}" \\
-		${pedigree?"-pedigree ${pedigree}":""} \\
-		${dbsnp?"--dbsnp \"${dbsnp}\" ":""} \\
-		--verbosity ERROR \\
-       -O "TMP/jeter.vcf.gz" 
-
-
-mv -v "TMP/jeter.vcf.gz" "${prefix}.vcf.gz"
-mv -v "TMP/jeter.vcf.gz.tbi" "${prefix}.vcf.gz.tbi"
+if test \$(bcftools query -f "\\n" TMP/jeter.vcf.gz |wc -l) -gt 0
+then
+	mv -v TMP/jeter.vcf.gz "${prefix}.vcf.gz"
+	mv -v TMP/jeter.vcf.gz.tbi "${prefix}.vcf.gz.tbi"
+fi
 
 
 cat << EOF > versions.yml
