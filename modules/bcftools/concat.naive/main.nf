@@ -70,10 +70,14 @@ do
 	set +o pipefail
 
 	bcftools query -f '%CHROM\t%POS\t%END' "\$V" |\\
-		awk -F '\t' '(NR==1) {printf("%s\t%s\t%s\t",\$1,\$2,\$3);exit 0 ;}' >> TMP/jeter2.list
+		awk -F '\t' '(NR==1) {printf("%s\t%s\t%s\t",\$1,\$2,\$3);exit 0 ;} END {if(NR==0) {printf("_NO_VARIANT_\t0\t1\t");}}' >> TMP/jeter2.list
 	echo "\${V}" >> TMP/jeter2.list
 	set -o pipefail
 done
+
+# remove VCF without any variant
+grep -vwF  _NO_VARIANT_  TMP/jeter2.list > TMP/jeter3.list || true
+mv -v TMP/jeter3.list TMP/jeter2.list
 
 # all the vcfs are empty ?
 if test -s TMP/jeter2.list
