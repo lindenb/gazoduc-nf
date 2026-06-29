@@ -99,8 +99,9 @@ List fractionate(List Lsrc,int count) {
 	}
 
 def has_step(def steps,def search) {
+	steps=steps.toString();
 	if(steps.trim().isEmpty()) return true;
-	return steps.split("[,]").contains(search);
+	return steps.split("[,]").contains("${search}");
 	}
 
 workflow {

@@ -41,14 +41,14 @@ TMP/$(1).g.vcf.gz : $(2) $(REF) $$(addsuffix .fai,$(REF)) $$(addsuffix .dict,$$(
 	mv -v "TMP/$(1)/jeter.g.vcf.gz" $$@
 	mv -v "TMP/$(1)/jeter.g.vcf.gz.tbi" $$(addsuffix .tbi,$$@)
 
-TMP/$(1).bed: $(BED) $(3) $$(addsuffix .fai,$(3))
+TMP/$(1).bed: $(BED) $(3) $$(addsuffix .dict,$(basename $(3)))
 	# no the same reference ? change the BED according to chr notation
 	if cmp "$$(addsuffix .fai,$(REF))" "$$(addsuffix .fai,$(3))"; \
 	then \
 		cp -v "$(BED)" $$@ ;\
 	else \
 		jvarkit $(JVM) -Djava.io.tmpdir=TMP/$(1)/TMP bedrenamechr \
-			-f "$$(addsuffix .fai,$(3))" --column 1 --convert SKIP "$(BED)" > $$@ ;\
+			-f "$$(addsuffix .dict,$(basename $(3)))" --column 1 --convert SKIP "$(BED)" > $$@ ;\
 		if ! test -s $$@ ;\
 		then \
 			awk -F '\t' '{printf("%s\t0\t1\\n",\$1);}' "$$(addsuffix .fai,$(REF))" | tail -n 1 > $$@ ;\
@@ -100,7 +100,8 @@ all: TMP/jeter.vcf.gz.tbi
 	@echo "Done $@"
 
 TMP/jeter.vcf.gz : TMP/vcfs.list
-	gatk --java-options "-Djava.io.tmpdir=TMP $(JVM)" MergeVcfs \
+	gatk --java-options "-Djava.io.tmpdir=TMP $(JVM)" GatherVcfs \
+		--REORDER_INPUT_BY_FIRST_VARIANT \
 		-I $< \
 		--COMPRESSION_LEVEL 9 \
 		-O "TMP/jeter.merge.vcf.gz" && \

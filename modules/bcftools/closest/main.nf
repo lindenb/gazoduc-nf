@@ -34,13 +34,14 @@ process BCFTOOLS_CLOSEST {
     conda "${moduleDir}/../../../conda/bioinfo.01.yml"
     afterScript "rm -rf TMP"
     input:
-        tuple val(meta1),path(bed)
+        tuple val(meta1),path(fai) //for bedtools slop
+        tuple val(meta2),path(bed)
         tuple val(meta ),path(vcf)
     output:
         tuple val(meta),path("*.vcf.gz"),emit:vcf
         path("versions.yml"),emit:versions
     script:
-        def prefix = task.ext.prefix?:"${meta.id}.${meta1.id?:"annot"}.closest"
+        def prefix = task.ext.prefix?:"${meta.id}.${meta2.id}.closest"
         def distance = (task.ext.distance?:-1) as int
         def args1 = task.ext.args1?:"-t all"
         def args2 = task.ext.args2?:""
@@ -62,8 +63,9 @@ process BCFTOOLS_CLOSEST {
 
     head TMP/jeter2.bed 1>&2
 
-    # extend by 'X' base
-    awk   -F '\t' '{B=int(\$2);E=int(\$3);B=B-${distance};E=E+${distance}; if(B<0) B=0; printf("%s\t%d\t%d\\n",\$1,B,E);}' TMP/jeter2.bed |\\
+    # extend by 'X' base to query the VCF by region
+    cut -f1,2,3 TMP/jeter2.bed |\\
+	bedtools slop -b ${distance} -g "${fai}" -i - |\\
         sort -T TMP -S ${task.memory.kilo} -t '\t' -k1,1 -k2,2n |\\
         bedtools merge > TMP/jeter3.bed
 
@@ -71,7 +73,7 @@ process BCFTOOLS_CLOSEST {
 
     if ! test -s TMP/jeter3.bed
     then
-        echo -e 'chr___\t0\t1' > TMP/jeter3.bed
+        tail -1 "${fai}" | awk '\t' '{printf("%s\t0\t1\\n",\$1);}'  > TMP/jeter3.bed
     fi
 
     # extract VCF as BED, just keep variants in the extend bed
@@ -113,7 +115,7 @@ EOF
 		${args2} \\
 		--annotations TMP/annotation.tsv.gz \\
 		--header-lines TMP/headers.txt \\
-        --columns-file TMP/columns.txt \\
+                --columns-file TMP/columns.txt \\
 		-O u '${vcf}' |\\
 		bcftools view ${args3} -O z -o TMP/jeter.vcf.gz
 
@@ -126,7 +128,7 @@ cat << END_VERSIONS > versions.yml
 END_VERSIONS
 """
 stub:
-    def prefix = task.ext.prefix?:"${meta.id}.${meta1.id?:"annot"}.annot"
+    def prefix = task.ext.prefix?:"${meta.id}.${meta2.id}.annot"
 """
 touch versions.yml ${prefix}.vcf.gz
 """

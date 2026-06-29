@@ -295,6 +295,13 @@ workflow {
 		)
 	versions = versions.mix(WGSELECT.out.versions)
 
+	DIGEST_VARIANT_LIST(
+		WGSELECT.out.variants_list
+			.map{meta,f->f}
+			.collect()
+			.map{files->[[id:"wgselect"],files.sort()]}
+		)
+
 
 	vcfs = WGSELECT.out.vcf
 	
@@ -437,5 +444,33 @@ touch versions.yml
 stub:
 """
 touch versions.yml
+"""
+}
+
+
+
+process DIGEST_VARIANT_LIST {
+tag "${meta.id}"
+label "process_single"
+conda "${moduleDir}/../../conda/bioinfo.01.yml"
+input:
+        tuple val(meta),path("DIR/*")
+output:
+        tuple val(meta),path("*.tsv"),emit:tsv
+script:
+        def prefix = task.ext.prefix?:"${meta.id}.digest_variants_count"
+"""
+
+echo "#FILTER\tIN\tOUT\tDIFF" > "wgselect.count.tsv"
+        find DIR -type l -name "*.gz" -exec gunzip -c '{}' ';'  |\\
+		cut -f 1-4 |\\
+		sort -S ${task.memory.kilo} -T . -t '\t' -k1,1 |\\
+        	datamash  -g 1  sum 2 sum 3 sum 4 >> ${prefix}.tsv
+        	
+"""
+stub:
+def prefix = task.ext.prefix?:"${meta.id}"
+"""
+touch ${prefix}.count.tsv
 """
 }

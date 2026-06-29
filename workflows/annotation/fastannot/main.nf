@@ -359,6 +359,7 @@ workflow  {
 			versions = versions.mix(DOWNLOAD_CYTOBAND.out.versions)
 			
 			CLOSEST_CENTROMER(
+				PREPARE_ONE_REFERENCE.out.fai,
 				DOWNLOAD_CYTOBAND.out.bed
 				vcf
 				)

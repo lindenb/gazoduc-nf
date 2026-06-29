@@ -169,7 +169,7 @@ touch TMP/variant_list.txt
 	
 
 	if ${with_count} ; then
-		bcftools query -f '.\\n' TMP/jeter1.bcf | awk 'END{printf("initial\t%s\t0\t0\t\\n",NR);}' >> TMP/variant_list.txt
+		bcftools query -f '.\\n' TMP/jeter1.bcf | awk 'END{printf("initial\t%d\t%d\t0\t\\n",NR,NR);}' >> TMP/variant_list.txt
 	fi
 
 
