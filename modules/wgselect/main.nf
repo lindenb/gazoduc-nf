@@ -73,6 +73,7 @@ script:
 	def minGQsingleton = ((task.ext.minGQsingleton?:99) as int)
 	def minRatioSingleton  = ((task.ext.minRatioSingleton?:0.2) as double)
 	def cadd_phred = ((task.ext.cadd_phred?:-1.0) as double)
+	// filters like --apply-filters 'PASS,.'
 	def args1 = task.ext.args1?:""
 	def with_count = (task.ext.with_count?:false).toBoolean()
 	def with_contrast  = parseBoolean(task.ext.with_contrast?:true)
@@ -164,12 +165,19 @@ touch TMP/variant_list.txt
 	
 	
 	# extract variants  ######################################################################################
-	bcftools view ${args1} ${(bed?true:false)?"--regions-file \"${bed}\"":""} -O u -o TMP/jeter1.bcf "${vcf}"
+	bcftools view ${(bed?true:false)?"--regions-file \"${bed}\"":""} -O u -o TMP/jeter1.bcf "${vcf}"
 
 	
-
 	if ${with_count} ; then
 		bcftools query -f '.\\n' TMP/jeter1.bcf | awk 'END{printf("initial\t%d\t%d\t0\t\\n",NR,NR);}' >> TMP/variant_list.txt
+	fi
+
+	# extra filter like apply-filters '.,PASS' ?
+	if ${!isBlank(args1)}
+	then
+		bcftools view ${args1} -O b -o TMP/jeter2.bcf TMP/jeter1.bcf
+	        countIt "filter1" TMP/jeter1.bcf TMP/jeter2.bcf
+        	mv -v TMP/jeter2.bcf TMP/jeter1.bcf
 	fi
 
 

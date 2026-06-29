@@ -49,6 +49,12 @@
             <default>false</default>
         </param>
 
+        <param name="filter1">
+            <description>extra arguments in bcftools when getting the variants in the region</description>
+            <type>string</type>
+            <default>--apply-filters 'PASS,.'</default>
+        </param>
+
 
     </section>
 </params>
