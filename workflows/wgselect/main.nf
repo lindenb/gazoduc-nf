@@ -461,8 +461,9 @@ script:
         def prefix = task.ext.prefix?:"${meta.id}.digest_variants_count"
 """
 
-echo "#FILTER\tIN\tOUT\tDIFF" > "wgselect.count.tsv"
-        find DIR -type l -name "*.gz" -exec gunzip -c '{}' ';'  |\\
+echo "#FILTER\tIN\tOUT\tDIFF" > "${prefix}.tsv"
+        
+find DIR -type l -name "*.gz" -exec gunzip -c '{}' ';'  |\\
 		cut -f 1-4 |\\
 		sort -S ${task.memory.kilo} -T . -t '\t' -k1,1 |\\
         	datamash  -g 1  sum 2 sum 3 sum 4 >> ${prefix}.tsv
