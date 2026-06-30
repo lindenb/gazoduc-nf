@@ -38,7 +38,8 @@ output:
 	    tuple val(meta),path("*.vcf.gz"),path("*.vcf.gz.tbi"),path(bed),emit:vcf
         path("versions.yml"),emit:versions
 script:
-	def batchSize = task.ext.batchSize?:-1
+    def fasta = "__reference.fa"
+	def batchSize =(task.ext.batchSize?:-1) as int
 	def max_alternate_alleles= task.ext.max_alternate_alleles?:6
 	def prefix = task.ext.prefix?:"${meta.id}"
     def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g  -XX:-UsePerfData -Djava.io.tmpdir=TMP  --enable-native-access=ALL-UNNAMED"
@@ -57,44 +58,48 @@ test -s TMP/jeter.list
 
 SQRT=`awk 'END{X=NR;if(X<10){print(X);} else {z=sqrt(X); print (z==int(z)?z:int(z)+1);}}' TMP/jeter.list`
 
-gatk --java-options "${jvm}" GenomicsDBImport \\
-        -R __reference.fa \\
-        ${args1} \\
-        --batch-size ${(batchSize as int) <= 0 ? "\${SQRT}" : "${batchSize}"} \\
-        ${(task.cpus as int) > 1 ? "  --reader-threads ${task.cpus}" : "" } \\
-        -L "${bed}" \\
-        --variant TMP/jeter.list \\
-        --genomicsdb-workspace-path "TMP/database"
+
+
+awk -F '\t' 'BEGIN {printf("\\nTMP/gvcfs.list: ");} { printf(" %s",\$1);} END{printf("\\n\trm -f \$@\\n");}' TMP/jeter.list >> Makefile
+awk -F '\t' '{printf("\techo %s >> \$@\\n",\$1);}'  TMP/jeter.list >> Makefile
+
 
 WINDOW_SIZE=\$(awk -F '\t' 'BEGIN{T=0;} {T+=(int(\$3)-int(\$2));} END {N=T/${task.cpus};if(N<100) N=100; printf("%d\\n",N)}' "${bed}")
 
+
 bedtools makewindows -w \${WINDOW_SIZE} -b "${bed}" |\\
-    sort -T TMP -t '\t' -k1,1 -k2,2n |\\
-    bedtools split -i - -n 10 -a simple --prefix TMP/BEDS/split
+	sort -T TMP -t '\t' -k1,1 -k2,2n |\\
+	java ${jvm} -Djava.io.tmpdir=TMP -jar \${HOME}/jvarkit.jar bedcluster --reference "${fasta}" --consecutive --chromosome --size \${WINDOW_SIZE} -o TMP/BEDS --prefix split
 
-find  TMP/BEDS/ -type f -name "split*.bed" |sort |\\
-    awk -F '\t' '{printf("\$(eval \$(call run,split.%d,%s))\\n",NR,\$0);}'  >> Makefile
 
-find  TMP/BEDS/ -type f -name "split*.bed" |sort |\\
-    awk -F '\t' 'BEGIN {printf("TMP/jeter.vcf.gz: ");} { printf(" TMP/split.%d.vcf.gz",NR);} END{printf("\\n");}' >> Makefile
+find  TMP/BEDS/ -type f -name "split*.bed" |sort > TMP/split.list
 
-cat << 'EOF' >> Makefile
-\tbcftools concat --no-version --threads ${task.cpus} --allow-overlaps --rm-dups exact -O z -o TMP/jeter.vcf.gz \$^
 
-TMP/jeter.vcf.gz.tbi : TMP/jeter.vcf.gz
-\tbcftools index -f -t  --threads ${task.cpus}  \$<
 
-EOF
+awk -F '\t' '{printf("\$(eval \$(call run,split.%d,%s))\\n",NR,\$0);}' TMP/split.list >> Makefile
+
+awk -F '\t' 'BEGIN {printf("\\nTMP/vcfs.list : ");} { printf(" TMP/split.%d.vcf.gz",NR);}END{printf("\\n\trm -f \$@\\n");}'   TMP/split.list >> Makefile
+awk -F '\t' '{printf("\techo TMP/split.%d.vcf.gz >> \$@\\n",NR);}' TMP/split.list >> Makefile
+
 
 cat -n Makefile 1>&2
 
 # just check it works
-make -n
+make -n 1>&2
 
-make -j ${task.cpus} \
-    MEMORY_PER_TASK=${memory_giga_per_genotypegvcf}G \
-    DBSNP=${dbsnp?"${dbsnp}":""} \
-    ARGS2="--max-alternate-alleles ${max_alternate_alleles} ${args2}"
+# run , if it fails , swith to ONE job in parallel
+make -j ${task.cpus} --keep-going \\
+    MEMORY_PER_TASK=${memory_giga_per_genotypegvcf}G \\
+    DBSNP=${dbsnp?"${dbsnp}":""} \\
+    BATCH_SIZE=${batchSize<0?100:batchSize} \\
+    ARGS2="--max-alternate-alleles ${max_alternate_alleles} ${args2}" 1>&2 ||\\
+	make -j 1 --stop \\
+	    MEMORY_PER_TASK=${task.memory.giga}G \\
+	    DBSNP=${dbsnp?"${dbsnp}":""} \\
+        BATCH_SIZE=1 \\
+        ARGS2="--max-alternate-alleles ${max_alternate_alleles} ${args2}"  1>&2
+
+
 
 mv -v TMP/jeter.vcf.gz "${prefix}.vcf.gz"
 mv -v TMP/jeter.vcf.gz.tbi "${prefix}.vcf.gz.tbi"

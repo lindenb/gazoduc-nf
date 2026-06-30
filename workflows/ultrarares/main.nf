@@ -616,6 +616,17 @@ __EOF__
 
 fi
 
+if ${parseBoolean(params.with_norm)}
+then
+
+cat << '__EOF__' >> README.md
+
+Variants are normalized (multi-allelic to di-allelic) using `bcftools norm`. The variant with a "Spanning deletion" as the ALT allele are removed.
+
+__EOF__
+
+fi
+
 cat << '__EOF__' >> README.md
 variants are filtered using gnomad "${params.gnomad}" and <code>jvarkit/vcfgnomad<code>.
 

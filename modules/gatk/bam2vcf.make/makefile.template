@@ -35,13 +35,14 @@ TMP/$(1).g.vcf.gz : $(2) $(REF) $$(addsuffix .fai,$(REF)) $$(addsuffix .dict,$$(
 					-n SKIP \
 					-R "$(REF)" \
 					"TMP/$(1)/jeter.g.vcf.gz" > TMP/$(1)/jeter2.vcf && \
-		bcftools sort  -T TMP/sort  --max-mem "$(MEMORY_PER_TASK)" -O z -o "TMP/$(1)/jeter.g.vcf.gz" TMP/$(1)/jeter2.vcf && \
+		bcftools sort  -T TMP/$(1)/TMP/sort  --max-mem "$(MEMORY_PER_TASK)" -O z -o "TMP/$(1)/jeter.g.vcf.gz" TMP/$(1)/jeter2.vcf && \
 		bcftools index --threads $(CPUS) --force --tbi "TMP/$(1)/jeter.g.vcf.gz" ; \
 	fi
 	mv -v "TMP/$(1)/jeter.g.vcf.gz" $$@
 	mv -v "TMP/$(1)/jeter.g.vcf.gz.tbi" $$(addsuffix .tbi,$$@)
 
 TMP/$(1).bed: $(BED) $(3) $$(addsuffix .dict,$(basename $(3)))
+	mkdir -p TMP/$(1)/TMP
 	# no the same reference ? change the BED according to chr notation
 	if cmp "$$(addsuffix .fai,$(REF))" "$$(addsuffix .fai,$(3))"; \
 	then \
@@ -68,6 +69,8 @@ define run2
 
 TMP/$(1).flag: TMP/gvcfs.list  $(REF) $(2)
 	mkdir -p TMP/$(1)/TMP
+	# remove if second call of Makefile
+	rm -rvf "TMP/$(1)/database"
 	gatk --java-options "-Djava.io.tmpdir=TMP/$(1)/TMP $(JVM)" GenomicsDBImport \
 		-R "$(REF)" \
 		--batch-size 100 \

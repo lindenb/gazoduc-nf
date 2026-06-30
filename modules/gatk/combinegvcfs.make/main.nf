@@ -79,10 +79,13 @@ cat -n Makefile 1>&2
 # just check Make is ok
 make -n 1>&2
 
-# run make
-make -j ${n_parallel_jobs} \\
+# run make, if it fails, try to run all memory on one node
+make -j ${n_parallel_jobs} --keep-going \\
     MEMORY_PER_TASK=${memory_giga_per_combinegvcfs}G \\
-    BED=${optional_bed?optional_bed:""}
+    BED=${optional_bed?optional_bed:""} || \
+	make -j 1 --stop \\
+	    MEMORY_PER_TASK=${task.memory.giga}G \\
+	    BED=${optional_bed?optional_bed:""}
 
 mv -v TMP/*.g.vcf.gz ./
 mv -v TMP/*.g.vcf.gz.tbi ./

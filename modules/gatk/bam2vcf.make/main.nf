@@ -91,12 +91,19 @@ cat -n Makefile 1>&2
 make -n  BED=${bed}  1>&2
 
 # run make
-make -j ${n_parallel_jobs} --no-keep-going  \\
+make -j ${n_parallel_jobs} --keep-going  \\
     MEMORY_PER_TASK=${memory_giga_per_hc}G \\
     BED=${bed} \\
 	CPUS=1 \\
 	DBSNP=${dbsnp?dbsnp:""} \\
-	ARGS2="${args2}" 1>&2
+	ARGS2="${args2}" 1>&2 || \\
+	make -j 1 --no-keep-going  \\
+		MEMORY_PER_TASK=${task.memory.giga}G \\
+		BED=${bed} \\
+		CPUS=${task.cpus} \\
+		DBSNP=${dbsnp?dbsnp:""} \\
+		ARGS2="${args2}" 1>&2
+
 
 
 if test \$(bcftools query -f "\\n" TMP/jeter.vcf.gz |wc -l) -gt 0
