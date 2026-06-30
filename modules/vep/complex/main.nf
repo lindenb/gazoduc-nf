@@ -22,6 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { parseBoolean } from  ../../utils/functions.nf'
+
 process COMPLEX_VEP {
 tag "${meta.id?:vcf.baseName}"
 label "process_single"// single is killed
@@ -43,10 +45,10 @@ output:
     path("versions.yml"),emit:versions
 script:
     def with_plugins = (plugindir?true:false)
-    def with_loeuf =(parseBoolean(task.ext.with_loeuf?:true) && with_plugins && loeuf)
+    def with_loeuf = (parseBoolean(task.ext.with_loeuf?:true) && with_plugins && loeuf)
     def with_spliceai = parseBoolean(task.ext.with_spliceai?:true) && with_plugins && spliceai_snv && spliceai_indel
     def with_utrannotator = (with_plugins && parseBoolean((task.ext.with_utrannotator?:true)))
-    def with_gnomad =((task.ext.with_gnomad?:true).toBoolean()) && gnomad_vcf
+    def with_gnomad = parseBoolean(task.ext.with_gnomad?:true) && gnomad_vcf
     def assembly =  task.ext.assembly?:"undefined"
     if(meta2.ucsc_name=="hg38") {
         assembly = "GRCh38"

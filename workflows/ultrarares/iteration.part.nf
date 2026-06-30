@@ -152,12 +152,11 @@ main:
 			.flatMap()
 			.collect()
 			.map{files->[[id:"${metadata.id}"],files.sort()]}
-			.view{"###CONCAT ${it}"}
 		)
 	versions = versions.mix(BCFTOOLS_CONCAT.out.versions)
 
 	VCF_TO_BED(
-		BCFTOOLS_CONCAT.out.vcf.map{meta,vcf,tbi->[meta,vcf]}
+		BCFTOOLS_CONCAT.out.vcf.map{meta,vcf,_tbi->[meta,vcf]}
 		)
 	versions = versions.mix(VCF_TO_BED.out.versions)
 

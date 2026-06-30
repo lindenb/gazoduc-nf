@@ -1,6 +1,6 @@
-include { parseBoolean              } from '../../../../modules/utils/functions.nf'
-include { isBlank                   } from '../../../../modules/utils/functions.nf'
-include { VEP_INSTALL_PLUGINS       } from '../../../../modules/vep/install.plugins/main.nf'
+include { parseBoolean              } from '../../modules/utils/functions.nf'
+include { isBlank                   } from '../../modules/utils/functions.nf'
+include { VEP_INSTALL_PLUGINS       } from '../../modules/vep/install.plugins/main.nf'
 
 workflow VEP {
     take:
@@ -30,7 +30,7 @@ workflow VEP {
 
 
 	if(plugins.isEmpty()) {
-		plugins_dir_ch = [[id:"noplugin",[]]
+		plugins_dir_ch = [[id:"noplugin"],[]]
 		}
 	else
 		{
@@ -105,7 +105,7 @@ conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 input:
     tuple val(meta1 ),path(fasta)
     tuple val(meta2 ),path(fai)
-    tuple val(metax ),pah(vep_directory)
+    tuple val(metax ),path(vep_directory)
     tuple val(meta3 ),path(plugindir)
     tuple val(meta4 ),path(utrfile)
     tuple val(meta5 ),path(gnomad_vcf),path(gnomad_tbi)
@@ -124,7 +124,7 @@ script:
     def assembly = task.ext.assembly?:"GRCh38"
     def species = task.ext.species?:"homo_sapiens"
     def merged =  task.ext.merged?:true
-    def vep_directory = task.ext.vep_directory?:"/LAB-DATA/GLiCID/projects/BiRD_resources/apps/vep"
+    //def vep_directory = task.ext.vep_directory?:"/LAB-DATA/GLiCID/projects/BiRD_resources/apps/vep"
     def prefix = task.ext.prefix?:"${meta.id}.vep"
     def cache_version = task.ext.cache_version?:"113"
     //def spliceai_snv= task.ext.spliceai_snv?:"/LAB-DATA/GLiCID/projects/BiRD_resources/species/human/SpliceAI/spliceai_scores.raw.snv.hg38.vcf.gz"

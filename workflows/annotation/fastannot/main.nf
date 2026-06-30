@@ -141,7 +141,11 @@ workflow  {
 		/**
 		 * setup loeuf
 		 */				
-		loeuf_ch = [[id:"vep_loeuf"],(isBlank(params.vep_loeuf)?[]:file("${params.vep_loeuf}")),(isBlank(params.vep_loeuf)?[]:file("${params.vep_loeuf}.tbi"))];
+		loeuf_ch = [
+			[id:"vep_loeuf"],
+			(isBlank(params.vep_loeuf)?([]):file("${params.vep_loeuf}")),
+			(isBlank(params.vep_loeuf)?([]):file("${params.vep_loeuf}.tbi"))
+			];
 
 		/**
 		 * Call functional annotations
@@ -360,7 +364,7 @@ workflow  {
 			
 			CLOSEST_CENTROMER(
 				PREPARE_ONE_REFERENCE.out.fai,
-				DOWNLOAD_CYTOBAND.out.bed
+				DOWNLOAD_CYTOBAND.out.bed,
 				vcf
 				)
 			versions = versions.mix(CLOSEST_CENTROMER.out.versions)
