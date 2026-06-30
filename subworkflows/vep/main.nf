@@ -1,6 +1,8 @@
 include { parseBoolean              } from '../../modules/utils/functions.nf'
 include { isBlank                   } from '../../modules/utils/functions.nf'
-include { VEP_INSTALL_PLUGINS       } from '../../modules/vep/install.plugins/main.nf'
+include { VEP_INSTALL_PLUGINS       } from '../../modules/vep/install.plugins'
+include { COMPLEX_VEP               } from '../../modules/vep/complex'
+
 
 workflow VEP {
     take:
@@ -18,6 +20,16 @@ workflow VEP {
         versions = Channel.empty()
 	def plugins=[];
 	
+    if(metadata.with_spliceai==null) {
+        log.warn("undefined VEP: with_spliceai")
+        }
+     if(metadata.with_loeuf==null) {
+        log.warn("undefined VEP: with_loeuf")
+        }
+      if(metadata.with_utr_annotator==null) {
+        log.warn("undefined VEP: with_utr_annotator")
+        }  
+
 	if(parseBoolean(metadata.with_spliceai)) {
 		plugins.add("SpliceAI");
 		}
@@ -34,44 +46,43 @@ workflow VEP {
 		}
 	else
 		{
-	        VEP_INSTALL_PLUGINS([plugins:"${plugins.join(",")}"]);
-        	versions = versions.mix(VEP_INSTALL_PLUGINS.out.versions)
-		plugins_dir_ch = VEP_INSTALL_PLUGINS.out.directory
+        VEP_INSTALL_PLUGINS([plugins:"${plugins.join(",")}"]);
+        versions = versions.mix(VEP_INSTALL_PLUGINS.out.versions)
+        plugins_dir_ch = VEP_INSTALL_PLUGINS.out.directory
 		}
 
 	if(metadata.with_utr_annotator==null || parseBoolean(metadata.with_utr_annotator)) {
-	        DOWNLOAD_UTR_ANNOTATOR(dict)
-        	versions = versions.mix(DOWNLOAD_UTR_ANNOTATOR.out.versions)
-		utr_ch = DOWNLOAD_UTR_ANNOTATOR.out.output
-        	}
-	else
-		{
-		utr_ch = [[id:"noutrannot"],[]]
-		}
+        DOWNLOAD_UTR_ANNOTATOR(dict)
+        versions = versions.mix(DOWNLOAD_UTR_ANNOTATOR.out.versions)
+        utr_ch = DOWNLOAD_UTR_ANNOTATOR.out.output
+        }
+    else {
+        utr_ch = [[id:"noutrannot"],[]]
+        }
 
-        APPLY_VEP(
-            fasta,
-            fai,
-	    vep_directory,
-            plugins_dir_ch,
-            utr_ch,
-            gnomad,
-	    loeuf,
-	    spliceai_snv,
-            spliceai_indel,
-            vcf
-            )
-        versions = versions.mix(APPLY_VEP.out.versions)
-    emit:
-        vcf=APPLY_VEP.out.vcf
-        versions
+    COMPLEX_VEP(
+        fasta,
+        fai,
+        vep_directory,
+        plugins_dir_ch,
+        utr_ch,
+        gnomad,
+        loeuf,
+        spliceai_snv,
+        spliceai_indel,
+        vcf
+        )
+    versions = versions.mix(COMPLEX_VEP.out.versions)
+emit:
+    vcf=COMPLEX_VEP.out.vcf
+    versions
 }
 
 process DOWNLOAD_UTR_ANNOTATOR {
 label "process_single"
 tag "${meta.id}"
 afterScript "rm -rf TMP"
-conda "${moduleDir}/../../../conda/bioinfo.01.yml"
+conda "${moduleDir}/../../conda/bioinfo.01.yml"
 input:
     tuple val(meta),path("_dict")
 output:
@@ -97,11 +108,11 @@ END_VERSIONS
 """
 }
 
-process APPLY_VEP {
+process APPLY_VEP_DEPRECATED {
 tag "${meta.id?:vcf.baseName}"
 label "process_single"// single is killed
 afterScript "rm -rf TMP"
-conda "${moduleDir}/../../../conda/bioinfo.01.yml"
+conda "${moduleDir}/../../conda/bioinfo.01.yml"
 input:
     tuple val(meta1 ),path(fasta)
     tuple val(meta2 ),path(fai)

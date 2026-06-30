@@ -113,6 +113,8 @@ workflow  {
 			.flatMap{row->flatMapByIndex(row,1)}
 			.map{_meta,vcf->[[id:makeKey(vcf)],vcf]}
 
+		
+
 		/**
 		 * setup spliceAI
 		 */
@@ -147,6 +149,7 @@ workflow  {
 			(isBlank(params.vep_loeuf)?([]):file("${params.vep_loeuf}.tbi"))
 			];
 
+		
 		/**
 		 * Call functional annotations
 		 */	
@@ -156,7 +159,9 @@ workflow  {
 				with_snpeff : (params.snpeff_database_directory!=null && parseBoolean(params.with_snpeff)),
 				with_bcftools_csq : (params.gff3!=null && parseBoolean(params.with_bcftools_csq)),
 				with_filterso : !isBlank(params.soacn),
-				with_spliceai : parseBoolean(params.with_spliceai)
+				with_spliceai : parseBoolean(params.with_spliceai),
+				with_loeuf : params.vep_loeuf!=null,
+				with_utr_annotator : parseBoolean(params.with_utr_annotator)
 				),
 			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
@@ -173,7 +178,8 @@ workflow  {
 		vcf = FUNCTIONAL_ANNOT_SNV.out.vcf
 		versions = versions.mix(FUNCTIONAL_ANNOT_SNV.out.versions)
 		multiqc = multiqc.mix(FUNCTIONAL_ANNOT_SNV.out.multiqc)
-
+		
+			
 		if(!isBlank(params.gnomad) && parseBoolean(params.with_gnomad)) {
 			JVARKIT_VCFGNOMAD(
 				gnomad_ch,
@@ -486,7 +492,6 @@ workflow  {
 				.collect()
 				.map{files->[metadata,files.sort()]}
 			)
-
 	}
 
 

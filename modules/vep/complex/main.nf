@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include { parseBoolean } from  ../../utils/functions.nf'
+include { parseBoolean } from  '../../utils/functions.nf'
 
 process COMPLEX_VEP {
 tag "${meta.id?:vcf.baseName}"
@@ -32,7 +32,7 @@ conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 input:
     tuple val(meta1 ),path(fasta)
     tuple val(meta2 ),path(fai)
-    tuple val(meta3 ),pah(vep_directory)
+    tuple val(meta3 ),path(vep_directory)
     tuple val(meta4 ),path(plugindir)
     tuple val(meta5 ),path(utrfile)
     tuple val(meta6 ),path(gnomad_vcf),path(gnomad_tbi)
@@ -65,7 +65,7 @@ script:
     def merged =  parseBoolean(task.ext.merged?:true)
     def prefix = task.ext.prefix?:"${meta.id}.vep"
     def cache_version = task.ext.cache_version?:"undefined"
-    if(cache_version=="undefined") {}
+    if(cache_version=="undefined") {
         if(meta2.ucsc_name=="hg38") {
             cache_version = "113"
             }
@@ -107,7 +107,7 @@ vep \\
     --format vcf \\
     --force_overwrite \\
     ${args1} \\
-    ${with_gnomad?"--custom ${gnomad},gnomADg,vcf,exact,0,${gnomad_fields}":""} \\
+    ${with_gnomad?"--custom ${gnomad_vcf},gnomADg,vcf,exact,0,${gnomad_fields}":""} \\
     -o TMP/jeter.vcf \\
     --quiet \\
     --vcf \\

@@ -51,6 +51,8 @@ main:
     versions = Channel.empty()
     multiqc = Channel.empty()
 
+    
+
     if(metadata.with_snpeff==null) {
         log.warn("FUNCTIONAL_ANNOT_SNV  : with_snpeff undefined")
         }  
@@ -88,6 +90,8 @@ main:
         vcf = BCFTOOLS_BCSQ.out.vcf
         }
 
+  
+
     if(metadata.with_vep ==null || parseBoolean(metadata.with_vep)) {
         VEP(
             metadata,
@@ -104,13 +108,12 @@ main:
         versions = versions.mix(VEP.out.versions)
         vcf = VEP.out.vcf
         }
-    
      if(metadata.with_filterso==null || parseBoolean(metadata.with_filterso)) {
         JVARKIT_VCFFILTERSO(vcf)
         versions = versions.mix(JVARKIT_VCFFILTERSO.out.versions)
         vcf = JVARKIT_VCFFILTERSO.out.vcf
-        }
-
+        
+    }
 emit:
     vcf
     versions

@@ -50,7 +50,7 @@ process BCFTOOLS_CLOSEST {
         def tag_modifier = task.ext.tag_modifier?:""
         verify(!isBlank(tag),"BCFTOOLS_CLOSEST : tag is blank")
         verify(distance>=0,"BCFTOOLS_CLOSEST: distance should be >= 0")
-        def info = task.ext.info?:"##INFO=<ID=${tag},Number=.,Type=String,Description=\"distance to nearest item of ${bed.name} within ${distance} bp. Format jvarkit.info.bean=(name|distance)\">"
+        def info = task.ext.info?:"##INFO=<ID=${tag},Number=.,Type=String,Description=\"distance to nearest item of ${bed.name} within ${distance} bp. Format jvarkit.info.bean=(distance|name)\">"
     """
     mkdir -p TMP
     set -x
@@ -80,18 +80,18 @@ process BCFTOOLS_CLOSEST {
     bcftools query \\
             --targets-overlap 2 \\
             --targets-file TMP/jeter3.bed \\
-            -f '%CHROM\t%POS0\t%END\t%CHROM\t%POS\t%REF' '${vcf}' |\\
+            -f '%CHROM\t%POS0\t%END\t%CHROM\t%POS\t%REF\t%FIRST_ALT' '${vcf}' |\\
         sort -T TMP -S ${task.memory.kilo} -t '\t' -k1,1 -k2,2n |\\
         uniq > TMP/jeter1.bed
 
     
     #
-    # chrom1 pos1 start1 end1 chrom1 pos1 ref1 chrom2 start2 end2 name2 distance
+    # chrom1 start1 end1 chrom1 pos1 ref1 alt1 chrom2 start2 end2 name2 distance
     #
     (bedtools closest ${args1} -d -a TMP/jeter1.bed -b TMP/jeter2.bed | head 1>&2 ) || true
 
     bedtools closest ${args1} -d -a TMP/jeter1.bed -b TMP/jeter2.bed |\\
-        awk -F '\t' '(int(\$11) <= ${distance}) {printf("%s\t%s\t%s\t%s|%s\\n",\$4,\$5,\$6,\$10,\$11);}' |\\
+        awk -F '\t' '(int(\$12) <= ${distance}) {printf("%s\t%s\t%s\t%s\t%s|%s\\n",\$4,\$5,\$6,\$7,\$12,\$11);}' |\\
         sort -T TMP -S ${task.memory.kilo} -t '\t' -k1,1 -k2,2n |\\
         bgzip  > TMP/annotation.tsv.gz
     
@@ -107,7 +107,8 @@ cat << EOF > TMP/columns.txt
 CHROM
 POS
 REF
-${tag}${tag_modifier?:" ${tag_modifier}"}
+ALT
+${tag}${tag_modifier?" ${tag_modifier}":""}
 EOF
 
 	bcftools annotate \\
@@ -115,7 +116,8 @@ EOF
 		${args2} \\
 		--annotations TMP/annotation.tsv.gz \\
 		--header-lines TMP/headers.txt \\
-                --columns-file TMP/columns.txt \\
+        --columns-file TMP/columns.txt \\
+        --pair-logic some \\
 		-O u '${vcf}' |\\
 		bcftools view ${args3} -O z -o TMP/jeter.vcf.gz
 

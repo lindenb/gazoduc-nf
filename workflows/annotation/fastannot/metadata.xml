@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schema name="fastannot"  xmlns:xi="http://www.w3.org/2001/XInclude">
-<description>This workflow annots of a VCF file.</description>
+<description>This workflow annots of a VCF file.
+
+if cases and controls are defined <code>bcftools contrast</code> is applied.
+</description>
 <mermaid><![CDATA[
     graph TD
     accTitle: todo
@@ -66,6 +69,13 @@
             <default>true</default>
         </param>
 
+        <param name="with_utr_annotator">
+            <description>apply VEP/UTR annotator</description>
+            <type>boolean</type>
+            <default>true</default>
+        </param>
+
+
 
         <param name="with_snpeff">
             <description>Add SNPEFF annotations</description>
@@ -87,6 +97,7 @@
             <type>boolean</type>
             <default>true</default>
         </param>
+
 
 
         <param name="with_filterso">
