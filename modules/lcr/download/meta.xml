@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="LCR_DOWNLOAD">
+<description>Download genome Low Complexity Region (LCR)</description>
+<input>
+</input>
+<output>
+</output>
+<tools>
+	<tool name="curl"/>
+	<tool name="tabix"/>
+</tools>
+</process>
