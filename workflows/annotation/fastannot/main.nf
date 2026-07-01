@@ -70,6 +70,7 @@ include { BCFTOOLS_ANNOTATE_TABIX as DOSAGE_ANNOT_HI} from '../../../modules/bcf
 include { BCFTOOLS_ANNOTATE_TABIX as DOSAGE_ANNOT_TI} from '../../../modules/bcftools/annotate.tabix'
 include { BCFTOOLS_ANNOTATE_TABIX as REVEL_ANNOT   } from '../../../modules/bcftools/annotate.tabix'
 include { BCFTOOLS_ANNOTATE_TABIX as HMC_ANNOT     } from '../../../modules/bcftools/annotate.tabix'
+include { BCFTOOLS_ANNOTATE_TABIX as LCR_ANNOT     } from '../../../modules/bcftools/annotate.tabix'
 include { ECHO as ECHO_PAI_COLUMNS                 } from '../../../modules/utils/echo'
 include { ECHO as ECHO_PAI_HEADERS                 } from '../../../modules/utils/echo'
 include { ENSEMBL_REG_BUILD_TABIX                  } from '../../../modules/ensemblreg/build'
@@ -79,6 +80,7 @@ include { JVARKIT_VCFSPLICEAI as SPLICEAI_INDEL    } from '../../../modules/jvar
 include { REVEL_DOWNLOAD                           } from '../../../modules/revel/download'
 include { HMC_DOWNLOAD                             } from '../../../modules/hmc/download'
 include { DOWNLOAD_CYTOBAND                        } from '../../../modules/ucsc/download.cytobands'
+include { LCR_DOWNLOAD                             } from '../../../modules/lcr/download'
 include { BCFTOOLS_CLOSEST as CLOSEST_CENTROMER    } from '../../../modules/bcftools/closest'
 
 workflow  {
@@ -376,6 +378,23 @@ workflow  {
 			versions = versions.mix(CLOSEST_CENTROMER.out.versions)
 			vcf = CLOSEST_CENTROMER.out.vcf
 			}
+		
+		/** low complexity regions */
+		if(parseBoolean(params.with_lcr)) {
+			LCR_DOWNLOAD(PREPARE_ONE_REFERENCE.out.dict)
+			versions = versions.mix(LCR_DOWNLOAD.out.versions)
+			
+			LCR_ANNOT(
+				LCR_DOWNLOAD.out.ti_tabix,
+				LCR_DOWNLOAD.out.ti_headers,
+				LCR_DOWNLOAD.out.ti_columns,
+				vcf
+				)
+			versions = versions.mix(LCR_ANNOT.out.versions)
+			vcf = LCR_ANNOT.out.vcf
+			}
+
+
 		/**
 		 * Index VCF
 		 */

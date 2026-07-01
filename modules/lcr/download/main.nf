@@ -32,7 +32,7 @@ conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 input:
     tuple val(meta),path(dict)
 output:
-	tuple val(meta),path("*.bed.gz"), path("*.bed.gz.tbi"), emit:bed
+	tuple val(meta),path("*.bed.gz"), path("*.bed.gz.tbi"), emit:tabix
 	tuple val(meta),path("*.headers.txt"),emit:headers
 	tuple val(meta),path("*.columns.txt"),emit:columns
 	path("versions.yml"),emit:versions
