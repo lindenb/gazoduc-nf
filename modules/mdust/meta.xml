@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="MDUST">
+<description>find low Complexity regions using mdust</description>
+<input>
+    <tuple>
+        <val name="meta"/>
+        <path name="fasta"/>
+    <tuple>
+</input>
+<output>
+    <tuple name="fasta" optional="true">
+        <val name="meta"/>
+        <path pattern="*.fa"/>
+    <tuple>
+     <tuple name="bed" optional="true">
+        <val name="meta"/>
+        <path pattern="*.bed"/>
+    <tuple>
+     <path pattern="versions.yml" name="versions"/>
+</output>
+<tools>
+    <tool name="mdust"/>
+</tools>
+</process>
