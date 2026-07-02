@@ -75,8 +75,7 @@ include { ECHO as ECHO_PAI_COLUMNS                 } from '../../../modules/util
 include { ECHO as ECHO_PAI_HEADERS                 } from '../../../modules/utils/echo'
 include { ENSEMBL_REG_BUILD_TABIX                  } from '../../../modules/ensemblreg/build'
 include { DOSAGE_SENSIVITY_DOWNLOAD                } from '../../../modules/clinicalgenome/download'
-include { JVARKIT_VCFSPLICEAI as SPLICEAI_SNV      } from '../../../modules/jvarkit/vcfspliceai'
-include { JVARKIT_VCFSPLICEAI as SPLICEAI_INDEL    } from '../../../modules/jvarkit/vcfspliceai'
+include { JVARKIT_VCFSPLICEAI                      } from '../../../modules/jvarkit/vcfspliceai'
 include { REVEL_DOWNLOAD                           } from '../../../modules/revel/download'
 include { HMC_DOWNLOAD                             } from '../../../modules/hmc/download'
 include { DOWNLOAD_CYTOBAND                        } from '../../../modules/ucsc/download.cytobands'
@@ -236,22 +235,13 @@ workflow  {
 		 * Add SPLICEAI
 		 */
 		if(parseBoolean(params.with_spliceai))  {
-			if(params.vep_spliceai_snv!=null) {
-				SPLICEAI_SNV(
-					spliceai_snv_ch ,
-					vcf
-					)
-				vcf = SPLICEAI_SNV.out.vcf
-				versions = versions.mix(SPLICEAI_SNV.out.versions)
-				}
-			if(params.vep_spliceai_indel!=null) {
-				SPLICEAI_INDEL(
-					spliceai_indel_ch,
-					vcf
-					)
-				vcf = SPLICEAI_INDEL.out.vcf
-				versions = versions.mix(SPLICEAI_INDEL.out.versions)
-				}
+			JVARKIT_VCFSPLICEAI(
+				spliceai_snv_ch ,
+				spliceai_indel_ch ,
+				vcf
+				)
+			vcf = JVARKIT_VCFSPLICEAI.out.vcf
+			versions = versions.mix(JVARKIT_VCFSPLICEAI.out.versions)	
 			}
 
 		/**
@@ -385,9 +375,9 @@ workflow  {
 			versions = versions.mix(LCR_DOWNLOAD.out.versions)
 			
 			LCR_ANNOT(
-				LCR_DOWNLOAD.out.ti_tabix,
-				LCR_DOWNLOAD.out.ti_headers,
-				LCR_DOWNLOAD.out.ti_columns,
+				LCR_DOWNLOAD.out.tabix,
+				LCR_DOWNLOAD.out.headers,
+				LCR_DOWNLOAD.out.columns,
 				vcf
 				)
 			versions = versions.mix(LCR_ANNOT.out.versions)

@@ -333,6 +333,7 @@ output:
 script:
 	def prefix = task.ext.prefix?:"${meta.id}"
 	def jvm = task.ext.jvm?:"-Djava.io.tmpdir=TMP "
+	def sort_key = task.ext.sort_key?:"-k12,12gr" //-k1,1V -k2,2n
 """
 mkdir -p TMP
 set -x
@@ -340,7 +341,7 @@ set -x
 cp -v "${moduleDir}/Minikit.java" TMP/Minikit.java
 javac -sourcepath TMP -cp "\${HOME}/jvarkit.jar" -d TMP TMP/Minikit.java
 
-find REGENIE -name "*.regenie.gz" | sort > TMP/jeter.list
+find REGENIE -name "*.regenie.gz" | sort -T TMP > TMP/jeter.list
 
 set +o pipefail
 xargs -a TMP/jeter.list -L 1 gunzip -c |\\
@@ -352,7 +353,7 @@ test -s TMP/jeter.txt
 xargs -a TMP/jeter.list -L 1 gunzip -c |\\
 	grep -v "^#" |\\
 	grep -v '^CHROM' |\\
-	LC_ALL=C sort -T TMP  --buffer-size=${task.memory.mega}M  -t ' ' -k1,1V -k2,2n |\\
+	LC_ALL=C sort -T TMP  --buffer-size=${task.memory.mega}M  -t ' '  ${sort_key} |\\
 	uniq >> TMP/jeter.txt
 
 head  TMP/jeter.txt 1>&2
@@ -361,7 +362,7 @@ tr " " "\t" < TMP/jeter.txt |\\
 	gzip --best > TMP/${prefix}.results.tsv.gz
 
 
-java -cp "\${HOME}/jvarkit.jar:TMP" Minikit -R "${dict}" -o TMP < TMP/jeter.txt
+java ${jvm} -cp "\${HOME}/jvarkit.jar:TMP" Minikit -R "${dict}" -o TMP < TMP/jeter.txt
 
 find TMP -type f  1>&2
 mv -v TMP/${prefix}.results.tsv.gz ./

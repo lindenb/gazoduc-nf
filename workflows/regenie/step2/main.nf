@@ -166,16 +166,18 @@ workflow {
 			.filter{array->array.size() > 1} /* two error flags */
 			.subscribe{array->throw new IllegalArgumentException("${array.join(" ")}")}
 	
-	/*run statistics over the vcf */
-	JVARKIT_VCFSTATS(
-		DIGEST_SAMPLESHEET.out.sample2population,
-		VCF_INPUT.out.vcf
-			.map{meta,vcf,tbi->[[id:"input_vcf"],vcf,tbi]}
-			.groupTuple()
-			.map{meta,vcf,tbi->[meta,vcf.sort(),tbi.sort()]}
-		)
-	versions = versions.mix(JVARKIT_VCFSTATS.out.versions)
-	multiqc = multiqc.mix(JVARKIT_VCFSTATS.out.json)
+	if(parseBoolean(params.with_vcf_stats)) {
+		/*run statistics over the vcf */
+		JVARKIT_VCFSTATS(
+			DIGEST_SAMPLESHEET.out.sample2population,
+			VCF_INPUT.out.vcf
+				.map{meta,vcf,tbi->[[id:"input_vcf"],vcf,tbi]}
+				.groupTuple()
+				.map{meta,vcf,tbi->[meta,vcf.sort(),tbi.sort()]}
+			)
+		versions = versions.mix(JVARKIT_VCFSTATS.out.versions)
+		multiqc = multiqc.mix(JVARKIT_VCFSTATS.out.json)
+		}
 
 	/** convert vcfs to PGEN */
 	PLINK2_VCF2PGEN(
@@ -372,7 +374,7 @@ workflow {
 		)
 	versions = versions.mix(MERGE_REGENIE.out.versions)
 
-	/** for multuqc, generate a table with the best hits */
+	/** for multiqc, generate a table with the best hits */
 	BEST_HITS(MERGE_REGENIE.out.tsv)
 	versions = versions.mix(BEST_HITS.out.versions)
 	multiqc = multiqc.mix(BEST_HITS.out.tsv)

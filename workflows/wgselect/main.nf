@@ -35,7 +35,8 @@ include { BEDTOOLS_INTERSECT as BEDTOOLS_INTERSECT1               } from '../../
 include { BEDTOOLS_INTERSECT as BEDTOOLS_INTERSECT2               } from '../../modules/bedtools/intersect' 
 include { PREPARE_USER_BED                                        } from '../../subworkflows/bedtools/prepare.user.bed'
 include { ENCODE_BLACKLIST                                        } from '../../modules/encode/blacklist' 
-include { BEDTOOLS_SUBTRACT                                       } from '../../modules/bedtools/subtract' 
+include { BEDTOOLS_SUBTRACT as BEDTOOLS_SUBTRACT1                 } from '../../modules/bedtools/subtract'
+include { BEDTOOLS_CONCAT                                         } from '../../modules/bedtools/concat' 
 include { VCF_INPUT                                               } from '../../subworkflows/nf/vcf_input'
 include { VCF_STATS as VCF_STATS_AFTER                            } from '../../subworkflows/vcfstats'
 include { WGSELECT                                                } from '../../modules/wgselect'
@@ -53,7 +54,7 @@ include { QQMAN                                                   } from '../../
 include { SPLIT_BED_PER_CHROMOSOME as SPLIT_BED_PER_CHROMOSOME1   } from '../../modules/bed/splitchr'
 include { JVARKIT_VCF_TO_INTERVALS                                } from '../../modules/jvarkit/vcf2intervals'
 include { LINUX_SPLIT as LINUX_SPLIT_FOR_BED                      } from '../../modules/utils/linuxsplit'
-
+include { LCR_DOWNLOAD                                            } from '../../modules/lcr/download'
 
 workflow {
 	
@@ -136,21 +137,53 @@ workflow {
 	bed_input_ch = bed_input0_ch
 	
 	black_list_bed_ch = [[id:"noblacklist"],[]]
-	if(parseBoolean(params.with_encode_blacklist)) {
-		/***************************************************
-		*
-		* Download encode black list
-		*
-		*/
-		ENCODE_BLACKLIST(PREPARE_ONE_REFERENCE.out.dict)
-		versions = versions.mix(ENCODE_BLACKLIST.out.versions)
-		black_list_bed_ch = ENCODE_BLACKLIST.out.bed
+	if(parseBoolean(params.with_encode_blacklist) || parseBoolean(params.with_lcr)) {
+		concat_exclude_bed_ch = Channel.empty()
+
+		if(parseBoolean(params.with_encode_blacklist)) {
+			/***************************************************
+			*
+			* Download encode black list
+			*
+			*/
+			ENCODE_BLACKLIST(PREPARE_ONE_REFERENCE.out.dict)
+			versions = versions.mix(ENCODE_BLACKLIST.out.versions)
+			concat_exclude_bed_ch =concat_exclude_bed_ch.mix(ENCODE_BLACKLIST.out.bed)
+			}
 		
-		BEDTOOLS_SUBTRACT(bed_input_ch.combine(ENCODE_BLACKLIST.out.bed).map{meta1,bed1,_meta2,bed2->[meta1,bed1,bed2]})
-		versions = versions.mix(BEDTOOLS_SUBTRACT.out.versions)
-		bed_input_ch = BEDTOOLS_SUBTRACT.out.bed.first()
+		if(parseBoolean(params.with_lcr)) {
+			/***************************************************
+			*
+			* Download Low complexity regions
+			*
+			*/
+			LCR_DOWNLOAD(PREPARE_ONE_REFERENCE.out.dict)
+			versions = versions.mix(LCR_DOWNLOAD.out.versions)
+			concat_exclude_bed_ch =concat_exclude_bed_ch.mix(LCR_DOWNLOAD.out.tabix.map{meta,bed,_tbi->[meta,bed]})
+			}
+		
+		/** concatenate LCR and Encode blacklist */
+		BEDTOOLS_CONCAT(
+			concat_exclude_bed_ch
+				.map{_meta,bed->bed}
+				.collect()
+				.map{files->[[id:"blacklist_exclude_bed"],files.sort()]}
+			)
+		versions = versions.mix(BEDTOOLS_CONCAT.out.versions)
+		black_list_bed_ch = BEDTOOLS_CONCAT.out.bed
+
+		BEDTOOLS_SUBTRACT1(bed_input_ch.combine(BEDTOOLS_CONCAT.out.bed).map{meta1,bed1,_meta2,bed2->[meta1,bed1,bed2]})
+		versions = versions.mix(BEDTOOLS_SUBTRACT1.out.versions)
+		bed_input_ch = BEDTOOLS_SUBTRACT1.out.bed.first()
 		}
 
+	if(parseBoolean(params.with_lcr)) {
+		
+		
+		BEDTOOLS_SUBTRACT2(bed_input_ch.combine(lcr_bed_ch).map{meta1,bed1,_meta2,bed2->[meta1,bed1,bed2]})
+		versions = versions.mix(BEDTOOLS_SUBTRACT2.out.versions)
+		bed_input_ch = BEDTOOLS_SUBTRACT2.out.bed.first()
+		}
 	
 	/***************************************************
 	*

@@ -29,7 +29,8 @@ process JVARKIT_VCFSPLICEAI {
 	afterScript "rm -rf TMP"
 	tag "${meta.id}"
 	input:
-		tuple val(meta1 ),path(annot_vcf),path(annot_vcf_idx)
+		tuple val(meta1 ),path(annot1_vcf),path(annot1_vcf_idx) //snp
+		tuple val(meta2 ),path(annot2_vcf),path(annot2_vcf_idx) //indels
 		tuple val(meta ),path(vcf)
 	output:
 		tuple val(meta ),path("*.vcf.gz"),emit:vcf
@@ -39,7 +40,7 @@ process JVARKIT_VCFSPLICEAI {
 		def args1 = task.ext.args1?:""
 		def args2 = task.ext.args2?:""
 		def args3 = task.ext.args3?:""
-		def prefix  = task.ext.prefix?:"${meta.id}.${meta1.id}.spliceai"
+		def prefix  = task.ext.prefix?:"${meta.id}.spliceai"
 		def jvm = task.ext.jvm?:" -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
 		def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"
 	"""
@@ -50,7 +51,8 @@ process JVARKIT_VCFSPLICEAI {
 
 	bcftools view  ${args1} "${vcf}" |\\
 		${jvarkit} vcfspliceai \\
-				--annotation '${annot_vcf}' \\
+				${annot1_vcf?"--annotation '${annot1_vcf}'":""} \\
+				${annot2_vcf?"--annotation '${annot2_vcf}'":""} \\
 				${args2}  |\\
 		bcftools view ${args3}  -O z -o TMP/${prefix}.vcf.gz
 
@@ -63,7 +65,7 @@ EOF
 	"""
 	
 stub:
-		def prefix  = task.ext.prefix?:"${meta.id}.${meta1.id}.spliceai"
+		def prefix  = task.ext.prefix?:"${meta.id}.spliceai"
 """
 touch versions.yml ${prefix}.vcf.gz
 """		

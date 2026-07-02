@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="BEDTOOLS_CONCAT">
+<description>Concat BED file (either gzipped or not)</description>
+<input>
+</input>
+<output>
+</output>
+</process>

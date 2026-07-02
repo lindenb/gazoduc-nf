@@ -55,7 +55,17 @@
             <default>--apply-filters 'PASS,.'</default>
         </param>
 
+        <param name="with_encode_blacklist">
+            <description>filter out variants in ENCODE blacklist BED </description>
+            <type>boolean</type>
+            <default>true</default>
+        </param>
 
+          <param name="with_lcr">
+            <description>filter out variants in LOW Complexity regions </description>
+            <type>boolean</type>
+            <default>true</default>
+        </param>
     </section>
 </params>
 </schema>

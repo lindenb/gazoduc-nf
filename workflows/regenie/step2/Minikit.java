@@ -31,13 +31,13 @@ public class Minikit extends Launcher {
 		int count=0;
 		}
 	@Override
-	public int doWork(List<String> args) {
+	public int doWork(final List<String> args) {
 		try {
 			final SAMSequenceDictionary dict = SAMSequenceDictionaryExtractor.extractDictionary(reference);
 			if(dict==null) throw new IllegalArgumentException();
 			final String kX  = dict.getSequences().stream().map(SSR->SSR.getSequenceName()).filter(S->S.matches("(chr)?X")).findFirst().orElse(null);
 			final String kY  = dict.getSequences().stream().map(SSR->SSR.getSequenceName()).filter(S->S.matches("(chr)?Y")).findFirst().orElse(null);
-			ContigNameConverter convert = ContigNameConverter.fromOneDictionary(dict);
+			final ContigNameConverter convert = ContigNameConverter.fromOneDictionary(dict);
 			
 			String input = oneFileOrNull(args);
 			final List<Condition> conditions = new ArrayList<>();
