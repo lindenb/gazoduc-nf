@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema>
+    <description>annotate a Structural variant VCF file</description>
+    <params>
+        <param name="vcf" type="path">
+            <description>Input VCF</description>
+        </param>
+        <param name="min_svlen" type="int">
+            <description>Min SV length</description>
+        </param>
+        <param name="max_svlen" type="int">
+            <description>Max SV length</description>
+        </param>
+        <param name="with_dgv" type="boolean">
+           <description>Use DGV to annotate variants</description>
+        </param>
+        <param name="with_gnomad" type="boolean">
+            <description>Use gnomad SV to annotate variants</description>
+        </param>
+        <param name="gnomad_sv" type="path">
+            <description>Local version of gnomadSV as VCF file</description>
+        </param>
+        
+        <param name="max_af" type="double">
+            <description>max frequency in gnomad</description>
+        </param>
+        <param name="with_gtf" type="boolean">
+            <description>Use GTF to annotate variants</description>
+        </param>
+        <param name="gtf_annot_filter" type="string">
+            <description>Filter VCF on annotations after  annotation with a GTF. e.g: <code>"-i 'in_upstream==1  || in_gene==1' "</code>. Set empty for no filtering</description>
+        </param>
+         <param name="vcf4igv_args" type="string">
+            <description>extra parameters for jvarkit/vcf4igv. eg: <code>--count '1,5,1,0,1,5,1,0'</code></description>
+        </param>
+
+
+        
+
+    </params>
+</schema>

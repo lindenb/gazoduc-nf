@@ -27,6 +27,7 @@ nextflow.enable.dsl=2
 include {GRAPHTYPER_GENOTYPE_SV           } from '../../../modules/graphtyper/genotype_sv'
 include {runOnComplete;dumpParams         } from '../../../modules/utils/functions.nf'
 include {removeCommonSuffixes             } from '../../../modules/utils/functions.nf'
+include {isBlank                          } from '../../../modules/utils/functions.nf'
 include {MULTIQC                          } from '../../../modules/multiqc'
 include {COMPILE_VERSIONS                 } from '../../../modules/versions/main.nf'
 include {JVARKIT_VCF_SET_DICTIONARY       } from '../../../modules/jvarkit/vcfsetdict'
@@ -86,7 +87,7 @@ workflow {
 	
 
 	META_TO_BAMS(
-		metadata ,
+		metadata.plus([skip_scatter:true]) ,
 		PREPARE_ONE_REFERENCE.out.fasta,
 		PREPARE_ONE_REFERENCE.out.fai,
 		READ_BAMS.out.samplesheet
@@ -100,28 +101,35 @@ workflow {
 	def vcf_ch = Channel.of(params.vcf)
         .map{vcf-> [
             [id:removeCommonSuffixes(file(vcf).name)],
-            file(vcf)
+            file(vcf),
+            file("${vcf}.tbi")
             ]}
 
 
-	JVARKIT_VCF_CLUSTER( vcf_ch )
-	versions = versions.mix(JVARKIT_VCF_CLUSTER.out.versions)
 
-    vcfs = JVARKIT_VCF_CLUSTER.out.vcf
-            .map{meta,f->(f instanceof List?f:[f])}
-            .flatMap()
-            .map{f->[f.name+".tbi",f]}
-    tbis = JVARKIT_VCF_CLUSTER.out.tbi
-            .map{meta,f->(f instanceof List?f:[f])}
-            .flatMap()
-            .map{f->[f.name,f]}
-    vcfs = vcfs.join(tbis)
-        .map{_meta,f,tbi->[
-            [id:removeCommonSuffixes(f.name)],
-            f,
-            tbi
-            ]}
+    if(isBlank(params.split_args)) {
+        vcfs = vcf_ch
+        }
+    else
+        {
+     	JVARKIT_VCF_CLUSTER( vcf_ch.map{meta,f,_t->[meta,f]} )
+	    versions = versions.mix(JVARKIT_VCF_CLUSTER.out.versions)
 
+       vcfs = JVARKIT_VCF_CLUSTER.out.vcf
+                .map{meta,f->(f instanceof List?f:[f])}
+                .flatMap()
+                .map{f->[f.name+".tbi",f]}
+        tbis = JVARKIT_VCF_CLUSTER.out.tbi
+                .map{meta,f->(f instanceof List?f:[f])}
+                .flatMap()
+                .map{f->[f.name,f]}
+        vcfs = vcfs.join(tbis)
+            .map{_meta,f,tbi->[
+                [id:removeCommonSuffixes(f.name)],
+                f,
+                tbi
+                ]}
+        }
 
 
 
