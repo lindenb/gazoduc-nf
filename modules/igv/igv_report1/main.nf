@@ -24,6 +24,8 @@ SOFTWARE.
 */
 include {verify       } from '../../utils/functions.nf'
 include {isBlank      } from '../../utils/functions.nf'
+include {parseBoolean } from '../../utils/functions.nf'
+
 
 process IGV_REPORT {
 tag "${meta.id}"
@@ -72,7 +74,8 @@ script:
     def jvm = task.ext.jvm?:" -Xmx${task.memory.giga}g  -XX:-UsePerfData -Djava.io.tmpdir=TMP"
     def title = "${contig}:${start}${start==end?"":"-${end}"}"
     def prefix = task.ext.prefix?:"${meta.id}.igv"
-    
+    def showSoftClips = parseBoolean(task.ext.showSoftClips?:true)
+    def showInsertions = parseBoolean(task.ext.showInsertions?:true)    
 """
 hostname 1>&2
 mkdir -p  TMP
@@ -126,16 +129,78 @@ fi
 # create BED
 echo "${contig}\t${(start as int)-1}\t${end}" > TMP/jeter.bed
 
+echo '[' > TMP/tracks.json
+
+if ${refgene?true:false}
+then
+
+cat << EOF >> TMP/tracks.json
+{
+"name":"${refgene.name}",
+"url":"${refgene}",
+"format": "refgene",
+"indexURL": "${refgene_tbi}"
+},
+EOF
+
+fi
+
+if ${has_vcf?true:false}
+then
+
+cat << EOF >> TMP/tracks.json
+{
+"name":"${vcf.name}",
+"format": "vcf",
+"type":"variant",
+"url":"TMP/jeter.vcf.gz",
+"indexURL": "TMP/jeter.vcf.gz.tbi"
+},
+EOF
+
+fi
+
+
+##
+## for a list of properties
+## see https://github.com/igvteam/igv.js/blob/aeab8fc17433703c4cae8b9dc8ffc303ec689ea8/js/bam/alignmentTrack.js#L30 
+##
+cat << 'EOF' > TMP/jeter.awk
+BEGIN	{
+	FS="\t";
+	}
+	{
+	if(NR>1) printf(",");
+	T = "bam";
+	if(\$2 ~ /cram\$/) T="cram";
+	printf("{");
+	printf("\\"name\\":\\"%s\\",",\$1);
+	printf("\\"format\\":\\"%s\\",",T);
+	printf("\\"type\\":\\"alignment\\",");
+	printf("\\"url\\":\\"%s\\",",\$2);
+	printf("\\"showSoftClips\\": ${showSoftClips},");
+	printf("\\"showInsertions\\": ${showInsertions}");
+	printf("}\\n");
+	}
+EOF
+
+samtools samples < TMP/jeter.list |\
+	awk -f TMP/jeter.awk >> TMP/tracks.json
+
+echo ']' >> TMP/tracks.json
+
+# check json
+python3 -m json.tool TMP/tracks.json 1>&2
+
+
 create_report \\
     TMP/jeter.bed  \\
     ${fasta} \\
     ${cytoband?"--ideogram \"${cytoband}\"":""} \\
     --flanking ${flanking} \\
+    --roi TMP/jeter.bed \\
     ${isBlank(info_columns)?"":"--info-columns \"${info_columns}\""} \\
-    --tracks  \\
-        ${refgene?"${refgene}":""} \\
-        ${has_vcf?"TMP/jeter.vcf.gz":""} \\
-        \$(cat TMP/jeter.list) \\
+    --track-config TMP/tracks.json  \\
     --output TMP/jeter.html
 
 

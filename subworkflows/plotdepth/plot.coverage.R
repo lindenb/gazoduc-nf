@@ -65,9 +65,9 @@
 	DEBUG("plot")
 	pdf("TMP/jeter.pdf", 15, 5)
 	plot(x=T1$pos,y=yaxis,
-	   main=paste("_SAMPLE_",ifelse(normalize_median == TRUE ," Normalized","")," Coverage _CHROM_:",format(_DELSTART_,big.mark=","),"-",format(_DELEND_,big.mark=",")," len=",format((_DELEND_-_DELSTART_),big.mark=",")," ","_TITLE_",sep=""),
+	   main=paste("_SAMPLE_",ifelse(normalize_median == TRUE ," Normalized","")," Coverage _BUILD_ _CHROM_:",format(_DELSTART_,big.mark=","),"-",format(_DELEND_,big.mark=",")," len=",format((_DELEND_-_DELSTART_),big.mark=",")," ","_TITLE_",sep=""),
 	  sub="_BAM_",
-	  xlab="Position",
+	  xlab="Position _BUILD_",
           ylab=paste(ifelse(normalize_median == TRUE ," Normalized ",""),"Depth"),
 	  xlim = c(_START_,_END_),
 	  ylim = c(0,capy),

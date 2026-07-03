@@ -193,6 +193,7 @@ cat ${moduleDir}/plot.coverage.R |\\
 	-D_DELSTART_=${row.delstart} \
 	-D_DELEND_=${row.delend} \
 	-D_MEDIAN_=${median?"TRUE":"FALSE"} \
+	-D_BUILD_="${meta3.ucsc_name}" \
 	-D_TITLE_="${row.title}" > TMP/jeter.R
 
 ##cat TMP/jeter.R 1>&2

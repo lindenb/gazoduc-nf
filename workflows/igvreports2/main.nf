@@ -462,20 +462,91 @@ script:
 	def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g  -XX:-UsePerfData -Djava.io.tmpdir=TMP"
 	def jvarkit =  task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar "
 	def info_columns = task.ext.info_columns?:"${meta.info_columns}"
+	def showSoftClips = parseBoolean(task.ext.showSoftClips?:true)
+    def showInsertions = parseBoolean(task.ext.showInsertions?:true)    
 """
 hostname 1>&2
 mkdir -p TMP
 
 echo "${meta.contig}\t${(meta.start as int)-1}\t${meta.end}" > TMP/jeter.bed
 
+cat << EOF | grep -v '^\$' > TMP/jeter.list
+${bams.join("\n")}
+EOF
+
+echo '[' > TMP/tracks.json
+
+if ${refgene?true:false}
+then
+
+cat << EOF >> TMP/tracks.json
+{
+"name":"RefGene",
+"url":"${refgene}",
+"format": "refgene",
+"type":"annotation"
+},
+EOF
+
+fi
+
+if ${vcf?true:false}
+then
+
+cat << EOF >> TMP/tracks.json
+{
+"name":"${vcf.name}",
+"url":"${vcf}",
+"format": "vcf",
+"type":"variant",
+"indexURL": "${vcfidx}"
+},
+EOF
+
+fi
+
+
+##
+## for a list of properties
+## see https://github.com/igvteam/igv.js/blob/aeab8fc17433703c4cae8b9dc8ffc303ec689ea8/js/bam/alignmentTrack.js#L30 
+##
+cat << 'EOF' > TMP/jeter.awk
+BEGIN	{
+	FS="\t";
+	}
+	{
+	if(NR>1) printf(",");
+	T = "bam";
+	if(\$2 ~ /cram\$/) T="cram";
+	printf("{");
+	printf("\\"name\\":\\"%s\\",",\$1);
+	printf("\\"format\\":\\"%s\\",",T);
+	printf("\\"type\\":\\"alignment\\",");
+	printf("\\"url\\":\\"%s\\",",\$2);
+	printf("\\"showSoftClips\\": ${showSoftClips},");
+	printf("\\"showInsertions\\": ${showInsertions}");
+	printf("}\\n");
+	}
+EOF
+
+
+
+samtools samples < TMP/jeter.list |\
+	awk -f TMP/jeter.awk >> TMP/tracks.json
+
+echo ']' >> TMP/tracks.json
+
+# check json
+python3 -m json.tool TMP/tracks.json 1>&2
+
+
 create_report TMP/jeter.bed  "${fasta}" \\
 	--ideogram "${cytoband}" \\
 	--title "${meta.interval}" \\
 	--flanking "${meta.flanking}" \\
+	--roi TMP/jeter.bed \\
 	${isBlank(info_columns)?"":"--info-columns \"${info_columns}\""} \\
-	--tracks ${bams.join(" ")} \\
-	${refgene} \\
-	${vcf?"\"${vcf}\"":""} \\
+	--track-config TMP/tracks.json  \\
 	--output TMP/jeter.html
 
 cat << '__EOF__' > TMP/jeter.xsl

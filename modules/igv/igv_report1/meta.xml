@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="IGV_REPORT">
+<description>Create IGV report as HTML files</description>
 <input>
 </input>
 <output>
 </output>
+<tools>
+    <tool name="igv_reports"/>
+     <tool name="jvarkit"/>
+</tools>
 </process>
