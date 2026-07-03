@@ -412,7 +412,7 @@ gunzip -c  "${tsv_gz}" |\\
 		awk -F '\t' '(NR>1 && (\$12*1.0) >= ${min_p_value})' |\\
 		LC_ALL=C sort -T TMP  --buffer-size=${task.memory.mega}M  -t '\t' -k12,12gr |\\
 		uniq |\\
-		head -n ${limit} >> TMP/jeter.txt
+		awk '(NR <= ${limit})'  >> TMP/jeter.txt
 		
 		
 mv TMP/jeter.txt "${prefix}_mqc.tsv"
