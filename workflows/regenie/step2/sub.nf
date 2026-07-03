@@ -408,7 +408,7 @@ set +o pipefail
 gunzip -c  "${tsv_gz}" | head -n 1 >> TMP/jeter.txt
 set -o pipefail
 
-gunzip -c  "${tsv_gz}" |
+gunzip -c  "${tsv_gz}" |\\
 		awk -F '\t' '(NR>1 && (\$12*1.0) >= ${min_p_value})' |\\
 		LC_ALL=C sort -T TMP  --buffer-size=${task.memory.mega}M  -t '\t' -k12,12gr |\\
 		uniq |\\
