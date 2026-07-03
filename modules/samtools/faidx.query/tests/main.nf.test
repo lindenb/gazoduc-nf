@@ -1,0 +1,53 @@
+nextflow_process {
+
+    name "Test Process SAMTOOLS_FAIDX_QUERY"
+    script "modules/samtools/faidx.query/main.nf"
+    process "SAMTOOLS_FAIDX_QUERY"
+    tag "gitlab_ci"
+    tag "modules"
+    tag "modules/samtools"
+    tag "modules/samtools/faidx.query"
+
+    test("BASIC") {
+
+        when {
+            
+            process {
+                """
+                input[0] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.fa")]
+                input[1] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.fa.fai")]
+                input[2] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.01.bed")]                """
+            }
+        }
+
+        then {
+            assert process.success
+            //assert snapshot(process.out).match()
+        }
+
+    }
+
+
+    test("STUB") {
+	tag "stub"
+	options "-stub"
+        when {
+           
+            process {
+                """
+                input[0] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.fa")]
+                input[1] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.fa.fai")]
+                input[2] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.01.bed")]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            //assert snapshot(process.out).match()
+        }
+
+    }
+
+
+}

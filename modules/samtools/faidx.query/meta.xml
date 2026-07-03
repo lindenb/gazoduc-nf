@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="SAMTOOLS_FAIDX_QUERY">
+<description>Query fasta with <code>samtools faidx</code></description>
+<input>
+</input>
+<output>
+</output>
+</process>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="wgsim"  xmlns:xi="http://www.w3.org/2001/XInclude">
+<description>generate random fastq with wgsim</description>
+
+<params>
+        <param name="fasta" type="path" required="true">
+            <description>fasta file</description>
+        </param>
+        <param name="n_samples" type="int" default="10">
+            <description>number of samples to generate</description>
+        </param>
+          <param name="random_seed" type="int" default="0">
+            <description>random seed</description>
+        </param>
+</params>
+</schema>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="SAMTOOLS_FAIDX">
+<description>Index fasta with <code>samtools faidx</code></description>
 <input>
 </input>
 <output>
