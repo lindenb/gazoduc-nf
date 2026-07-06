@@ -75,7 +75,7 @@ script:
 	def cadd_phred = ((task.ext.cadd_phred?:-1.0) as double)
 	// filters like --apply-filters 'PASS,.'
 	def args1 = task.ext.args1?:""
-	def with_count = (task.ext.with_count?:false).toBoolean()
+	def with_count = parseBoolean(task.ext.with_count?:false)
 	def with_contrast  = parseBoolean(task.ext.with_contrast?:true)
 	def jvm = task.ext.jvm?:" -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
 	def prefix = task.ext.prefix?:"${meta.id}${bed?".${bed.name}":""}.wgselect"
@@ -120,8 +120,8 @@ touch TMP/variant_list.txt
 	# sample to exclude ?
 	if ${exclude_samples?true:false} && test -s "${exclude_samples}"
 	then
-		comm -1 -2 \
-			<(sort  TMP/samples.in.vcf.txt ) \
+		comm -1 -2 \\
+			<(sort  TMP/samples.in.vcf.txt ) \\
 			<(sort  "${exclude_samples}" | grep -v '^#' | grep -v '^\$' ) > TMP/samples.filtered.txt
 	fi
 
@@ -249,12 +249,6 @@ touch TMP/variant_list.txt
 	countIt "F_MISSING_${f_missing}" TMP/jeter1.bcf TMP/jeter2.bcf
 	mv TMP/jeter2.bcf TMP/jeter1.bcf
 
-	## update VCF ID. Useful for plink stuff #########################################################
-	if ${with_setid} ; then
-		bcftools annotate --set-id ${id_format}  -O b -o TMP/jeter2.bcf TMP/jeter1.bcf
-		mv TMP/jeter2.bcf TMP/jeter1.bcf
-	fi
-
 	
 	## sex et homvar (1 homvar and 0 het) ################################################################
 	if ${with_homvar == true } ; then
@@ -292,6 +286,14 @@ touch TMP/variant_list.txt
 	countIt "spandel" TMP/jeter1.vcf TMP/jeter2.vcf
 	mv TMP/jeter2.vcf TMP/jeter1.vcf
 
+	## update VCF ID. Useful for plink stuff #########################################################
+	if ${with_setid} ; then
+		bcftools annotate --set-id ${id_format}  -O v -o TMP/jeter2.vcf TMP/jeter1.vcf
+		mv TMP/jeter2.vcf TMP/jeter1.vcf
+	fi
+
+
+
 
 	## polyx ###################################################################################
 
@@ -300,7 +302,7 @@ touch TMP/variant_list.txt
 		echo "##show me vcf" 1>&2
 		head TMP/jeter1.vcf  1>&2
 
-		${jvarkit} vcfpolyx -R "${fasta}" --tag POLYX -n "${polyx}" TMP/jeter1.vcf |\
+		${jvarkit} vcfpolyx -R "${fasta}" --tag POLYX -n "${polyx}" TMP/jeter1.vcf |\\
 		bcftools view -e 'FILTER~"POLYX_ge_${polyx}"' > TMP/jeter2.vcf
 		countIt "polyx${polyx}" TMP/jeter1.vcf TMP/jeter2.vcf
 

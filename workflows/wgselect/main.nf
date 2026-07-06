@@ -30,6 +30,7 @@ include { paramsSummaryLog                                        } from 'plugin
 include { parseBoolean                                            } from '../../modules/utils/functions.nf'
 include { flatMapByIndex                                          } from '../../modules/utils/functions.nf'
 include { makeKey                                                 } from '../../modules/utils/functions.nf'
+include { runOnComplete                                           } from '../../modules/utils/functions.nf'
 include { PREPARE_ONE_REFERENCE                                   } from '../../subworkflows/samtools/prepare.one.ref'
 include { BEDTOOLS_INTERSECT as BEDTOOLS_INTERSECT1               } from '../../modules/bedtools/intersect' 
 include { BEDTOOLS_INTERSECT as BEDTOOLS_INTERSECT2               } from '../../modules/bedtools/intersect' 
@@ -444,6 +445,8 @@ workflow {
 		[[id:"no_mqc_config"],[]],
 		JVARKIT_MULTIQCPOSTPROC.out.json.map{_meta,f->f}.collect().map{files->[metadata.plus(id:"perpop"),files.sort()]}
 		)
+	
+	runOnComplete(workflow);
 	}
 
 process MAKE_PEDIGREE {

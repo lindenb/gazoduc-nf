@@ -585,6 +585,7 @@ workflow {
 		metadata,
 		jvarkit_filter
 		)
+	runOnComplete(workflow);
 }
 
 
