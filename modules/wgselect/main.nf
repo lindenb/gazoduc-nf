@@ -286,6 +286,7 @@ touch TMP/variant_list.txt
 
 	# ignore spanning deletions #################################################################
 	# awk -F '\t' '(\$0 ~ /^#/ || \$5!="*")'  TMP/jeter1.vcf > TMP/jeter2.vcf
+	mv TMP/jeter2.vcf TMP/jeter1.vcf
 	bcftools view  --trim-unseen-allele  -O v -o TMP/jeter2.vcf TMP/jeter1.vcf
 
 	countIt "spandel" TMP/jeter1.vcf TMP/jeter2.vcf
