@@ -50,7 +50,7 @@ input:
 	tuple val(meta  ), path(vcf),path(vcfidx),path(bed)
 	
 output:
-	tuple val(meta),path("*.bcf"),path("*.bcf.csi"), emit: vcf
+	tuple val(meta),path("*.bcf"),path("*.bcf.csi"), optional:true, emit: vcf
 	tuple val(meta),path("*variant_list.txt.gz"), optional:true,emit:variants_list
 	path("versions.yml"),emit:versions
 script:
@@ -91,6 +91,7 @@ script:
 	def with_alphamissense = parseBoolean(task.ext.with_alphamissense?:true)
 	def phyloP_treshold = ((task.ext.phyloP_treshold?:-1) as double)
 	def with_phyloPBigWig = parseBoolean(task.ext.with_phyloPBigWig?:true)
+	def args_vcfgnomad = task.ext.args_vcfgnomad?:""
 """
 hostname 1>&2
 set -x
@@ -239,11 +240,6 @@ touch TMP/variant_list.txt
 	fi
 
 
-	# force recalculation of AF/AC/AN #########################################################
-	bcftools  +fill-tags -O u -o TMP/jeter2.bcf TMP/jeter1.bcf -- -t  AN,AC,AF,AC_Hom,AC_Het,AC_Hemi,NS
-	countIt "filltags" TMP/jeter1.bcf TMP/jeter2.bcf
-	mv TMP/jeter2.bcf TMP/jeter1.bcf
-
 	## too many no-call ("genotyping rate" >= 95%) #################################################
 	bcftools view -i 'CHROM=="Y" || CHROM=="chrY" ||  F_MISSING < ${f_missing}' -O b -o TMP/jeter2.bcf TMP/jeter1.bcf
 	countIt "F_MISSING_${f_missing}" TMP/jeter1.bcf TMP/jeter2.bcf
@@ -270,20 +266,15 @@ touch TMP/variant_list.txt
 		mv TMP/jeter2.bcf TMP/jeter1.bcf
 	fi
 
-	# not in pedigree ###########################################################################
-	bcftools view -i 'AC[*]>0' -O v -o TMP/jeter2.vcf TMP/jeter1.bcf 
-
-	countIt "AC_GT_0" TMP/jeter1.bcf TMP/jeter2.vcf
-	mv TMP/jeter2.vcf TMP/jeter1.vcf
-	rm TMP/jeter1.bcf
 
 
 	# ignore spanning deletions #################################################################
-	# awk -F '\t' '(\$0 ~ /^#/ || \$5!="*")'  TMP/jeter1.vcf > TMP/jeter2.vcf
-	mv TMP/jeter2.vcf TMP/jeter1.vcf
-	bcftools view  --trim-unseen-allele  -O v -o TMP/jeter2.vcf TMP/jeter1.vcf
+	bcftools view -O v TMP/jeter1.bcf |\\
+	 	awk -F '\t' '(\$0 ~ /^#/ || \$5!="*")'  |\\
+		bcftools view  --trim-unseen-allele  -O v -o TMP/jeter2.vcf
 
-	countIt "spandel" TMP/jeter1.vcf TMP/jeter2.vcf
+	countIt "spandel" TMP/jeter1.bcf TMP/jeter2.vcf
+	rm TMP/jeter1.bcf
 	mv TMP/jeter2.vcf TMP/jeter1.vcf
 
 	## update VCF ID. Useful for plink stuff #########################################################
@@ -292,7 +283,16 @@ touch TMP/variant_list.txt
 		mv TMP/jeter2.vcf TMP/jeter1.vcf
 	fi
 
+	# force recalculation of AF/AC/AN #########################################################
+	bcftools  +fill-tags -O v -o TMP/jeter2.vcf TMP/jeter1.vcf -- -t  AN,AC,AF,AC_Hom,AC_Het,AC_Hemi,NS
+	countIt "filltags" TMP/jeter1.vcf TMP/jeter2.vcf
+	mv TMP/jeter2.vcf TMP/jeter1.vcf
 
+	# not in pedigree ###########################################################################
+	bcftools view -i 'AC[*]>0' -O v -o TMP/jeter2.vcf TMP/jeter1.vcf
+
+	countIt "AC_GT_0" TMP/jeter1.vcf TMP/jeter2.vcf
+	mv TMP/jeter2.vcf TMP/jeter1.vcf
 
 
 	## polyx ###################################################################################
@@ -466,6 +466,7 @@ __EOF__
 
         	# gnomad genome
         	${jvarkit} vcfgnomad \\
+			${args_vcfgnomad} \\
 			--bufferSize 1000 \\
 			-F '${gnomadPop}' \\
                 	-g "${gnomad}" \\
@@ -585,6 +586,16 @@ countIt "final" TMP/jeter1.vcf "${prefix}.contig.bcf"
 gzip --best TMP/variant_list.txt
 
 mv TMP/variant_list.txt.gz "${prefix}.variant_list.txt.gz"
+
+#   
+# there is NO variant in the final VCF. No need to keep it
+#
+if test \$(bcftools query -f "\\n" "${prefix}.contig.bcf" |wc -l) -eq 0
+then
+	rm -vf "${prefix}.contig.bcf" "${prefix}.contig.bcf.csi"
+fi
+
+
 
 cat << __EOF__ > versions.yml
 ${task.process}:
