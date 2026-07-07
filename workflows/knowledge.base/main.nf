@@ -49,13 +49,18 @@ include { MULTIQC                                 } from '../../modules/multiqc'
 include { COMPILE_VERSIONS                        } from '../../modules/versions/main.nf'
 
 
-def XSD_NS = "http://www.w3.org/2001/XMLSchema"
-def U1087_NS = "https://umr1087.univ-nantes.fr/rdf/"
+def XSD_NS() {
+	return  "http://www.w3.org/2001/XMLSchema" ;
+	}
+def U1087_NS() {
+	return  "https://umr1087.univ-nantes.fr/rdf/" ;
+	}
+
 workflow {
 	metadata = [id:"knowledge"]
-	versions = Channel.empty()
-	multiqc =  Channel.empty()
-	rdfdocs = Channel.empty()
+	versions = channel.empty()
+	multiqc =  channel.empty()
+	rdfdocs = channel.empty()
 
 	if(params.fasta==null) {
 		log.warn("--fasta missing")
@@ -68,9 +73,9 @@ workflow {
 	
 	PREPARE_ONE_REFERENCE(
 			metadata.plus( skip_scatter : true ),
-			Channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
+			channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
 			)
-  	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
+	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
 	JENA_DOWNLOAD(metadata)
 	versions = versions.mix(JENA_DOWNLOAD.out.versions)
@@ -85,13 +90,13 @@ workflow {
 	 * use scatter_bed to find places to cut gtf file
 	 */
 	ch1 = LINUX_SPLIT_GTF.out.output
-		.map{meta,f->f instanceof List?f:[f]}
+		.map{_meta,f->(f instanceof List)?f:[f]}
 		.flatMap()
 		.map{gtf->[[id:gtf.name.md5()],gtf]}
 
 	
 	DOWNLOAD_ONTOLOGY(
-		Channel.of(
+		channel.of(
 		[ [id:"hp"],"https://github.com/obophenotype/human-phenotype-ontology/raw/refs/heads/master/hp-base.owl"],
 		[ [id:"doid"],"https://raw.githubusercontent.com/DiseaseOntology/HumanDiseaseOntology/main/src/ontology/doid.owl"],
 		[ [id:"go"],"https://current.geneontology.org/ontology/go.owl"],
@@ -106,7 +111,7 @@ workflow {
 	versions = versions.mix(DOWNLOAD_ONTOLOGY.out.versions)
 	rdfdocs = rdfdocs.mix(DOWNLOAD_ONTOLOGY.out.rdf)
 
-	rdfdocs = rdfdocs.mix(Channel.of([[id:"custom"],file("${moduleDir}/assets/custom.rdf")]))
+	rdfdocs = rdfdocs.mix(channel.of([[id:"custom"],file("${moduleDir}/assets/custom.rdf")]))
 
 
 	/** convert GTF to XML */
@@ -125,8 +130,7 @@ workflow {
 	JENA_ARQ_SO(
 		JENA_DOWNLOAD.out.arq,
 		DOWNLOAD_ONTOLOGY.out.rdf.filter{meta,_rdf->meta.id=="so"},
-		[[id:"q",sparql_query:
-			"""
+		[[id:"q",sparql_query: """
 			prefix owl: <http://www.w3.org/2002/07/owl#>
 			prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 
@@ -222,7 +226,7 @@ workflow {
 	
 	PREPARE_QUERY(
 		DESCENDANTS1.out.children,
-		Channel.of(
+		channel.of(
 			[[id:"gwascat"],file("${moduleDir}/assets/gwascat.01.sparql")],
 			[[id:"mondo"],  file("${moduleDir}/assets/mondo.01.sparql")]
 			)
@@ -278,7 +282,7 @@ workflow {
 	dispatch_ch1 = TDB_QUERY2.out.output
 		.mix(TDB_QUERY1.out.output)
 		.mix(simplified_stringdb)
-		.join(Channel.of(
+		.join(channel.of(
 			[[id:"stringdb" ] ,file("${moduleDir}/assets/stringdb.as"),  ["type":"bed4+9"]],
 			[[id:"gwascat"  ], file("${moduleDir}/assets/gwascat.as"),   ["type":"bed4+4"]],
 			[[id:"mondo"    ], file("${moduleDir}/assets/mondo.as"),     ["type":"bed4+7"]],
@@ -350,7 +354,7 @@ email me@nowhere.com
 	
     MULTIQC(
 		[[id:"no_mqc_config"],[]],
-        multiqc.collect().map{[metadata,it]}
+        multiqc.collect().map{f->[metadata,f]}
 		)
 	}
 
@@ -398,7 +402,7 @@ cat << EOF > TMP/ncbi.rdf
         xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
         xmlns:dc="http://purl.org/dc/elements/1.1/"
-        xmlns:u="${U1087_NS}"
+        xmlns:u="${U1087_NS()}"
   >
 EOF
 
@@ -455,7 +459,7 @@ cat << EOF > TMP/atlas.rdf
         xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
         xmlns:dc="http://purl.org/dc/elements/1.1/"
-        xmlns:u="${U1087_NS}"
+        xmlns:u="${U1087_NS()}"
   >
 EOF
 
@@ -579,10 +583,10 @@ cat << EOF > TMP/string.rdf
         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
         xmlns:dc="http://purl.org/dc/elements/1.1/"
 		xmlns:owl ="http://www.w3.org/2002/07/owl#"
-        xmlns:u="${U1087_NS}"
+        xmlns:u="${U1087_NS()}"
   >
 
- <owl:Class rdf:about="${U1087_NS}StringInteraction">
+ <owl:Class rdf:about="${U1087_NS()}StringInteraction">
 		<rdfs:label>string_interaction</rdfs:label>
 		<rdfs:comment>Interaction in String Database ${url}</rdfs:comment>
  </owl:Class>
@@ -596,7 +600,7 @@ curl "${url}" |\\
 		printf("<u:StringInteraction>\\n");
 			printf("  <u:protein_1 rdf:resource=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\"/>\\n",\$1);
 			printf("  <u:protein_2 rdf:resource=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\"/>\\n",\$2);
-			printf("  <u:treshold  rdf:datatype=\\"${XSD_NS}#double\\">%s</u:treshold>\\n",\$3);
+			printf("  <u:treshold  rdf:datatype=\\"${XSD_NS()}#double\\">%s</u:treshold>\\n",\$3);
 		printf("</u:StringInteraction>\\n");
 	}' >> TMP/string.rdf
 
@@ -639,7 +643,7 @@ cat << EOF > TMP/monarch.rdf
         xmlns:dc="http://purl.org/dc/elements/1.1/"
 		xmlns:owl ="http://www.w3.org/2002/07/owl#"
 		xmlns:biolink = "https://w3id.org/biolink/vocab/"
-        xmlns:u="${U1087_NS}"
+        xmlns:u="${U1087_NS()}"
   >
 
     <owl:Class rdf:about="https://w3id.org/biolink/vocab/gene_associated_with_condition">
@@ -710,26 +714,26 @@ cat << EOF > TMP/goa.rdf
         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
         xmlns:dc="http://purl.org/dc/elements/1.1/"
 		xmlns:owl ="http://www.w3.org/2002/07/owl#"
-        xmlns:u="${U1087_NS}"
+        xmlns:u="${U1087_NS()}"
   >
 
- <owl:Class rdf:about="${U1087_NS}GOAEvidence">
+ <owl:Class rdf:about="${U1087_NS()}GOAEvidence">
 		<rdfs:label>goa_evidence</rdfs:label>
 		<rdfs:comment>Evidence in GOA (like 'Inferred by Curator')</rdfs:comment>
  </owl:Class>
  
- <owl:Class rdf:about="${U1087_NS}GOAQualifier">
+ <owl:Class rdf:about="${U1087_NS()}GOAQualifier">
 		<rdfs:label>goa_qualifier</rdfs:label>
  </owl:Class> 
 
- <owl:Class rdf:about="${U1087_NS}GOAEntry">
+ <owl:Class rdf:about="${U1087_NS()}GOAEntry">
 		<rdfs:label>goa_entry</rdfs:label>
 		<rdfs:comment>entry in goa (${url})</rdfs:comment>
  </owl:Class> 
  
 EOF
 
-cat << EOF | awk -F '|' '{printf("<u:GOAEvidence rdf:about=\\"${U1087_NS}goa/evidence/%s\\"><dc:title>%s</dc:title><u:weight rdf:datatype=\\"${XSD_NS}#int\\">%d</u:weight></u:GOAEvidence>\\n",\$1,\$2,(NR<3 || \$3==""?0:int(\$3)));}'  >> TMP/goa.rdf
+cat << EOF | awk -F '|' '{printf("<u:GOAEvidence rdf:about=\\"${U1087_NS()}goa/evidence/%s\\"><dc:title>%s</dc:title><u:weight rdf:datatype=\\"${XSD_NS()}#int\\">%d</u:weight></u:GOAEvidence>\\n",\$1,\$2,(NR<3 || \$3==""?0:int(\$3)));}'  >> TMP/goa.rdf
 IC|Inferred by Curator 
 IBA|Inferred from Biological aspect of Ancestor 
 IBD|Inferred from Biological aspect of Descendant 
@@ -761,7 +765,7 @@ EOF
 
 echo 'acts_upstream_of,acts_upstream_of_negative_effect,acts_upstream_of_or_within,acts_upstream_of_or_within_negative_effect,acts_upstream_of_or_within_positive_effect,acts_upstream_of_positive_effect,colocalizes_with,contributes_to,enables,involved_in,is_active_in,located_in,part_of' |\
 	 tr "," "\\n" |\\
-	 awk  '{W=0; printf("<u:GOAQualifier rdf:about=\\"${U1087_NS}goa/qualifier/%s\\"><dc:title>%s</dc:title><u:weight rdf:datatype=\\"${XSD_NS}#int\\">%s</u:weight></u:GOAQualifier>\\n",\$1,\$1,int(W));}'  >> TMP/goa.rdf
+	 awk  '{W=0; printf("<u:GOAQualifier rdf:about=\\"${U1087_NS()}goa/qualifier/%s\\"><dc:title>%s</dc:title><u:weight rdf:datatype=\\"${XSD_NS()}#int\\">%s</u:weight></u:GOAQualifier>\\n",\$1,\$1,int(W));}'  >> TMP/goa.rdf
 
 cat << 'EOF' > TMP/jeter.awk
 /^!/ {next;}
@@ -774,8 +778,8 @@ cat << 'EOF' > TMP/jeter.awk
 	printf("<u:GOAEntry>\\n");
 	  printf("  <u:gene_name>%s</u:gene_name>\\n",\$3);
 	  printf("  <u:has_go rdf:resource=\\"http://purl.obolibrary.org/obo/%s\\"/>\\n",G);
-	  printf("  <u:has_qualifier rdf:resource=\\"${U1087_NS}goa/qualifier/%s\\"/>\\n",\$4);
-	  printf("  <u:has_evidence rdf:resource=\\"${U1087_NS}goa/evidence/%s\\"/>\\n",\$7);
+	  printf("  <u:has_qualifier rdf:resource=\\"${U1087_NS()}goa/qualifier/%s\\"/>\\n",\$4);
+	  printf("  <u:has_evidence rdf:resource=\\"${U1087_NS()}goa/evidence/%s\\"/>\\n",\$7);
 
 	N=split(\$6,a,/[|]/);
 	for(i=1;i<=N;i++) {
@@ -877,7 +881,7 @@ cat << 'EOF' > TMP/jeter.awk
 			printf("  <u:downstream_gene  rdf:resource=\\"http://rdf.ebi.ac.uk/resource/ensembl/%s\\"/>\\n",a[i]);
 			}
 		}
-	printf("  <u:p-value  rdf:datatype=\\"${XSD_NS}#double\\">%s</u:p-value>\\n",\$28);
+	printf("  <u:p-value  rdf:datatype=\\"${XSD_NS()}#double\\">%s</u:p-value>\\n",\$28);
 	printf("  <u:study>\\n");
 		printf("    <u:GWASCatalogStudy  rdf:about=\\"https://www.ebi.ac.uk/gwas/studies/%s\\">\\n",\$37);
 		printf("    <dc:title><![CDATA[%s]]></dc:title>\\n",\$7);
@@ -898,15 +902,15 @@ cat << EOF > TMP/${prefix}.rdf
         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
         xmlns:dc="http://purl.org/dc/elements/1.1/"
 		xmlns:owl ="http://www.w3.org/2002/07/owl#"
-        xmlns:u="${U1087_NS}"
+        xmlns:u="${U1087_NS()}"
   >
 
- <owl:Class rdf:about="${U1087_NS}GWASCatalogEntry">
+ <owl:Class rdf:about="${U1087_NS()}GWASCatalogEntry">
 		<rdfs:label>gwas_catalog_entry</rdfs:label>
 		<rdfs:comment>Entry in gwas catalog (${url})</rdfs:comment>
  </owl:Class> 
 
- <owl:Class rdf:about="${U1087_NS}GWASCatalogStudy">
+ <owl:Class rdf:about="${U1087_NS()}GWASCatalogStudy">
 		<rdfs:label>gwas_catalog_study</rdfs:label>
 		<rdfs:comment>study in gwas catalog (${url})</rdfs:comment>
  </owl:Class> 
