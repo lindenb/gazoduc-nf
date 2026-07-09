@@ -58,7 +58,8 @@ include { GROUP_BY_GENE                            } from '../../modules/jvarkit
 include { META_TO_PED                              } from '../../subworkflows/pedigree/meta2ped'
 include { VCF_INPUT as GNOMAD_INPUT                } from '../../subworkflows/nf/vcf_input'
 include { ENCODE_BLACKLIST                         } from '../../modules/encode/blacklist' 
-include { BEDTOOLS_SUBTRACT                        } from '../../modules/bedtools/subtract' 
+include { BEDTOOLS_SUBTRACT                        } from '../../modules/bedtools/subtract'
+include { BEDTOOLS_CONCAT                          } from '../../modules/bedtools/concat' 
 include { BEDTOOLS_INTERSECT                       } from '../../modules/bedtools/intersect' 
 include { BCFTOOLS_QUERY                           } from '../../modules/bcftools/query'
 include { BCFTOOLS_SORT as BCFTOOLS_SORT2          } from '../../modules/bcftools/sort' 
@@ -67,6 +68,7 @@ include { DOWNLOAD_CYTOBAND                        } from '../../modules/ucsc/do
 include { DOWNLOAD_REFGENE                         } from '../../modules/ucsc/download.refgene'
 include { IGV_REPORT                               } from '../../modules/igv/igv_report1'
 include { VCF_FOR_IGV                              } from '../../modules/jvarkit/vcf4igv'
+include { LCR_DOWNLOAD                             } from '../../modules/lcr/download'
 
 List fractionate(List Lsrc,int count) {
 	try {
@@ -120,8 +122,8 @@ workflow {
 
 
 	def metadata = [id:"ultrares"]
-	versions = Channel.empty()
-	multiqc  = Channel.empty()
+	versions = channel.empty()
+	multiqc  = channel.empty()
 
 
 	if(params.fasta==null) {
@@ -138,7 +140,9 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 			metadata,
-			Channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
+			channel.of(params.fasta)
+				.map{f->file(f)}
+				.map{f->[[id:f.baseName],f]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -228,6 +232,11 @@ workflow {
 		bed = BEDTOOLS_INTERSECT.out.bed
 		}
 
+	bec_concat_ch = channel.empty()
+
+	// add poly-NNN in the genome
+	bec_concat_ch = bec_concat_ch.mix(PREPARE_ONE_REFERENCE.out.complement_bed)
+
 	/***************************************************
 	*
 	* Download encode black list
@@ -235,7 +244,30 @@ workflow {
 	*/
 	ENCODE_BLACKLIST(PREPARE_ONE_REFERENCE.out.dict)
 	versions = versions.mix(ENCODE_BLACKLIST.out.versions)
-	BEDTOOLS_SUBTRACT(bed.combine(ENCODE_BLACKLIST.out.bed).map{meta1,bed1,_meta2,bed2->[meta1,bed1,bed2]})
+	bec_concat_ch = bec_concat_ch.mix(ENCODE_BLACKLIST.out.bed)
+
+	/***************************************************
+	*
+	* Download low complexity region
+	*
+	*/
+	LCR_DOWNLOAD(PREPARE_ONE_REFERENCE.out.dict)
+	versions = versions.mix(LCR_DOWNLOAD.out.versions)
+	bec_concat_ch = bec_concat_ch.mix(LCR_DOWNLOAD.out.tabix.map{meta,vcf,_tbi->[meta,vcf]})
+
+	/**
+	 * merge LCR and black-encode
+	 */
+	BEDTOOLS_CONCAT(
+		bec_concat_ch
+			.map{_meta,f->f}
+			.collect()
+			.map{f->[[id:"blackbed"],f.sort()]}
+		)
+	versions = versions.mix(BEDTOOLS_CONCAT.out.versions)
+
+
+	BEDTOOLS_SUBTRACT(bed.combine(BEDTOOLS_CONCAT.out.bed).map{meta1,bed1,_meta2,bed2->[meta1,bed1,bed2]})
     versions = versions.mix(BEDTOOLS_SUBTRACT.out.versions)
     bed = BEDTOOLS_SUBTRACT.out.bed.first()
 
@@ -251,56 +283,56 @@ workflow {
 	versions = versions.mix(BED_CLUSTER.out.versions)
 	bed = BED_CLUSTER.out.bed
 		.map{_meta,bed->bed}
-		.map{it instanceof List?it:[it]}
+		.map{f->(f instanceof List)?f:[f]}
 		.flatMap()
 		.map{bed->[[id:bed.baseName],bed]}
 	
 
 	bams_list10   = META_TO_BAMS.out.bams
-		.map{meta,bam,bai,fasta,fai,dict->[meta,bam,bai]}
+		.map{meta,bam,bai,_fasta,_fai,_dict->[meta,bam,bai]}
 		.collect(flat:false)
-		.flatMap{fractionate(it,10)}
-		.flatMap{meta,bam,bai->[bam,bai]}
+		.flatMap{r->fractionate(r,10)}
+		.flatMap{_meta,bam,bai->[bam,bai]}
 		.collect(flat:true,sort:true)
 		.map{files->[[id:"list10"],files]}
 
 	bams_list100   = META_TO_BAMS.out.bams
-		.map{meta,bam,bai,fasta,fai,dict->[meta,bam,bai]}
+		.map{meta,bam,bai,_fasta,_fai,_dict->[meta,bam,bai]}
 		.collect(flat:false)
-		.flatMap{fractionate(it,100)}
-		.flatMap{meta,bam,bai->[bam,bai]}
+		.flatMap{r->fractionate(r,100)}
+		.flatMap{_meta,bam,bai->[bam,bai]}
 		.collect(flat:true,sort:true)
 		.map{files->[[id:"list100"],files]}
 
 	bams_list250   = META_TO_BAMS.out.bams
-		.map{meta,bam,bai,fasta,fai,dict->[meta,bam,bai]}
+		.map{meta,bam,bai,_fasta,_fai,_dict->[meta,bam,bai]}
 		.collect(flat:false)
-		.flatMap{fractionate(it,250)}
-		.flatMap{meta,bam,bai->[bam,bai]}
+		.flatMap{r->fractionate(r,250)}
+		.flatMap{_meta,bam,bai->[bam,bai]}
 		.collect(flat:true,sort:true)
 		.map{files->[[id:"list250"],files]}
 
 	bams_list500   = META_TO_BAMS.out.bams
-		.map{meta,bam,bai,fasta,fai,dict->[meta,bam,bai]}
+		.map{meta,bam,bai,_fasta,_fai,_dict->[meta,bam,bai]}
 		.collect(flat:false)
-		.flatMap{fractionate(it,500)}
-		.flatMap{meta,bam,bai->[bam,bai]}
+		.flatMap{r->fractionate(r,500)}
+		.flatMap{_meta,bam,bai->[bam,bai]}
 		.collect(flat:true,sort:true)
 		.map{files->[[id:"list500"],files]}
 	
 	bams_list1000   = META_TO_BAMS.out.bams
-		.map{meta,bam,bai,fasta,fai,dict->[meta,bam,bai]}
+		.map{meta,bam,bai,_fasta,_fai,_dict->[meta,bam,bai]}
 		.collect(flat:false)
-		.flatMap{fractionate(it,1000)}
-		.flatMap{meta,bam,bai->[bam,bai]}
+		.flatMap{r->fractionate(r,1000)}
+		.flatMap{_meta,bam,bai->[bam,bai]}
 		.collect(flat:true,sort:true)
 		.map{files->[[id:"list1000"],files]}
 
 	bams_listALL   = META_TO_BAMS.out.bams
-		.map{meta,bam,bai,fasta,fai,dict->[meta,bam,bai]}
+		.map{meta,bam,bai,_fasta,_fai,_dict->[meta,bam,bai]}
 		.collect(flat:false)
-		.flatMap{fractionate(it,-1)}
-		.flatMap{meta,bam,bai->[bam,bai]}
+		.flatMap{r->fractionate(r,-1)}
+		.flatMap{_meta,bam,bai->[bam,bai]}
 		.collect(flat:true,sort:true)
 		.map{files->[[id:"list_all"],files]}
 
@@ -325,9 +357,9 @@ workflow {
 	*
 	*/
 	if(params.jvarkit_filter!=null) {
-		jvarkit_filter = Channel.of(params.jvarkit_filter)
-			.map{file(it)}
-			.map{[[id:it.baseName],it]}
+		jvarkit_filter = channel.of(params.jvarkit_filter)
+			.map{f->file(f)}
+			.map{f->[[id:f.baseName],f]}
 			.first()
 		}
 	else
@@ -501,7 +533,7 @@ workflow {
 	versions = versions.mix(ITER_ALL.out.versions)
 	multiqc = multiqc.mix(ITER_ALL.out.multiqc)
 
-	JVARKIT_FILTER_LOWQUAL(ITER_ALL.out.vcf.map{meta,vcf,tbi->[meta,vcf]})
+	JVARKIT_FILTER_LOWQUAL(ITER_ALL.out.vcf.map{meta,vcf,_tbi->[meta,vcf]})
 	versions = versions.mix(JVARKIT_FILTER_LOWQUAL.out.versions)
 
 	/**
@@ -563,7 +595,7 @@ workflow {
 			ref: v[3]
 			]}
 		.combine(META_TO_BAMS.out.bams
-			.filter{meta,bam,bai,fasta,fai,dict->meta.status=="case"}
+			.filter{meta,_bam,_bai,_fasta,_fai,_dict->meta.status=="case"}
 			)
 		.filter{"A"=="B"} //TODO, handle multi fasta
 
@@ -599,13 +631,28 @@ output:
 script:
 """
 
+cat << '__EOF__' >> README.md
+
+## Regions of interest
+
+The following regions are ignored:
+
+  - variants overlaping the Encode "blacklist" BED
+  - variants overlaping the Low Complexity Regions (LCR) BED
+  - variants overlaping the poly-N regions of the genome
+
+__EOF__
+
 
 if ${select_code?true:false}
 then
 cat << '__EOF__' >> README.md
+
+
 ## Variant Filtration
 
-VCF was filtered with jvarkit:vcffilterjdk :
+
+VCF was filtered with jvarkit:vcffilterjdk using the following code :
 <pre>
 __EOF__
 

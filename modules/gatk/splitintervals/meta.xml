@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="SPLIT_INTERVALS">
+<description>This tool takes in intervals and splits them into interval files for scattering. The resulting files contain equal number of bases. </description>
+<input>
+</input>
+<output>
+</output>
+</process>

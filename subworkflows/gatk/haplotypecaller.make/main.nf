@@ -93,7 +93,7 @@ main:
 	dispatch_ch = bams
 		.map{_meta,bam,bai->[bam,bai]}
 		.collect(flat:false)
-		.flatMap(array->groupByBatch(array, ((metadata.batch_size?:10) as int)))
+		.flatMap{array->groupByBatch(array, ((metadata.batch_size?:10) as int))}
 		.map{array->[array.sort()]}//protect array
 		.combine(beds)
 		.multiMap{array,meta,bed->

@@ -1,0 +1,86 @@
+nextflow_process {
+
+    name "Test Process SPLIT_INTERVALS"
+    script "modules/gatk/splitintervals/main.nf"
+    process "SPLIT_INTERVALS"
+    tag "gitlab_ci"
+    tag "modules"
+    tag "modules/gatk"
+    tag "modules/gatk/splitintervals"
+    config "./nextflow.config"
+
+    test("BASIC") {
+
+        when {
+            params {
+                // define parameters here. Example:
+                // outdir = "tests/results"
+            }
+            process {
+                """
+                input[0] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.fa")]
+                input[1] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.fa.fai")]
+                input[2] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.dict")]
+                input[3] = [[id:"rgn"],file("${projectDir}/tests/data/rotavirus_rf.interval_list")]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            //assert snapshot(process.out).match()
+        }
+
+    }
+
+    test("BEDS") {
+
+        when {
+            params {
+                // define parameters here. Example:
+                // outdir = "tests/results"
+            }
+            process {
+                """
+                input[0] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.fa")]
+                input[1] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.fa.fai")]
+                input[2] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.dict")]
+                input[3] = [[id:"rgn"],file("${projectDir}/tests/data/rotavirus_rf.interval_list")]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            //assert snapshot(process.out).match()
+        }
+
+    }
+
+
+    test("STUB") {
+        options "-stub"
+        tag "stub"
+        when {
+            params {
+                // define parameters here. Example:
+                // outdir = "tests/results"
+            }
+            process {
+                """
+                input[0] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.fa")]
+                input[1] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.fa.fai")]
+                input[2] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.dict")]
+                input[3] = [[id:"rgn"],file("${projectDir}/tests/data/rotavirus_rf.interval_list")]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            //assert snapshot(process.out).match()
+        }
+
+    }
+
+}
