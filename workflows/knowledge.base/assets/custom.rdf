@@ -96,4 +96,16 @@
     <u:pubmed rdf:resource="https://pubmed.ncbi.nlm.nih.gov/39480987/"/>
 </u:Monarch>
 
+
+<u:Monarch>
+    <u:gene_name>GSTM3</u:gene_name>
+    <u:gene_disease_relation rdf:resource="https://w3id.org/biolink/vocab/gene_associated_with_condition"/>
+    <u:disease rdf:resource="http://purl.obolibrary.org/obo/MONDO_0015263"/>
+    <u:pubmed rdf:resource="https://pubmed.ncbi.nlm.nih.gov/32645615"/>
+   <!-- GSTM3 variant is a novel genetic modifier in Brugada syndrome, a disease with risk of sudden cardiac death -->
+</u:Monarch>
+
+
+
+
 </rdf:RDF>

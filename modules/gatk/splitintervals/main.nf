@@ -35,7 +35,7 @@ input:
     tuple val(meta1),path(fasta)
     tuple val(meta2),path(fai)
     tuple val(meta3),path(dict)
-    tuple val(meta ),path(intervals)
+    tuple val(meta ),path(intervals) // can be bed, interval_list,vcf etc...
 output:
     tuple val(meta),path("*.bed",arity: '0..*'),optional:true,emit:beds
     tuple val(meta),path("*.interval_list",arity: '0..*'),optional:true,emit:intervals
@@ -69,7 +69,10 @@ then
                 ${args2}
         done
 else
-    mv -v TMP/INTERVALS ./ || true
+    find TMP/INTERVALS -type f -name "*.interval_list" | while read F
+    do
+        mv -v "\${F}" "./\${F##*/}" 
+    done
 fi
 
 cat << END_VERSIONS > versions.yml

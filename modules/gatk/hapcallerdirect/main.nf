@@ -43,6 +43,7 @@ script:
    def prefix= task.ext.prefix?:prefix0
    def args1 = task.ext.args1?:"-G StandardAnnotation -G StandardHCAnnotation"
    def args2 = task.ext.args2?:""
+   def assembly_region_pading = task.ext.assembly_region_pading?:100
    def jvm = task.ext.jvm?:"-XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP -DGATK_STACKTRACE_ON_USER_EXCEPTION=true"
 """
 hostname 1>&2
@@ -64,6 +65,7 @@ gatk --java-options "${jvm}" HaplotypeCaller \\
     ${optional_bed?"-L ${optional_bed}":""} \\
     ${dbsnp?"--dbsnp \"${dbsnp}\"":""} \\
     ${pedigree?"--pedigree \"${pedigree}\"":""} \\
+    --assembly-region-padding ${assembly_region_pading} \\
     -R "${fasta}" \\
     -I TMP/bams.list \\
     ${args1} ${args2}\\

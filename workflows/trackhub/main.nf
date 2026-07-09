@@ -26,30 +26,75 @@ nextflow.enable.dsl=2
 
 
 include { MERGE_VERSION               } from '../../modules/version/version.merge.02.nf'
-include { DOWNLOAD_CHROM_INFO         }  from '../../modules/ucsc/download.chrominfo'
-include {escapeXml;runOnComplete;moduleLoad;dumpParams} from '../../modules/utils/functions.nf'
+include { DOWNLOAD_CHROM_INFO         } from '../../modules/ucsc/download.chrominfo'
+include {runOnComplete                } from '../../modules/utils/functions.nf'
+include {isBlank                      } from '../../modules/utils/functions.nf'
+include { VCF_INPUT                   } from '../../subworkflows/nf/vcf_input'
 
-
-if( params.help ) {
-    dumpParams(params);
-    exit 0
-}  else {
-    dumpParams(params);
-}
 
 
 workflow {
-	ch1 = TRACK_HUB(params.genomeId, Channel.fromPath(params.vcfs))
-	}
+		version_ch = channel.empty()
+		if(params.vcf==null) {
+			exit(-1,"--vcf missing")
+			}
+		        
+				
+		/***************************************************
+        *
+        * VCF input
+        *
+        */
+        VCF_INPUT(metadata.plus([
+                path: params.vcf,
+                arg_name: "vcf",
+                require_index : true,
+                required: true,
+                unique : false
+                ]))
+        versions = versions.mix(VCF_INPUT.out.versions)
 
-runOnComplete(workflow)
+		vcf_ch = VCF_INPUT.out.vcf
+			.map{meta,vcf,tbi->[meta.plus(id:makeKey(vcf)),vcf,tbi]}
+			.map{meta,vcf,tbi->{
+				if(!isBlank(meta.type)) return [meta,vcf,tbi];
+				def type = "undefined":
+				if(vcf.name.endsWith(".g.vcf.gz")) {
+					type="skip"
+					}
+				else if(vcf.name.endsWith(".hard-filtered.vcf.gz")) {
+					type="dragen_snv"
+					}
+				return  [meta.plus(type:"${type}"),vcf,tbi];
+				}
+			}
+			.filter{meta,_vcf,_tbi->meta.type!="skip"}
+		
 
-workflow TRACK_HUB {
-	take:
-		genomeId
-		vcfs
-	main:
-		version_ch = Channel.empty()
+
+		dispatch1_ch = vcf.branch{meta,_vcf,_tbi->
+			dragen_snv: meta.type=="dragen_snv"
+			unknown: true
+			}
+
+
+
+
+
+
+
+
+		concat0_ch= CONCAT_VCFS1(vcfs.splitText().map{it.trim()}.collate(200))
+		concat_ch= CONCAT_VCFS2(concat0_ch.output.collect())
+
+		c1_ch = COMPILE_JAVA()
+                version_ch = version_ch.mix(c1_ch.version)
+		
+		ci_ch = DOWNLOAD_CHROM_INFO(genomeId)
+		version_ch = version_ch.mix(ci_ch.version)
+
+		scan_ch = SCAN_VCF
+		version_ch = channel.empty()
 
 		concat0_ch= CONCAT_VCFS1(vcfs.splitText().map{it.trim()}.collate(200))
 		concat_ch= CONCAT_VCFS2(concat0_ch.output.collect())
@@ -80,9 +125,26 @@ workflow TRACK_HUB {
 		version_ch = version_ch.mix(track_ch.version)
 
 		version_ch = MERGE_VERSION("Trackhub", version_ch.collect())
-	emit:
-		version = version_ch
-		tar = track_ch.tar
+	( c1_ch.output, concat_ch.output )
+		version_ch = version_ch.mix(scan_ch.version)
+
+		each_type = scan_ch.types.splitText().map{it.trim()}
+
+		all_outputs = channel.empty()
+		bed_ch = MERGE_BED(ci_ch.output.combine(vcfs.combine(scan_ch.bed.combine(each_type))) )
+		version_ch = version_ch.mix(bed_ch.version)
+		all_outputs = all_outputs.mix(bed_ch.output)
+	
+		if ( (params.with_bnd).toBoolean() ) {
+			inter_ch = MERGE_BED_PE(ci_ch.output , vcfs, scan_ch.bedpe)
+			version_ch = version_ch.mix(inter_ch.version)
+			all_outputs = all_outputs.mix(inter_ch.output)
+			}
+
+		track_ch = MAKE_TRACK(genomeId, all_outputs.collect() )
+		version_ch = version_ch.mix(track_ch.version)
+
+		version_ch = MERGE_VERSION("Trackhub", version_ch.collect())
 	}
 
 
