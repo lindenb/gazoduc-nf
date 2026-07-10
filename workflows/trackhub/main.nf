@@ -63,7 +63,10 @@ workflow {
 					type="skip"
 					}
 				else if(vcf.name.endsWith(".hard-filtered.vcf.gz")) {
-					type="dragen_snv"
+					type="snv"
+					}
+				else if(vcf.name.endsWith(".sv.vcf.gz")) {
+					type="sv"
 					}
 				return  [meta.plus(type:"${type}"),vcf,tbi];
 				}
@@ -73,7 +76,7 @@ workflow {
 
 
 		dispatch1_ch = vcf.branch{meta,_vcf,_tbi->
-			dragen_snv: meta.type=="dragen_snv"
+			snv: meta.type=="snv"
 			unknown: true
 			}
 

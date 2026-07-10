@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="XHUNTER_DENOVO_PROFILE">
+<description>run ExpansionHunterDenovo profile for a bam</description>
 <input>
 </input>
 <output>

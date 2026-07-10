@@ -33,12 +33,6 @@ include { EXPANSION_HUNTER                    } from '../../subworkflows/expansi
 include { XHUNTER_DOWNLOAD_CATALOG            } from '../../modules/expansion.hunter/download.catalog'
 include { COMPILE_VERSIONS                    } from '../../modules/versions'
 
-if( params.help ) {
-    exit 0
-    }
-
-
-
 
 workflow {
 	def metadata =[
@@ -48,10 +42,10 @@ workflow {
 	multiqc = Channel.empty()
 	
 	if(params.fasta==null) {
-		throw new IllegalArgumentException("undefined --fasta");
+		exit(-1,"undefined --fasta");
 		}
 	if(params.samplesheet==null) {
-		throw new IllegalArgumentException("undefined --samplesheet");
+		exit(-1,"undefined --samplesheet");
 		}
 
 	PREPARE_ONE_REFERENCE(
@@ -62,8 +56,7 @@ workflow {
 
 	if(params.catalog ==null) {
 		XHUNTER_DOWNLOAD_CATALOG(
-			PREPARE_ONE_REFERENCE.out.fasta,
-			PREPARE_ONE_REFERENCE.out.fai
+			PREPARE_ONE_REFERENCE.out.dict
 			)
 		versions = versions.mix(XHUNTER_DOWNLOAD_CATALOG.out.versions)
 		catalog = XHUNTER_DOWNLOAD_CATALOG.out.catalog

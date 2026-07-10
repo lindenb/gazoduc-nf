@@ -22,6 +22,24 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+/**
+
+Usage: ExpansionHunterDenovo profile [options]
+
+Available options:
+  --help                      Print help message
+  --reads arg                 BAM or CRAM file with aligned reads
+  --reference arg             FASTA file with reference assembly
+  --output-prefix arg         Prefix for the output files
+  --min-unit-len arg (=2)     Shortest repeat unit to consider
+  --max-unit-len arg (=20)    Longest repeat unit to consider
+  --min-anchor-mapq arg (=50) Minimum MAPQ of an anchor read
+  --max-irr-mapq arg (=40)    Maximum MAPQ of an in-repeat read
+  --log-reads                 Log informative reads
+
+
+
+*/
 process XHUNTER_DENOVO_PROFILE {
     label "process_single"
 	tag "${meta.id}"

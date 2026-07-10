@@ -27,6 +27,36 @@
         <default>10,100,250,500,1000</default>
       </param>
 
+    <param name="iter_10_size" type="int">
+          <description>number of variants per batch after step10</description>
+          <default>100</default>
+    </param>
+
+    <param name="iter_100_size" type="int">
+          <description>number of variants per batch after step100</description>
+          <default>10</default>
+    </param> 
+
+    <param name="iter_250_size" type="int">
+          <description>number of variants per batch after step250</description>
+          <default>7</default>
+    </param> 
+
+    <param name="iter_500_size" type="int">
+          <description>number of variants per batch after step500</description>
+          <default>5</default>
+    </param>
+
+     <param name="iter_1000_size" type="int">
+          <description>number of variants per batch after step1000</description>
+          <default>1</default>
+    </param> 
+	
+    <param name="iter_all_size" type="int">
+          <description>number of variants per batch after stepALL</description>
+          <default>1</default>
+    </param> 
+	
     </section>
   </params>
 

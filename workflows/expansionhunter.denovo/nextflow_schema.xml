@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema>
+<params>
+    <param name="prefix">
+    </param>
+    <param name="fasta">
+    </param>
+    <param name="samplesheet">
+    </param>
+</param>
+</schema>

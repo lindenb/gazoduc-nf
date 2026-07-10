@@ -30,15 +30,9 @@ include { META_TO_BAMS                        } from '../../subworkflows/samtool
 include { isBlank                             } from '../../modules/utils/functions.nf'
 include { runOnComplete                       } from '../../modules/utils/functions.nf'
 include { EXPANSION_HUNTER_DE_NOVO            } from '../../subworkflows/expansion.hunter/denovo'
+include { READ_SAMPLESHEET                         } from '../../subworkflows/nf/read_samplesheet'
 
 
-
-if( params.help ) {
-    exit 0
-    }
-else
-	{
-	}
 
 
 
@@ -46,39 +40,44 @@ workflow {
 	def metadata =[
 		id:"xhunterdenovo"
 		]
-	versions = Channel.empty()
-	multiqc = Channel.empty()
-	def workflow_meta = [
-		id: "pihat"
-		]
+	versions = channel.empty()
+	multiqc = channel.empty()
+	
 	if(params.fasta==null) {
-		throw new IllegalArgumentException("undefined --fasta");
+		exit(-1,"undefined --fasta");
 		}
 	if(params.samplesheet==null) {
-		throw new IllegalArgumentException("undefined --samplesheet");
+		exit(-1,"undefined --samplesheet");
 		}
 
 	PREPARE_ONE_REFERENCE(
 		metadata.plus([skip_scatter:true]),
-		Channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+		channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
 		)
     versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
-	ch1 = Channel.fromPath(params.samplesheet).splitCsv(header:true, sep:',')
+	/* read samplesheet */
+	READ_SAMPLESHEET(
+        [arg_name:"samplesheet"],
+        params.samplesheet
+        )
+	versions = versions.mix(READ_SAMPLESHEET.out.versions)
 
-	ch1.filter{it.status.equals("case")}
+	ch1 = READ_SAMPLESHEET.out.samplesheet
+
+	ch1.filter{meta->meta.status=="case"}
 		.count()
-		.filter{it==0}
-		.map{throw new IllegalArgumentException("no status=case for ${params.samplesheet}")}
+		.filter{c->c==0}
+		.subscribe{_row->exit(-1,"no status=case for ${params.samplesheet}")}
 	
-	ch1.filter{it.status.equals("control")}
+	ch1.filter{meta->meta.status=="control"}
 		.count()
 		.filter{it==0}
-		.map{throw new IllegalArgumentException("no status=control for ${params.samplesheet}")}
+		.subscribe{_row->exit(-1,"no status=control for ${params.samplesheet}")}
 
 
-	ch1.filter{isBlank(it.status) || !it.status.matches("case|control")}
-		.map{throw new IllegalArgumentException("no/invalid status defined for ${it}")}
+	ch1.filter{meta->isBlank(meta.status) || !meta.status.matches("case|control")}
+		.subscribe{_row->exit(-1,"no/invalid status defined for ${it}")}
 	
 	META_TO_BAMS(
 		metadata,
@@ -95,7 +94,7 @@ workflow {
 		PREPARE_ONE_REFERENCE.out.dict,
 		META_TO_BAMS.out.bams
 		)
+	versions = versions.mix(EXPANSION_HUNTER_DE_NOVO.out.versions)
 	
+	runOnComplete(workflow);
 	}
-
-runOnComplete(workflow);

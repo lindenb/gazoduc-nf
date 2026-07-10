@@ -35,23 +35,23 @@ workflow EXPANSION_HUNTER_DE_NOVO {
         dict
         bams
 	main:
-        versions = Channel.empty()
+        versions = channel.empty()
 
-        ch1 = bams.branch{
-            bam3: it.size()==3
-            bam5: it.size()==5
+        ch1 = bams.branch{row->
+            bam3: row.size()==3
+            bam5: row.size()==5
             other: true
         }
 
-        ch1.other.map{throw new IllegalArgumentException("EXPANSION_HUNTER_DE_NOVO bad input");}
+        ch1.other.subscribe{row->exit(-1,"EXPANSION_HUNTER_DE_NOVO bad input");}
 
         ch2 = ch1.bam5.mix(
             ch1.bam3.combine(fasta)
                 .combine(fai)
                 .map{meta1,bam,bai,_meta2,fasta,_meta3,fai->[meta1,bam,bai,fasta,fai]}
-            ).multiMap{meta,bam,bai,fasta,fai->
-                fasta: [meta,fasta]
-                fai: [meta,fai]
+            ).multiMap{meta,bam,bai,fa,faidx->
+                fasta: [meta,fa]
+                fai: [meta,faidx]
                 bam: [meta,bam,bai]
             }
 
@@ -68,24 +68,24 @@ workflow EXPANSION_HUNTER_DE_NOVO {
         
 
         manifest_ch = json
-                .map{meta,json->"${meta.id}\t${meta.status}\tJSON/${json.name}"}
+                .map{meta,js->"${meta.id}\t${meta.status}\tJSON/${js.name}"}
                 .collectFile(name:"manifest.tsv",newLine:true)
-                .map{[[id:workflow_metadata.id],it]}
+                .map{row->[[id:workflow_metadata.id],row]}
 
 
 		XHUNTER_DENOVO_MERGE(
             fasta,
             fai,
             json
-                .map{_meta,json->json}
+                .map{_meta,js->js}
                 .collect()
-                .map{[[id:workflow_metadata.id],it]},
+                .map{files->[workflow_metadata,files.sort()]},
             manifest_ch
             )
 
 		versions = versions.mix(XHUNTER_DENOVO_MERGE.out.versions)
 
-		methods = Channel.of("motif","locus")
+		methods = channel.of("motif","locus")
 
 		XHUNTER_DENOVO_CASE_CONTROL(
             fasta,

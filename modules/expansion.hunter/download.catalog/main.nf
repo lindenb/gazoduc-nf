@@ -24,23 +24,23 @@ SOFTWARE.
 */
 process XHUNTER_DOWNLOAD_CATALOG {
 label "process_single"
-tag "${meta.ucsc_name}"
+tag "${meta.id}"
 input:
-	tuple val(meta ),path(fasta)
-	tuple val(meta2),path(fai)
+	tuple val(meta),path(dict)
 output:
 	tuple val(meta),path("*.json"),optional:true,emit:catalog
 	path("versions.yml"),emit:versions
 script:
 	def url0  = (meta.ucsc_name==null || !meta.ucsc_name.matches("hg(19|38)"))?"":"https://github.com/Illumina/RepeatCatalogs/blob/master/${meta.ucsc_name}/variant_catalog.json?raw=true"
 	def url = task.ext.url?:url0
+	def prefix =task.ext.prefix?:""
 if(url.isEmpty())
 """
 touch versions.yml
 """
 else
 """
-curl -L -o variant_catalog.${meta.ucsc_name}.json "${url}"
+curl -L -o "${prefix}variant_catalog.${meta.ucsc_name}.json" "${url}"
 
 cat << EOF > versions.yml
 "${task.process}":
@@ -49,7 +49,8 @@ EOF
 """
 
 stub:
+	def prefix =task.ext.prefix?:""
 """
-touch versions.yml ${meta.id}.catalog.json
+touch versions.yml ${prefix}.catalog.json
 """
 }
