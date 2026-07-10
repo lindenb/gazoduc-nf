@@ -71,6 +71,7 @@ workflow EXPANSION_HUNTER_DE_NOVO {
                 .map{meta,js->"${meta.id}\t${meta.status}\tJSON/${js.name}"}
                 .collectFile(name:"manifest.tsv",newLine:true)
                 .map{row->[[id:workflow_metadata.id],row]}
+                .first()
 
 
 		XHUNTER_DENOVO_MERGE(

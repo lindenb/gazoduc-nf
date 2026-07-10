@@ -665,7 +665,7 @@ boolean isSameFai(Path fai1, Path fai2) {
 
 void runOnComplete(def wf) {
 wf.onComplete {
-    println ( workflow.success ? """
+    println ( wf.success ? """
         Pipeline execution summary
         ---------------------------
         Completed at: ${wf.complete}

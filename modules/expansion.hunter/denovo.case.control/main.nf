@@ -22,11 +22,16 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+
+include { isBlank } from '../../../modules/utils/functions.nf'
+include { verify  } from '../../../modules/utils/functions.nf'
+
+
 process XHUNTER_DENOVO_CASE_CONTROL {
     label "process_single"
 	tag "${meta.id}"
 	afterScript "rm -rf TMP"
-    conda "${moduleDir}/../../../conda/multiqc.yml"//yes not xhunter, just need numpy
+    conda "${moduleDir}/../../../conda/scipy.yml"//yes not xhunter, just need scipy
 	input:
 		tuple val(meta1),path(fasta)
         tuple val(meta2),path(fai)
@@ -37,7 +42,7 @@ process XHUNTER_DENOVO_CASE_CONTROL {
 		path("versions.yml"),emit:versions
 	script:
         def method = task.ext.method?:""
-        if(method.trim().isEmpty()) throw new IllegalArgumentException("XHUNTER_DENOVO_CASE_CONTROL task.ext.method is empty");
+        verify(!isBlank(method),"XHUNTER_DENOVO_CASE_CONTROL task.ext.method is empty");
         def prefix=task.ext.prefix?:"${meta.id}.${method}"
 	"""
 	hostname 1>&2
@@ -51,7 +56,7 @@ process XHUNTER_DENOVO_CASE_CONTROL {
 		--output TMP/jeter.tsv 
 
 
-	mv TMP/jeter.tsv "${prefix}.tsv"
+	mv -v TMP/jeter.tsv "${prefix}.tsv"
 
 cat << EOF > versions.yml
 "${task.process}":

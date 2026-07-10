@@ -7,5 +7,13 @@
     </param>
     <param name="samplesheet">
     </param>
+    <param name="xhunter_merge_args">
+        <description>parameters for ExpensionHunter merge</description>
+    </param>
+    <param name="xhunter_profile_args">
+        <description>parameters for ExpensionHunter profile</description>
+    </param>
+
+    
 </param>
 </schema>

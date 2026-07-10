@@ -22,6 +22,20 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+
+/*
+
+Usage: ExpansionHunterDenovo merge [options]
+
+Available options:
+  --help                   Print help message
+  --reference arg          FASTA file with reference assembly
+  --manifest arg           TSV with sample names and absolute paths
+  --output-prefix arg      Prefix for the output files
+  --min-unit-len arg (=2)  Shortest repeat unit to consider
+  --max-unit-len arg (=20) Longest repeat unit to consider
+
+*/
 process XHUNTER_DENOVO_MERGE {
     label "process_single"
 	tag "${meta3.id}"
@@ -37,12 +51,14 @@ process XHUNTER_DENOVO_MERGE {
 		//tuple val(meta3),path("manifest.txt"),emit:manifest
 		path("versions.yml"),emit:versions
 script:
-    def prefix = task.ext.prefix?:"${meta3.id}"
+	    def prefix = task.ext.prefix?:"${meta3.id}"
+		def args = task.ext.args?:""
 """
 hostname 1>&2
 mkdir -p TMP
 
 ExpansionHunterDenovo merge \\
+		${args} \\
 		--manifest ${manifest} \\
 		--reference "${fasta}" \\
 		--output-prefix "TMP/${prefix}" 1>&2

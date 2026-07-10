@@ -30,7 +30,10 @@ include { META_TO_BAMS                        } from '../../subworkflows/samtool
 include { isBlank                             } from '../../modules/utils/functions.nf'
 include { runOnComplete                       } from '../../modules/utils/functions.nf'
 include { EXPANSION_HUNTER_DE_NOVO            } from '../../subworkflows/expansion.hunter/denovo'
-include { READ_SAMPLESHEET                         } from '../../subworkflows/nf/read_samplesheet'
+include { READ_SAMPLESHEET                    } from '../../subworkflows/nf/read_samplesheet'
+include { QQMAN                               } from '../../modules/qqman'
+include { MULTIQC                             } from '../../modules/multiqc'
+include { COMPILE_VERSIONS                    } from '../../modules/versions/main.nf'
 
 
 
@@ -96,5 +99,26 @@ workflow {
 		)
 	versions = versions.mix(EXPANSION_HUNTER_DE_NOVO.out.versions)
 	
+	QQMAN(
+		EXPANSION_HUNTER_DE_NOVO.out.tsv
+			.filter{meta,_f->meta.method=="locus"}
+		)
+	versions = versions.mix(QQMAN.out.versions)
+	multiqc = multiqc.mix(QQMAN.out.manhattan)
+	multiqc = multiqc.mix(QQMAN.out.qqplot)
+
+	COMPILE_VERSIONS(versions.collect())
+
+		
+	
+	MULTIQC(
+			[[id:"no_mqc_config"],[]],
+			multiqc
+			.map{_meta,f->f}
+			.mix(COMPILE_VERSIONS.out.multiqc)
+			.collect()
+			.map{files->[metadata,files.sort()]}
+			)
+
 	runOnComplete(workflow);
 	}
