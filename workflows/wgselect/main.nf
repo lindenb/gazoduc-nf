@@ -70,8 +70,8 @@ workflow {
 
 	
 		
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	versions = channel.empty()
+	multiqc  = channel.empty()
 	metadata = [id:"wgselect"]
 	
 	if(params.vcf==null) {
@@ -91,7 +91,9 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 			metadata,
-			Channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
+			channel.of(params.fasta)
+				.map{f->file(f)}.
+				map{f->[[id:f.baseName],f]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -125,7 +127,7 @@ workflow {
 		{
 		BEDTOOLS_INTERSECT1(
 			PREPARE_ONE_REFERENCE.out.fai,
-			 Channel.of(params.bed)
+			 channel.of(params.bed)
 			 	.map{bed->file(bed)}
 				.map{bed->[[id:bed.baseName],bed]}
 				.combine(PREPARE_ONE_REFERENCE.out.scatter_bed)
@@ -139,7 +141,7 @@ workflow {
 	
 	black_list_bed_ch = [[id:"noblacklist"],[]]
 	if(parseBoolean(params.with_encode_blacklist) || parseBoolean(params.with_lcr)) {
-		concat_exclude_bed_ch = Channel.empty()
+		concat_exclude_bed_ch = channel.empty()
 
 		if(parseBoolean(params.with_encode_blacklist)) {
 			/***************************************************
@@ -411,8 +413,8 @@ workflow {
 			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
 			PREPARE_ONE_REFERENCE.out.dict,
-			Channel.of(gtf),
-			Channel.of(gff3),
+			channel.of(gtf),
+			channel.of(gff3),
 			MAKE_PEDIGREE.out.pedigree.ifEmpty([[id:"nopedigree"],[]]),
 			MAKE_PEDIGREE.out.sample2pop.ifEmpty([[id:"nogroup2sample"],[]]),
 			bed_input0_ch,

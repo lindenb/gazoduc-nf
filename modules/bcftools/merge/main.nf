@@ -23,7 +23,7 @@ SOFTWARE.
 
 */
 
-include {isBlank} from "${moduleDir}/../../../modules/utils/functions.nf"
+include {isBlank   } from "../../../modules/utils/functions.nf"
 
 
 process BCFTOOLS_MERGE {

@@ -22,21 +22,21 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include { XHUNTER_APPLY                } from '../../modules/expansion.hunter/apply'
-include { BCFTOOLS_MERGE               } from '../../modules/bcftools/merge'
-include { isBlank                      } from '../../modules/utils/functions.nf'
-include {GHOSTSCRIPT_MERGE             } from '../../modules/gs/merge'
+include { XHUNTER_APPLY                } from '../../../modules/expansion.hunter/apply'
+include { BCFTOOLS_MERGE               } from '../../../modules/bcftools/merge'
+include { isBlank                      } from '../../../modules/utils/functions.nf'
+include {GHOSTSCRIPT_MERGE             } from '../../../modules/gs/merge'
 
 workflow EXPANSION_HUNTER {
 	take:
 		workflow_metadata
 		fasta
         fai
-        dict
+        _dict
         catalog
         bams
 	main:
-        versions = Channel.empty()
+        versions = channel.empty()
 
         XHUNTER_APPLY(
             fasta,
@@ -49,12 +49,12 @@ workflow EXPANSION_HUNTER {
         BCFTOOLS_MERGE(
 	    [[id:"nobed"],[]],
             XHUNTER_APPLY.out.vcf
-                .map{meta,vcf,tbi->[vcf,tbi]}
+                .map{_meta,vcf,tbi->[vcf,tbi]}
                 .flatMap()
                 .collect()
-                .map{[
+                .map{files->[
                     [id:workflow_metadata.id],
-                    it.sort()
+                    files.sort()
                     ]}
             )
         versions = versions.mix(BCFTOOLS_MERGE.out.versions)
@@ -65,7 +65,7 @@ workflow EXPANSION_HUNTER {
             .collectFile(name: 'sample2status.tsv', newLine: true)
             .map{fn->[[id:"xhunter"],fn]}
 	
-	what = Channel.of("average","max","min")
+	what = channel.of("average","max","min")
 
         FISHER_TEST(
             BCFTOOLS_MERGE.out.vcf.map{meta,vcf,tbi->[meta,vcf,tbi]},
@@ -80,7 +80,7 @@ workflow EXPANSION_HUNTER {
 			.flatMap{meta,pdfs->{
 				def L = (pdfs instanceof List?pdfs:[pdfs]);
 				def L2 = [];
-				for(int i=0;i< L.size();i++) {
+				(0..<L.size()).each{i->
 					L2.add([[id: meta.what],L[i]]);
 					}
 				return L2;

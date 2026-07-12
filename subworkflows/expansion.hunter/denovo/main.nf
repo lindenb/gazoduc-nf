@@ -101,9 +101,3 @@ workflow EXPANSION_HUNTER_DE_NOVO {
 		versions
         tsv = XHUNTER_DENOVO_CASE_CONTROL.out.tsv
 	}
-
-
-
-
-
-

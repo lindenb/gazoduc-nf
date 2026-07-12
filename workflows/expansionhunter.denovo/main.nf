@@ -55,7 +55,8 @@ workflow {
 
 	PREPARE_ONE_REFERENCE(
 		metadata.plus([skip_scatter:true]),
-		channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+		channel.fromPath("${params.fasta}")
+			.map{f->[[id:f.baseName],f]}
 		)
     versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -75,12 +76,12 @@ workflow {
 	
 	ch1.filter{meta->meta.status=="control"}
 		.count()
-		.filter{it==0}
+		.filter{c->c==0}
 		.subscribe{_row->exit(-1,"no status=control for ${params.samplesheet}")}
 
 
 	ch1.filter{meta->isBlank(meta.status) || !meta.status.matches("case|control")}
-		.subscribe{_row->exit(-1,"no/invalid status defined for ${it}")}
+		.subscribe{row->exit(-1,"no/invalid status defined for ${row}")}
 	
 	META_TO_BAMS(
 		metadata,

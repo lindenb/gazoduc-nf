@@ -29,7 +29,7 @@ include { PREPARE_ONE_REFERENCE               } from '../../subworkflows/samtool
 include { META_TO_BAMS                        } from '../../subworkflows/samtools/meta2bams1'
 include { isBlank                             } from '../../modules/utils/functions.nf'
 include { runOnComplete                       } from '../../modules/utils/functions.nf'
-include { EXPANSION_HUNTER                    } from '../../subworkflows/expansion.hunter'
+include { EXPANSION_HUNTER                    } from '../../subworkflows/expansion.hunter/standard'
 include { XHUNTER_DOWNLOAD_CATALOG            } from '../../modules/expansion.hunter/download.catalog'
 include { COMPILE_VERSIONS                    } from '../../modules/versions'
 
@@ -38,8 +38,8 @@ workflow {
 	def metadata =[
 		id:"xhunter"
 		]
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
 	
 	if(params.fasta==null) {
 		exit(-1,"undefined --fasta");
@@ -50,7 +50,8 @@ workflow {
 
 	PREPARE_ONE_REFERENCE(
 		metadata.plus([skip_scatter:true]),
-		Channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+		channel.fromPath(params.fasta)
+			.map{f->[[id:f.baseName],f]}
 		)
     versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -61,15 +62,17 @@ workflow {
 		versions = versions.mix(XHUNTER_DOWNLOAD_CATALOG.out.versions)
 		catalog = XHUNTER_DOWNLOAD_CATALOG.out.catalog
 	} else {
-		catalog = Channel.of([[id:"catalog"],file(params.catalog)]).first()
+		catalog = channel.of([[id:"catalog"],file(params.catalog)]).first()
 	}
 
 	if(params.samplesheet.endsWith(".json")) {
-		ch1 = Channel.fromPath(params.samplesheet).splitJson()
+		ch1 = channel.fromPath(params.samplesheet)
+			.splitJson()
 		}
 	else
 		{
-		ch1 = Channel.fromPath(params.samplesheet).splitCsv(header:true, sep:',')
+		ch1 = channel.fromPath(params.samplesheet)
+			.splitCsv(header:true, sep:',')
 		}
 	
 	META_TO_BAMS(
@@ -82,7 +85,7 @@ workflow {
 
 	META_TO_BAMS.out.bams
 		.filter{meta,_bam,_bai->isBlank(meta.sex) || !meta.sex.matches("(male|female)")}
-		.map{throw new IllegalArgumentException("sex undefined/unknown for ${it}")}
+		.subscribe{r->exit(-1,"sex undefined/unknown for ${r}")}
 
 	
 
@@ -95,7 +98,8 @@ workflow {
 		META_TO_BAMS.out.bams
 		)
 	versions = versions.mix(EXPANSION_HUNTER.out.versions)
-	COMPILE_VERSIONS(versions.collect().map{it.sort()})
+	COMPILE_VERSIONS(versions.collect().map{r->r.sort()})
+
+	runOnComplete(workflow);
 	}
 
-runOnComplete(workflow);
