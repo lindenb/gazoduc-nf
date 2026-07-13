@@ -36,7 +36,7 @@ process JVARKIT_VCF_TO_INTERVALS {
 		path("versions.yml"),emit:versions
 	script:
 		def cpu2 = java.lang.Math.max(1,task.cpus-2)
-		def prefix = task.ext.prefix?:"${meta.id}${optional_bed?:".${meta1.id}"}"
+		def prefix = task.ext.prefix?:"${meta.id}${optional_bed?".${meta1.id}":""}.intervals"
 		def awk_expr = task.ext.awk_expr?:"(1==1)"
 		def jvm = task.ext.jvm?:"-Djava.io.tmpdir=TMP -Xmx${task.memory.giga}G"
 		def jvarkit = "java ${jvm} -jar \${HOME}/jvarkit.jar"
@@ -52,21 +52,25 @@ process JVARKIT_VCF_TO_INTERVALS {
 
 	if test -s TMP/jeter.bed
 	then
-
+		# reformat and give a chance to remove stuff with awk
 		awk  -F '\t' '${awk_expr} {printf("%s\t%s\t%s\\n",\$1,\$2,\$3);}'  TMP/jeter.bed |\\
 			sort -S ${task.memory.kilo} -T TMP -t '\t' -k1,1 -k2,2n > TMP/intervals.bed
+	fi
 
-		mv TMP/intervals.bed "${prefix}.bed"
+	if test -s TMP/intervals.bed
+	then
+
+		mv -v TMP/intervals.bed "${prefix}.bed"
 	
 	fi
 
 cat << EOF > versions.yml
 ${task.process}:
-	jvarkit: "\$(\${HOME}/jvarkit --version)"
+	jvarkit: "\$(${jvarkit} --version)"
 EOF
 	"""
 stub:
-	def prefix = task.ext.prefix?:"${meta.id}${optional_bed?:".${meta1.id}"}"
+	def prefix = task.ext.prefix?:"${meta.id}${optional_bed?".${meta1.id}":""}.intervals"
 """
 touch versions.yml "${prefix}.bed"
 """

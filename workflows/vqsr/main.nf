@@ -42,51 +42,39 @@ include { VQSR                                     } from '../../subworkflows/vq
 include { MULTIQC                                  } from '../../modules/multiqc'
 include { COMPILE_VERSIONS                         } from '../../modules/versions/main.nf'
 include { VCF_STATS                                } from '../../subworkflows/vcfstats'
-include { runOnComplete; dumpParams                } from '../../modules/utils/functions.nf'
+include { runOnComplete                            } from '../../modules/utils/functions.nf'
+include { isBlank                                  } from '../../modules/utils/functions.nf'
 include { parseBoolean                             } from '../../modules/utils/functions.nf'
 include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref'
 include { VCF_INPUT                                } from '../../subworkflows/nf/vcf_input'
-include { MERGE_VCFS                               } from '../../modules/gatk/mergevcfs'
-include { BCFTOOLS_CONCAT_CONTIGS                  } from '../../subworkflows/bcftools/concat.contigs'
-
-
-
-if( params.help ) {
-    dumpParams(params);
-    exit 0
-}  else {
-    dumpParams(params);
-}
+include { BCFTOOLS_CONCAT_NAIVE                    } from '../../modules/bcftools/concat.naive'
 
 
 workflow {
-		versions = Channel.empty()
-		multiqc = Channel.empty()
+		versions = channel.empty()
+		multiqc = channel.empty()
 
 		def metadata = [  id: "vqsr"  ]
 		
 		if(params.fasta==null) {
-			log.error("--fasta undefined")
-			exit -1;
+			exit(-1,"--fasta undefined")
 			}
 		if(params.vcf==null) {
-			log.error("--vcf undefined")
-			exit -1;
+			exit(-1,"--vcf undefined")
 			}
-		if(params.recal_snps_args==null) {
-			log.error("--recal_snps_args undefined")
-			exit -1;
+		if(isBlank(params.recal_snps_args)) {
+			exit(-1,"--recal_snps_args undefined")
 			}
-		if(params.recal_indels_args==null) {
-			log.error("--recal_indels_args undefined")
-			exit -1;
+		if(isBlank(params.recal_indels_args)) {
+			exit(-1,"--recal_indels_args undefined")
 			}
 		/**
 		 * prepare FASTA reference 
 		 */
 		PREPARE_ONE_REFERENCE(
 			metadata.plus(skip_scatter:true),
-			Channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+			channel.fromPath(params.fasta)
+				.map{f->[[id:f.baseName],f]}
 			)
 		versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -95,7 +83,7 @@ workflow {
 		 */
 		def dbsnp  = [[id:"npdbsnp"], [] , [] ] 
 		if(params.dbsnp!=null) {
-			dbsnp  = [[id:"dbsnp"], file(params.dbsnp) , file(params.dbsnp+".tbi") ] 
+			dbsnp  = [[id:"dbsnp"], file("${params.dbsnp}") , file("${params.dbsnp}.tbi") ] 
 			}
 
 		/**
@@ -126,30 +114,31 @@ workflow {
 		//give all same id for concatenation
 		out_vcf = VQSR.out.vcf.map{meta,vcf,tbi->[[id:metadata.id]/* do not use plus()*/,vcf,tbi]}
 
+
+
 		if(parseBoolean(params.concat_by_contigs)) {
-			BCFTOOLS_CONCAT_CONTIGS(
-				metadata,
-				out_vcf
-				)
-			versions = versions.mix(BCFTOOLS_CONCAT_CONTIGS.out.versions)
-			multiqc = versions.mix(BCFTOOLS_CONCAT_CONTIGS.out.multiqc)
-			out_vcf = BCFTOOLS_CONCAT_CONTIGS.out.vcf
+			to_merge = out_vcf.flatMap{meta,vcf,tbi->[
+					[[id:meta.contig],vcf],
+					[[id:meta.contig],tbi]
+					]}
+				.groupTuple()
+				.map{meta,files->[meta,files.sort()]}
 			}
 		else
 			{
-			/* use gatk, not bcf to make aware of dictionary */
-			MERGE_VCFS(
-				out_vcf.map{meta,vcf,tbi->[vcf,tbi]}
-					.flatMap()
-					.collect()
-					.map{files->[metadata,files.sort()]}
-				)
-			versions = versions.mix(MERGE_VCFS.out.versions)
-			out_vcf = MERGE_VCFS.out.vcf
+			to_merge = out_vcf.map{_meta,vcf,tbi->[vcf,tbi]}
+				.flatMap()
+				.collect()
+				.map{files->[metadata,files.sort()]}
 			}
 
+	/* use gatk, not bcf to make aware of dictionary */
+	BCFTOOLS_CONCAT_NAIVE(to_merge)
+	versions = versions.mix(BCFTOOLS_CONCAT_NAIVE.out.versions)
+	out_vcf = BCFTOOLS_CONCAT_NAIVE.out.vcf
+
 		
-	if(params.with_stats==true) {
+	if(parseBoolean(params.with_stats)) {
 		
 		def gtf    = [metadata, file(params.gtf), file(params.gtf+".tbi") ]
 		
@@ -161,8 +150,8 @@ workflow {
 				PREPARE_ONE_REFERENCE.out.fasta,
 				PREPARE_ONE_REFERENCE.out.fai,
 				PREPARE_ONE_REFERENCE.out.dict,
-				Channel.of(gtf),
-				Channel.of(gff3),
+				channel.of(gtf),
+				channel.of(gff3),
 				[[id:"noped"],[]],
 				[[id:"nogroup2sample"],[]],
 				[[id:"nobed"],[]],
@@ -172,12 +161,12 @@ workflow {
 		multiqc = versions.mix(VCF_STATS.out.multiqc)
 		}
 
-	if(params.with_multiqc==true) {
+	if(parseBoolean(params.with_multiqc)) {
 		COMPILE_VERSIONS(versions.collect())
 		multiqc = multiqc.mix(COMPILE_VERSIONS.out.multiqc)
 
-		MULTIQC(multiqc.map{meta,f->f}.collect().map{[[id:"vqsr"],it]})
+		MULTIQC(multiqc.map{_meta,f1->f1}.collect().map{f2->[[id:"vqsr"],f2]})
 		}
-	
+
+	runOnComplete(workflow)
 	}
-runOnComplete(workflow)

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="vqsr">
+<parameters>
+    <param name="split_method" descrition="argument for jvarkit vcf2intervals">
+    </param>
+    <param name="concat_by_contigs" descrition="at the end concatenate by contigs. Otherwise, create a big vcf">
+    </param>
+
+
+</parameters>
+</schema>

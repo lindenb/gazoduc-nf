@@ -26,6 +26,7 @@ include { XHUNTER_DENOVO_PROFILE       } from '../../../modules/expansion.hunter
 include { XHUNTER_DENOVO_MERGE         } from '../../../modules/expansion.hunter/denovo.merge'
 include { XHUNTER_DENOVO_CASE_CONTROL  } from '../../../modules/expansion.hunter/denovo.case.control'
 include { isBlank                      } from '../../../modules/utils/functions.nf'
+include { NF_FIRST                     } from '../../../subworkflows/nf/first'
 
 workflow EXPANSION_HUNTER_DE_NOVO {
 	take:
@@ -69,9 +70,10 @@ workflow EXPANSION_HUNTER_DE_NOVO {
 
         manifest_ch = json
                 .map{meta,js->"${meta.id}\t${meta.status}\tJSON/${js.name}"}
-                .collectFile(name:"manifest.tsv",newLine:true)
+                .collectFile(name:"manifest.tsv",newLine:true,sort:true)
                 .map{row->[[id:workflow_metadata.id],row]}
-                .first()
+
+	manifest_ch = NF_FIRST(manifest_ch)
 
 
 		XHUNTER_DENOVO_MERGE(

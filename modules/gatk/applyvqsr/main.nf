@@ -28,7 +28,7 @@ include { isBlank            } from '../../../modules/utils/functions.nf'
 
 
 process APPLY_VQSR {
-tag "${meta.id} ${meta4.type?:""}"
+tag "${meta.id} ${bed?"${bed.name}":""} ${meta4.type?:""}"
 label "process_single"
 afterScript 'rm -rf  TMP'
 conda "${moduleDir}/../../../conda/bioinfo.01.yml"
@@ -37,7 +37,8 @@ input:
 	tuple val(meta2),path(fai)
 	tuple val(meta3),path(dict)
     tuple val(meta4),path(recal_vcf),path(recal_vcf_idx),path(tranches)
-	tuple val(meta), path(vcf),path(vcfidx)
+    tuple val(meta5),path(bed)
+	tuple val(meta ), path(vcf),path(vcfidx)
 output:
 	tuple val(meta), path("*.vcf.gz"),path("*.vcf.gz.tbi"),emit:vcf
     path("versions.yml"),emit:versions
@@ -46,7 +47,7 @@ script:
     def type = task.ext.type?:(meta4.type?:"")
 	verify(!isBlank(type),"undefined meta4.type in ${task.process}")
     verify(type.matches("(snps|indels)"),"${type} mus be snps or indels in ${task.process}")
-	def prefix = task.ext.prefix?:"${meta.id}.${type}.vqsr"
+	def prefix = task.ext.prefix?:"${meta.id}.${bed?".${meta5.id}":""}${type}.vqsr"
     def level = task.ext.level?:99.0
 	def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP  -XX:-UsePerfData"
 """
@@ -58,6 +59,7 @@ gatk  --java-options "${jvm}" ApplyVQSR  \\
         -R "${fasta}" \\
         -V ${vcf} \\
         ${args1} \\
+        ${bed?"-L \"{bed}\"":""} \\
         -mode ${type.equals("snps")?"SNP":"INDEL"} \\
         --truth-sensitivity-filter-level ${level} \\
         --recal-file "${recal_vcf}" \\
@@ -77,7 +79,7 @@ stub:
     def type = task.ext.type?:(meta4.type?:"")
 	verify(!isBlank(type),"undefined meta4.type in ${task.process}")
     verify(type.matches("(snps|indels)"),"${type} mus be snps or indels in ${task.process}")
-	def prefix = task.ext.prefix?:"${meta.id}.${type}.vqsr"
+	def prefix = task.ext.prefix?:"${meta.id}.${bed?".${meta5.id}":""}${type}.vqsr"
 """
 touch versions.yml ${prefix}.vcf.gz ${prefix}.vcf.gz.tbi
 """
