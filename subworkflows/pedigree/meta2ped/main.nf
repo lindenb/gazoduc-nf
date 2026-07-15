@@ -32,8 +32,8 @@ take:
 	limit_samples// [meta,sample_file] limit to those samples, could be a vcf or a text file
 	metas
 main:
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
 
 	ch1 = limit_samples.branch{meta,file->
 		vcf: file.name.endsWith(".vcf") || file.name.endsWith(".vcf.gz") || file.name.endsWith(".bcf")

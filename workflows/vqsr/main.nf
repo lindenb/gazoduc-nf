@@ -111,13 +111,10 @@ workflow {
 		versions = versions.mix(VQSR.out.versions)
 		multiqc = versions.mix(VQSR.out.multiqc)
 
-		//give all same id for concatenation
-		out_vcf = VQSR.out.vcf.map{meta,vcf,tbi->[[id:metadata.id]/* do not use plus()*/,vcf,tbi]}
-
-
 
 		if(parseBoolean(params.concat_by_contigs)) {
-			to_merge = out_vcf.flatMap{meta,vcf,tbi->[
+			
+			to_merge = VQSR.out.vcf.flatMap{meta,vcf,tbi->[
 					[[id:meta.contig],vcf],
 					[[id:meta.contig],tbi]
 					]}
@@ -126,7 +123,7 @@ workflow {
 			}
 		else
 			{
-			to_merge = out_vcf.map{_meta,vcf,tbi->[vcf,tbi]}
+			to_merge = VQSR.out.vcf.map{_meta,vcf,tbi->[vcf,tbi]}
 				.flatMap()
 				.collect()
 				.map{files->[metadata,files.sort()]}

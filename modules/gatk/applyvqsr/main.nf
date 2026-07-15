@@ -59,7 +59,7 @@ gatk  --java-options "${jvm}" ApplyVQSR  \\
         -R "${fasta}" \\
         -V ${vcf} \\
         ${args1} \\
-        ${bed?"-L \"{bed}\"":""} \\
+        ${bed?"-L \"${bed}\"":""} \\
         -mode ${type.equals("snps")?"SNP":"INDEL"} \\
         --truth-sensitivity-filter-level ${level} \\
         --recal-file "${recal_vcf}" \\

@@ -26,6 +26,7 @@ include { BCFTOOLS_CONCAT                    } from '../../modules/bcftools/conc
 include { verify                             } from '../../modules/utils/functions.nf'
 include { isBlank                            } from '../../modules/utils/functions.nf'
 include { flatMapByIndex                     } from '../../modules/utils/functions.nf'
+include { makeKey                            } from '../../modules/utils/functions.nf'
 include { VARIANT_RECALIBRATOR               } from '../../modules/gatk/variantrecalibrator'
 include { APPLY_VQSR  as APPLY_VQSR_SNPS     } from '../../modules/gatk/applyvqsr'
 include { APPLY_VQSR  as APPLY_VQSR_INDELS   } from '../../modules/gatk/applyvqsr'
@@ -115,9 +116,8 @@ workflow VQSR {
 			.multiMap{meta1,bed,meta2,vcf,tbi,meta3,recal,recalidx,tranches->
 				bed:    [meta1.plus([id:makeKey(bed)]),bed]
 				recal : [meta3,recal,recalidx,tranches]
-				vcf :   [meta2.plus([contig:"${meta1.contig}"]),vcf,tbi]
+				vcf :   [meta2.plus([contig:"${meta1.contig}",id:"${meta2.id}.${makeKey(bed)}",vcf_src_id:meta2.id]),vcf,tbi]
 				}
-
 		APPLY_VQSR_SNPS(
 			fasta,
 			fai,
@@ -136,6 +136,7 @@ workflow VQSR {
 				vcf :  [meta1,vcf,tbi]
 			}
 
+
 		APPLY_VQSR_INDELS(
 			fasta,
 			fai,
@@ -146,6 +147,7 @@ workflow VQSR {
 			)
 		versions = versions.mix(APPLY_VQSR_INDELS.out.versions)
 
+		
 		/* for index by bcftools to get index metadata */
 		BCFTOOLS_INDEX(APPLY_VQSR_INDELS.out.vcf.map{meta,vcf,_tbi->[meta,vcf]})
 		versions = versions.mix(BCFTOOLS_INDEX.out.versions)

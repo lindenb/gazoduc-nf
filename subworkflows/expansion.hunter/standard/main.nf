@@ -23,298 +23,126 @@ SOFTWARE.
 
 */
 include { XHUNTER_APPLY                } from '../../../modules/expansion.hunter/apply'
-include { BCFTOOLS_MERGE               } from '../../../modules/bcftools/merge'
 include { isBlank                      } from '../../../modules/utils/functions.nf'
-include {GHOSTSCRIPT_MERGE             } from '../../../modules/gs/merge'
+include { parseBoolean                 } from '../../../modules/utils/functions.nf'
+include {JVARKIT_VCF_SET_DICTIONARY    } from '../../../modules/jvarkit/vcfsetdict' 
+include {NF_FIRST as NF_FIRST1         } from '../../../subworkflows/nf/first' 
+include {NF_FIRST as NF_FIRST2         } from '../../../subworkflows/nf/first' 
 
 workflow EXPANSION_HUNTER {
 	take:
-		workflow_metadata
-		fasta
-        fai
-        _dict
+		metadata
+	_fasta
+        _fai
+        dict
         catalog
         bams
 	main:
         versions = channel.empty()
 
+        dispatch = bams.multiMap{meta,bam,bai,fa,faidx,_dict->
+            fasta: [[id:"fasta"],fa]
+            fai :  [[id:"fai"],faidx]
+            bam :  [meta,bam,bai]
+            }
+
         XHUNTER_APPLY(
-            fasta,
-            fai,
+            dispatch.fasta,
+            dispatch.fai,
             catalog,
-            bams
+            dispatch.bam
             )
 		versions = versions.mix(XHUNTER_APPLY.out.versions)
 
-        BCFTOOLS_MERGE(
-	    [[id:"nobed"],[]],
+       JVARKIT_VCF_SET_DICTIONARY(
+            dict,
             XHUNTER_APPLY.out.vcf
-                .map{_meta,vcf,tbi->[vcf,tbi]}
-                .flatMap()
+            )
+        versions = versions.mix(JVARKIT_VCF_SET_DICTIONARY.out.versions)
+
+
+        cases_ch = NF_FIRST1(bams.map{meta,_bam,_bai,_fa,_idx,_dict->meta}
+            .filter{meta->!isBlank(meta.status) && meta.status=="case"}
+            .map{meta->"${meta.id}"}
+            .collectFile(name: 'cases.tsv', newLine: true)
+            .map{fn->[[id:"xhunter.cases"],fn]}
+	    )
+
+        ctrls_ch =  NF_FIRST2( bams.map{meta,_bam,_bai,_fa,_idx,_dict->meta}
+            .filter{meta->!isBlank(meta.status) && meta.status=="control"}
+            .map{meta->"${meta.id}"}
+            .collectFile(name: 'ctrls.tsv', newLine: true)
+            .map{fn->[[id:"xhunter.ctrls"],fn]}
+	    )
+
+
+        EXPANSION_HUNTER_MERGE(
+            cases_ch,
+            ctrls_ch,
+	    JVARKIT_VCF_SET_DICTIONARY.out.vcf
+                .map{_meta,vcf,_tbi->vcf}
                 .collect()
                 .map{files->[
-                    [id:workflow_metadata.id],
+                    [id:metadata.id],
                     files.sort()
                     ]}
+                .combine(channel.of(metadata.factors.split("[, ]")))
+                .map{meta,files,factorx->[meta.plus([factor:factorx,id:"${meta.id}.x${factorx}"]),files]}
+		
             )
-        versions = versions.mix(BCFTOOLS_MERGE.out.versions)
-        
-        sn2status_ch = bams.map{meta,_bam,_bai->meta}
-            .filter{meta->!isBlank(meta.status) && meta.status.matches("(case|control)")}
-            .map{meta->meta.id+"\t"+meta.status}
-            .collectFile(name: 'sample2status.tsv', newLine: true)
-            .map{fn->[[id:"xhunter"],fn]}
-	
-	what = channel.of("average","max","min")
-
-        FISHER_TEST(
-            BCFTOOLS_MERGE.out.vcf.map{meta,vcf,tbi->[meta,vcf,tbi]},
-            sn2status_ch
-		.filter{_meta,f->(f instanceof java.nio.file.Path)}
-		.combine(what)
-		.map{meta,f,w->[meta.plus([what:w]),f]}
-            )
-
-	GHOSTSCRIPT_MERGE(
-		FISHER_TEST.out.pdf
-			.flatMap{meta,pdfs->{
-				def L = (pdfs instanceof List?pdfs:[pdfs]);
-				def L2 = [];
-				(0..<L.size()).each{i->
-					L2.add([[id: meta.what],L[i]]);
-					}
-				return L2;
-				}}
-			.groupTuple()
-			.view()
-		)
-	versions = versions.mix(GHOSTSCRIPT_MERGE.out.versions)
+        versions = versions.mix(EXPANSION_HUNTER_MERGE.out.versions)
 	emit:
 		versions
-        vcf = BCFTOOLS_MERGE.out.vcf
+        vcf = EXPANSION_HUNTER_MERGE.out.vcf
 	}
 
-process FISHER_TEST {
-tag "${meta.id} ${meta2.what}"
+process EXPANSION_HUNTER_MERGE {
+tag "${meta.id}"
 label "process_single"
-conda "${moduleDir}/../../conda/bioinfo.02.yml"
+conda "${moduleDir}/../../../conda/bioinfo.02.yml"
 afterScript "rm -rf TMP"
 input:
-    tuple val(meta) ,path(vcf),path(tbi)
-    tuple val(meta2),path(sample2status)
+    tuple val(meta1) ,path(cases)
+    tuple val(meta2) ,path(controls)
+    tuple val(meta ),path("VCFS/*")
 output:
-    tuple val(meta2),path("*.genes.pdf"),emit:pdf
-    tuple val(meta2),path("*.fisher.tsv"),emit:fisher
+    tuple val(meta),path("*.vcf.gz"),emit:vcf
+    tuple val(meta),path("*.md5"),emit:md5
     path("versions.yml"),emit:versions
 script:
-    def prefix=task.ext.prefix?:"${meta.id}"
-    def what = meta2.what
+    def factor = task.ext.factor?:"2"
+    def prefix=task.ext.prefix?:"${meta.id}.merge"
+    def jvm = task.ext.jvm?:"-Djava.io.tmpdir=TMP -Xmx${task.memory.giga}G"
+    def args1 = task.ext.args1?:"--skip-filtered --types SPANNING -p median"
+    def args2 = task.ext.args2?:""
 """
-mkdir -p TMP/PDFS TMP/BEDS
+mkdir -p TMP
 
-cat << 'EOF' > TMP/max.awk
-	{
-	j=0;
-	M = 0.0;
-	N = split(\$3,a,/[\\/]/);
-	for(i=1;i<=N;i++) {
-		if(a[i]=="./." || a[i]==".") continue;
-		V= int(a[i])*1.0;
-		if(j==0 || V < M) M=V;
-		j++;
-		}
-	if(j==0) next;
-	printf("%s\t%s\t%f\t%s\\n",\$1,\$2,M,\$4);
-	}
-EOF
+find VCFS -name "*.vcf.gz" | sort -T TMP -V > TMP/vcf.list
 
-cat << 'EOF' > TMP/min.awk
-	{
-	j=0;
-	M = 0.0;
-	N = split(\$3,a,/[\\/]/);
-	for(i=1;i<=N;i++) {
-		j=1;
-		if(a[i]=="./." || a[i]==".") continue;
-		V= int(a[i])*1.0;
-		if(j==0 || V > M) M=V;
-		j++;
-		}
-	if(j==0) next;
-	printf("%s\t%s\t%f\t%s\\n",\$1,\$2,M,\$4);
-	}
-EOF
+# fixme jvarkit path
+java ${jvm} -jar \${HOME}/jeter.jar expansionhuntermerge \\
+    --factor ${factor} \\
+    ${args1} \\
+    ${cases && controls?"--cases \"${cases}\" --controls \"${controls}\"":""} \\
+    TMP/vcf.list |\\
+        bcftools view ${args2} -O z -o TMP/jeter.vcf.gz
 
-
-cat << 'EOF' > TMP/average.awk
-	{
-	T = 0.0;
-	N = split(\$3,a,/[\\/]/);
-	j = 0;
-	for(i=1;i<=N;i++) {
-		if(a[i]=="./." || a[i]==".") continue;	
-		V=int(a[i]);
-		if(V==0) continue;
-		T+=V;
-		j++;
-		}
-	if(j==0) next;
-	printf("%s\t%s\t%f\t%s\\n",\$1,\$2,T/j,\$4);
-	}
-EOF
+bcftools index -f -t TMP/jeter.vcf.gz
 
 
 
-i=1
-bcftools query -f '%CHROM\t%POS0\t%END\\n' '${vcf}' |\\
-	 split -a 9 --additional-suffix=.bed --lines=1000 - TMP/chunck.
+mv TMP/jeter.vcf.gz "${prefix}.vcf.gz"
+mv TMP/jeter.vcf.gz.tbi "${prefix}.vcf.gz.tbi"
 
-find TMP/ -type f -name "chunck.*.bed" | while read BED
-do
-
-echo "\${BED}" 1>&2
-
-bcftools view -O u --regions-file "\${BED}"  '${vcf}'  |\\
-    bcftools query -f '[%SAMPLE\t%ID\t%REPCN\t%CHROM:%POS-%END\\n]' -  |\\
-    awk -F '\t' -f TMP/${what}.awk |\\
-    sort  -S ${task.memory.kilo} -t '\t' -T TMP -k1,1 > TMP/jeter.a
-
-sort -t '\t'  -S ${task.memory.kilo} -T TMP -k1,1 '${sample2status}'  > TMP/jeter.b
-
-join -t '\t' -1 1 -2 1 -o '1.1,1.2,1.3,1.4,2.2' TMP/jeter.a TMP/jeter.b > TMP/jeter.tsv
-
-
-cat << '__EOF__' > TMP/jeter.R
-
-dat <- read.table("TMP/jeter.tsv", sep = "\t", header = FALSE, stringsAsFactors = FALSE, quote = "", comment.char = "")
-
-colnames(dat) <- c("sample", "gene", "average", "position","status")
-
-# Convert average to numeric, status to factor
-dat\$average <- as.numeric(dat\$average)
-
-# Ensure status is factor 
- dat\$status <- factor(dat\$status, levels = c("case", "control"))
-
-# Get unique genes and sort
-genes <- sort(unique(dat\$gene))
-
-# Open PDF and create one page per gene
-pdf("TMP/genes.pdf", width = 6, height = 6)
-for (g in genes) {
-  d <- dat[dat\$gene == g, , drop = FALSE]
-  if (nrow(d) == 0) next
-
-  # require two status 
-  if (length(unique(d\$status)) == 2) {
-   boxplot(
-        average ~ status,
-        data = d,
-        main = paste("Locus: ", g),
-	sub = "${what}",
-        ylab = "average",
-        col = c("#66c2a5", "#fc8d62")
-        ) # two distinct colors
-    # overlay points for raw data
-    stripchart(
-        average ~ status, 
-        data = d, 
-        vertical = TRUE,
-        add = TRUE,
-        method = "jitter",
-        pch = 21,
-        col = "black",
-        bg = "white"
-        )
-  }
-}
-dev.off()
-
-res_df <- data.frame(
-        position = character(),
-        gene = character(),
-        median_control = double(),
-        above_control = integer(),
-        below_control = integer(),
-        above_case = integer(),
-        below_case = integer(),
-        odds_ratio = integer(),
-        p_value = double(),
-        stringsAsFactors = FALSE
-        )
-
-for (g in genes) {
-    d <- dat[dat\$gene == g, , drop = FALSE]
-    n_control <- sum(d\$status == "control", na.rm = TRUE)
-    if (n_control == 0) next
-    position_str <-  sort(unique(dat\$position[dat\$gene == g]))[1]
-
-
-    median_control <- median(d\$average[d\$status == "control"], na.rm = TRUE)
-
-    # classify >= median as TRUE; treat NA averages as NA (we'll not count them in cells)
-    is_above <- ifelse(is.na(d\$average), NA, d\$average >= median_control)
-
-    above_control <- sum(is_above & d\$status == "control", na.rm = TRUE)
-    below_control <- sum((!is_above) & d\$status == "control", na.rm = TRUE)
-    above_case <- sum(is_above & d\$status == "case", na.rm = TRUE)
-    below_case <- sum((!is_above) & d\$status == "case", na.rm = TRUE)
-
-
-    # Build contingency table: rows = >=m (above), <m (below); cols = control, case
-    tab <- matrix(c(above_control, above_case, below_control, below_case),
-        nrow = 2, byrow = TRUE,
-        dimnames = list(c("ge_median", "lt_median"), c("control", "case")))
-    
-    ft <- fisher.test(tab)
-
-    odds_ratio <- NA
-    p_value <- ft\$p.value
-    if (!is.null(ft\$estimate)) odds_ratio <- as.numeric(ft\$estimate)
-
-    res_df[nrow(res_df) + 1,] = c(
-        position_str,
-        g,
-        median_control,
-        above_control,
-        below_control,
-        above_case,
-        below_case,
-        odds_ratio,
-        p_value
-        )
-  }
-
-write.table(res_df, file = "TMP/fisher.tsv", sep = "\t", row.names = FALSE, quote = FALSE)
-__EOF__
-
-
-R --vanilla --quiet < TMP/jeter.R
-
-if test -s TMP/genes.pdf
-then
-  mv TMP/genes.pdf "TMP/PDFS/\${i}.genes.pdf"
-fi
-
-if test -s TMP/fisher.tsv
-then
-  mv TMP/fisher.tsv "TMP/\${i}.fisher.tsv"
-fi
-
-i=\$((i+1))
-
-done
-
-mv TMP/PDFS/*.pdf ./
-
-find ./TMP -name "*.fisher.tsv" -exec cat '{}' ';' |\\
-	sed 's/^position/#position/' |\\
-	LC_ALL=C sort -T TMP -t '\t' -k9,9g | uniq >  "${prefix}.${what}.fisher.tsv"
+md5sum  "${prefix}.vcf.gz" >  "${prefix}.vcf.gz.md5"
 
 touch versions.yml
 """
+stub:
+    def prefix=task.ext.prefix?:"${meta.id}.merge"
+"""
+touch  versions.yml "${prefix}.vcf.gz" "${prefix}.vcf.gz.tbi"
+"""
 }
-
-
-
 

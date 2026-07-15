@@ -26,7 +26,7 @@ nextflow.enable.dsl=2
 
 
 include { PREPARE_ONE_REFERENCE               } from '../../subworkflows/samtools/prepare.one.ref'
-include { META_TO_BAMS                        } from '../../subworkflows/samtools/meta2bams1'
+include { META_TO_BAMS                        } from '../../subworkflows/samtools/meta2bams2'
 include { isBlank                             } from '../../modules/utils/functions.nf'
 include { runOnComplete                       } from '../../modules/utils/functions.nf'
 include { EXPANSION_HUNTER                    } from '../../subworkflows/expansion.hunter/standard'
@@ -79,18 +79,19 @@ workflow {
 		metadata,
 		PREPARE_ONE_REFERENCE.out.fasta,
 		PREPARE_ONE_REFERENCE.out.fai,
+		PREPARE_ONE_REFERENCE.out.dict,
 		ch1
 		)
   	versions = versions.mix(META_TO_BAMS.out.versions)
 
 	META_TO_BAMS.out.bams
-		.filter{meta,_bam,_bai->isBlank(meta.sex) || !meta.sex.matches("(male|female)")}
+		.filter{meta,_bam,_bai,_fa,_fai,_dict->isBlank(meta.sex) || !meta.sex.matches("(male|female)")}
 		.subscribe{r->exit(-1,"sex undefined/unknown for ${r}")}
 
 	
 
 	EXPANSION_HUNTER(
-		metadata,
+		metadata.plus(factors:"${params.factors}"),
 		PREPARE_ONE_REFERENCE.out.fasta,
 		PREPARE_ONE_REFERENCE.out.fai,
 		PREPARE_ONE_REFERENCE.out.dict,

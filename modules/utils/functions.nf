@@ -199,7 +199,7 @@ def removeCommonSuffixes(def s) {
 	return s;
 	}
 
-
+/*
 java.util.Map<String,Object> readContigFile(def f) {
 	final java.util.Map<String,Object> hash = new HashMap<>();
 	java.io.File fin = new java.io.File(toAbsolutePath(f));
@@ -219,11 +219,12 @@ java.util.Map<String,Object> readContigFile(def f) {
 String jvarkit(s) {
         return "\${JVARKIT_DIST}/"+s+".jar";
         }
+*/
 
 def escapeXml(def s) {
 	def sb= new java.lang.StringBuilder(s.length());
 	for(int i=0;i< s.length();i++) {
-		char c = s.charAt(i);
+		def c = s.charAt(i);
 		switch(c) {
 			case '<': sb.append("&lt;");break;
 			case '>': sb.append("&gt;");break;

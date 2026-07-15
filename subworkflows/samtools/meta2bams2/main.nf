@@ -30,7 +30,6 @@ include {GROUP_BY_TRIOS                      } from '../../../subworkflows/pedig
 
 
 
-
 /** decode meta to bams, allow multiple fasta references */
 workflow META_TO_BAMS {
 take:
@@ -40,7 +39,7 @@ take:
     dict  // [meta,dict  ] MAIN REFERENCE DICT
 	metas
 main:
-	versions = Channel.empty()
+	versions = channel.empty()
 
     //first create a [META,BAM,BAI]
     bams = metas
@@ -80,13 +79,13 @@ main:
         .map{meta,bam,bai->[meta,bam,bai,file(meta.fasta)]}
         .map{meta,bam,bai,fasta->
             def parent = fasta.getParent();
-            if(parent==null) throw new IllegalArgumentException("cannot get parent of fasta ${fasta}");
+            if(parent==null) exit(-1,"cannot get parent of fasta ${fasta}");
             def fai = fasta.getParent().resolve(fasta.name +".fai");
             return [meta,bam,bai,fasta,fai];
             }
         .map{meta,bam,bai,fasta,fai->
             def parent = fasta.getParent();
-            if(parent==null) throw new IllegalArgumentException("cannot get parent of fasta ${fasta}");
+            if(parent==null) exit(-1,"cannot get parent of fasta ${fasta}");
             def dict= fasta.getParent().resolve(fasta.getBaseName()+".dict");
             return [
                 meta.findAll{k,v->!k.matches("(fasta|fai|dict)")},
@@ -125,7 +124,7 @@ main:
     ch3 = SAMTOOLS_SAMPLES.out.samplesheet
         .map{it[1]}
         .splitCsv(sep:'\t',header:false)
-        .map{if(isBlank(it[0])) throw new IllegalArgumentException("No sample name for ${it}"); return it;}
+        .map{if(isBlank(it[0])) exit(-1,"No sample name for ${it}"); return it;}
         .map{row->[file(row[1]).toRealPath().toString(),[sample:row[0]]]}
     
 
@@ -160,7 +159,7 @@ main:
         bams_out.map{it->it[0].id}.unique().count().
             combine(bams_out.map{it->it[0].id}.count())
             .filter{c1,c2->c1!=c2}
-            .map{throw new IllegalArgumentException("input contains same duplicate samples");}
+            .subscribe{_r->exit(-1,"input contains same duplicate samples");}
         }
 
     if(metadata.enable_group_by_trios==null || metadata.enable_group_by_trios==true) {
@@ -179,7 +178,7 @@ main:
 	.groupTuple()
 	.map{
 		def L0 = it[1].collect{f->f.toRealPath().toString()}.unique()
-		if(L0.size()!=1) throw new IllegalArgumentException("META2BAMS2: your using several FASTA/FAI/DICT sequences with the same name: ${L0.join(" ")}.");
+		if(L0.size()!=1) exit(-1,"META2BAMS2: your using several FASTA/FAI/DICT sequences with the same name: ${L0.join(" ")}.");
 		return it;
 		}
         .map{name,fns->fns.sort()[0]}

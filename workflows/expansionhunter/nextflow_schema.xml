@@ -2,6 +2,11 @@
 <schema>
 <description>expansion hunter denovo workflow</description>
 <params>
-    
+    <param name="factors" type="string">
+        <description>factor for jvarkit/expansionhuntermerge : loop at variance in cases &gt; variance in controls*factor . Multiple separated by comma </description>
+    </param>
+      <param name="mode" type="string">
+        <description> expansionhunter scan mode</description>
+    </param>
 </params>
 </schema>
