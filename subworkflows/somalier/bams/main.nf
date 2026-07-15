@@ -44,21 +44,21 @@ workflow SOMALIER_BAMS {
 			
 		bams_ch
 				.count()
-				.filter{it<=1}
+				.filter{c->c<=1}
 				.view{"I won't run Somalier because there is just one or zero BAMs."}
 
 
 		/** need at least two BAM */
 		fasta2 = bams_ch
 				.count()
-				.filter{it>1}
+				.filter{c->c > 1}
 				.combine(fasta)
 				.map{_count,meta,fa->[meta,fa]}
 
 		/* sites PROVIDED */
 		sites_vcf =  bams_ch
 			.count()
-			.filter{it>1} /* at least 2 bams */
+			.filter{c->c>1} /* at least 2 bams */
 			.combine(user_sites)
 			.map{_count,meta,vcf,idx->[meta,vcf,idx]}
 
@@ -77,14 +77,14 @@ workflow SOMALIER_BAMS {
 		sites_vcf = sites_vcf.first()
 
 
-		ch1 = bams_ch.branch {
-				tuple5: it.size()==5 /* meta,bam,bai,fasta,fai */
-				tuple3: it.size()==3 /* meta,bam,bai */
+		ch1 = bams_ch.branch {row->
+				tuple5: row.size()==5 /* meta,bam,bai,fasta,fai */
+				tuple3: row.size()==3 /* meta,bam,bai */
 				other:true
 				}
 
 
-		ch1.other.map{throw new IllegalArgumentException("bad input for somalier ${it} size=${it.size()}");}
+		ch1.other.subscribe{row->exit(-1,"bad input for somalier ${row} size=${row.size()}");}
 	
 
 		ch2 = ch1.tuple3
@@ -103,14 +103,15 @@ workflow SOMALIER_BAMS {
 			fai,
 			dict,
 			EXTRACT_BAM.out.output
-					.map{meta,xtract->xtract}
+					.map{_meta,xtract->xtract}
 					.collect()
-					.map{[[id:"somalier"],it.sort()]},
+					.map{files->[[id:"somalier"],files.sort()]},
 			pedigree
 			)
 		version_ch = version_ch.mix(RELATE.out.versions)
 
-		PLOT_MATRIX(RELATE.out.output.map{[it[0],it[1].find{v->v.name.endsWith(".pairs.tsv")}]})
+		PLOT_MATRIX(RELATE.out.output
+			.map{r->[r[0],r[1].find{v->v.name.endsWith(".pairs.tsv")}]})
 		version_ch = version_ch.mix(PLOT_MATRIX.out.versions)
 		
 

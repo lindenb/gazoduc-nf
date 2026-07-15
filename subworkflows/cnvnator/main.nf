@@ -41,7 +41,7 @@ main:
     each_contig_ch = ONE_FILE_PER_CONTIG.out.chroms_list.
         map{meta,f->f}.
         splitText().
-        map{it.trim()}
+        map{s->s.trim()}
 
     
     CALL_CNV(

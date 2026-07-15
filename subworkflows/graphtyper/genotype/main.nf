@@ -62,14 +62,16 @@ main:
     versions = versions.mix(COVERAGE_DIVIDE_READLENGTH.out.versions)
 
     merged = COVERAGE_DIVIDE_READLENGTH.out.output
-        .map{meta,f->f}
+        .map{_meta,f->f}
         .collectFile(name: 'lengths.tsv')
-        .map{[[id:"gtyper"],it]}
+        .map{r->[[id:"gtyper"],r]}
         .first()
 
     
     bam_bed_ch = beds
-        .combine(bams.map{_meta,bam,bai->[bam,bai]}.flatMap().collect().map{it.sort()}.toSortedList())
+        .combine(bams.map{_meta,bam,bai->[bam,bai]}.flatMap().collect()
+		.map{files->files.sort()}
+		.toSortedList())
         .multiMap{meta,bed,bams->
 		bed: [meta,bed]
 		bams: [meta,bams]
@@ -91,7 +93,7 @@ main:
             .map{_meta,vcf,tbi->[vcf,tbi]}//gvcf,tbi
              .flatMap()
              .collect()
-             .map{[[id:"graphtyper"],it.sort()]},
+             .map{files->[[id:"graphtyper"],files.sort()]},
         )
     versions = versions.mix(BCFTOOLS_CONCAT.out.versions)
     
