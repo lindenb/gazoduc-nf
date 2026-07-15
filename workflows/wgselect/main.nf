@@ -445,9 +445,8 @@ workflow {
 		[[id:"no_mqc_config"],[]],
 		JVARKIT_MULTIQCPOSTPROC.out.json.map{_meta,f->f}.collect().map{files->[metadata.plus(id:"perpop"),files.sort()]}
 		)
-	
-	runOnComplete(workflow);
 	}
+	runOnComplete(workflow)
 
 process MAKE_PEDIGREE {
 label "process_single"
@@ -499,10 +498,13 @@ script:
 
 echo "#FILTER\tIN\tOUT\tDIFF" > "${prefix}.tsv"
         
-find DIR -type l -name "*.gz" -exec gunzip -c '{}' ';'  |\\
-		cut -f 1-4 |\\
-		sort -S ${task.memory.kilo} -T . -t '\t' -k1,1 |\\
-        	datamash  -g 1  sum 2 sum 3 sum 4 >> ${prefix}.tsv
+find DIR -type l -name "*.gz" -exec gunzip -c '{}' ';' |\\
+	cut -f 1-4 |\\
+	awk -v OFS='\t' '{print \$0,NR}' |\\
+	sort -S ${task.memory.kilo / 2} -T . -t '\t' -k1,1 |\\
+	datamash -g 1 sum 2 sum 3 sum 4 min 5 |\\
+	sort -S ${task.memory.kilo / 2} -T . -t '\t' -k5,5g |\\
+	cut -f 1-4 >> ${prefix}.tsv
         	
 """
 stub:
