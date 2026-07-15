@@ -89,14 +89,14 @@ workflow {
 	if(params.samplesheet==null) {
 		throw new IllegalArgumentException("undefined --samplesheet");
 		}
-	multiqc = Channel.empty()
-	versions = Channel.empty()
+	multiqc = channel.empty()
+	versions = channel.empty()
 	def metadata = [id:"annotsv"]
 		
 
 	PREPARE_ONE_REFERENCE(
 		metadata,
-		Channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
+		channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
 		)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 	
@@ -144,7 +144,7 @@ workflow {
 		versions = versions.mix(GTF_TO_BED.out.versions)
 		bed =  GTF_TO_BED.out.bed
 	} else {
-		bed =Channel.of(params.bed).map{f->[[id:"bed"],file(f)]}
+		bed =channel.of(params.bed).map{f->[[id:"bed"],file(f)]}
 	}
 
 	BEDTOOLS_SLOP(

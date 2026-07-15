@@ -58,8 +58,8 @@ workflow BURDEN_SETFILE {
 		bed
 	main:
 
-		version_ch = Channel.empty()
-		to_zip = Channel.empty()
+		version_ch = channel.empty()
+		to_zip = channel.empty()
 
 
 

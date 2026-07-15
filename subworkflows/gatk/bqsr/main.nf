@@ -41,8 +41,8 @@ take:
 	known_variants // meta,vcf_files
 	bams
 main:
-	versions = Channel.empty()
-	out_bams = Channel.empty()
+	versions = channel.empty()
+	out_bams = channel.empty()
 
 	FAI2BED(fai)
 	versions = versions.mix( FAI2BED.out.versions)

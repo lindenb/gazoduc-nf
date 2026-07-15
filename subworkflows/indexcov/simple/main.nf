@@ -41,8 +41,8 @@ workflow INDEXCOV {
 		bams /* 		meta,bam,(bai)*/
 
      main:
-        versions = Channel.empty()
-		multiqc = Channel.empty()
+        versions = channel.empty()
+		multiqc = channel.empty()
 
 		ch1 = bams.branch{
 			rebuild: it.size()==2 || it[1].name.endsWith(".cram") || (it[0].force_rebuild && it[0].force_rebuild==true)

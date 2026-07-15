@@ -35,8 +35,8 @@ workflow COMBINE_GENOTYPE_GVCFS {
         dbsnp // meta, vcf,tbi
         gvcfs_bed // [meta, gvcfgz, gvcfgz_tbi, bed]
     main:
-        versions = Channel.empty()
-        multiqc = Channel.empty()
+        versions = channel.empty()
+        multiqc = channel.empty()
 
         if(metadata.with_genomicdb==null) {
             log.warn("COMBINE_GENOTYPE_GVCFS: undefined  with_genomicdb")

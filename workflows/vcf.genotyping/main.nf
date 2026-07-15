@@ -63,8 +63,8 @@ List makeArray(meta, List array0,int n) {
 	}
 
 workflow {
-		versions =Channel.empty()
-		multiqc = Channel.empty()
+		versions =channel.empty()
+		multiqc = channel.empty()
 
 		if(!workflow.stubRun) {
 			validateParameters()
@@ -99,7 +99,7 @@ workflow {
 
 		PREPARE_ONE_REFERENCE(
 			metadata.plus(skip_scatter:true),
-			Channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+			channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
 			)
 		versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 

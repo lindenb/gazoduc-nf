@@ -81,7 +81,7 @@ workflow {
 
 	ch6 = CREATE_FASTA_KMERS(ch4.kiv2.combine(ch4.norm).combine(data_ch.lpa_three_rsids_tsv))
 
-	ch7 = Channel.fromPath(params.samplesheet).splitCsv(header:true,sep:'\t').
+	ch7 = channel.fromPath(params.samplesheet).splitCsv(header:true,sep:'\t').
 		map{[it.sample,it.bam,it.bai]}.
 		combine(data_ch.merged_bed).combine(ch6.output)
 

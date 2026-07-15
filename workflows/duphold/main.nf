@@ -80,13 +80,13 @@ workflow {
 	if(params.pedigree!=null) {
 		pedigree  =  [ refhash, file(params.pedigree) ]
 		}
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
 
 
   
 
-	bams_ch = Channel.fromPath(params.samplesheet)
+	bams_ch = channel.fromPath(params.samplesheet)
         .splitCsv(header:true,sep:',')
         .map{assertKeyMatchRegex(it,"sample","^[A-Za-z_0-9\\.\\-]+\$")}
         .map{assertKeyMatchRegex(it,"bam","^\\S+\\.(bam|cram)\$")}
@@ -128,8 +128,8 @@ workflow {
 		fai,
 		dict,
 		bams_ch,
-		Channel.of(vcf),
-		Channel.of(snv_vcf)
+		channel.of(vcf),
+		channel.of(snv_vcf)
 		)
 	versions = versions.mix(RUN_DUPHOLD.out.versions)
 	/*

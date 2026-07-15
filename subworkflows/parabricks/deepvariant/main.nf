@@ -37,7 +37,7 @@ take:
     cluster_beds
     bams
 main:
-    versions = Channel.empty()
+    versions = channel.empty()
     DEEPVARIANT(fasta,fai,bams)
     versions = versions.mix(DEEPVARIANT.out.versions)
 

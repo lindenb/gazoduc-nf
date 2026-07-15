@@ -34,7 +34,7 @@ if( params.help ) {
 
 
 workflow {
-	reference = Channel.of(file(params.fasta),file(params.fai),file(params.dict))
+	reference = channel.of(file(params.fasta),file(params.fai),file(params.dict))
 	ch1 = MOSDEPTH_BAMS_01(reference, file(params.bams), file(params.bed))
 	}
 

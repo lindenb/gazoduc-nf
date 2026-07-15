@@ -43,7 +43,7 @@ include {PREPARE_ONE_REFERENCE                   } from '../../../subworkflows/s
 
 
 workflow {
-	versions = Channel.empty()
+	versions = channel.empty()
 	def metadata = [id:"annot"]
 
 
@@ -63,7 +63,7 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 		metadata,
-		Channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+		channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
 		)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 

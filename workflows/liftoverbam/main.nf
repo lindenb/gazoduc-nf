@@ -40,7 +40,7 @@ if( params.help ) {
 
 
 workflow {
-		version_ch = Channel.empty()
+		version_ch = channel.empty()
 
 		snbam_ch = SAMTOOLS_SAMPLES(["with_header":true,"allow_multiple_references":true,"allow_duplicate_samples":true],  params.bams)
 		version_ch = version_ch.mix(snbam_ch.version)

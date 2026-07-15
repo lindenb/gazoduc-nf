@@ -100,7 +100,7 @@ workflow {
 		[ [id:"hp"],"https://github.com/obophenotype/human-phenotype-ontology/raw/refs/heads/master/hp-base.owl"],
 		[ [id:"doid"],"https://raw.githubusercontent.com/DiseaseOntology/HumanDiseaseOntology/main/src/ontology/doid.owl"],
 		[ [id:"go"],"https://current.geneontology.org/ontology/go.owl"],
-		[ [id:"mondo"] , "https://github.com/monarch-initiative/mondo/releases/download/v2026-05-05/mondo.owl"],
+		[ [id:"mondo"] , "${params.mondo_url}"],
 		[ [id:"bto"], "http://purl.obolibrary.org/obo/bto.owl" ],
 		[ [id:"uberon"], "http://purl.obolibrary.org/obo/uberon.owl"],
 		[ [id:"efo"], "http://www.ebi.ac.uk/efo/efo.owl"],

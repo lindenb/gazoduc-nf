@@ -41,8 +41,8 @@ include { BATIK                                    } from '../../subworkflows/ba
 workflow {
 
 	def metadata = [id:"ultrares"]
-	versions = Channel.empty()
-	multiqc  = Channel.empty()
+	versions = channel.empty()
+	multiqc  = channel.empty()
 
 
 	if(params.fasta==null) {
@@ -59,7 +59,7 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 			metadata,
-			Channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
+			channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -101,8 +101,8 @@ workflow PLOT_WGS_COVERAGE {
 		scatter_bed
 		bams
 	main:
-		versions = Channel.empty()
-		multiqc  = Channel.empty()
+		versions = channel.empty()
+		multiqc  = channel.empty()
 
 		FAI_TO_SVG(metadata,fai,dict)
 		versions = versions.mix(FAI_TO_SVG.out.versions)
@@ -113,7 +113,7 @@ workflow PLOT_WGS_COVERAGE {
 		CYTOBAND_TO_SVG(
 			metadata,
 			FAI_TO_SVG.out.dict,
-			Channel.empty()
+			channel.empty()
 			)
 		versions = versions.mix(CYTOBAND_TO_SVG.out.versions)
 

@@ -30,8 +30,8 @@ SOFTWARE.
 */
 
 workflow {
-    SLEEP(Channel.of(1..120).flatMap())
-    COWSAY(Channel.of("Hello", "Hi", "Hay", "Namaste", "Hayy", "Hey", "Heyy", "Heya", "Hilo", "Hiya", "Hallo", "Alola","A","N","C"))
+    SLEEP(channel.of(1..120).flatMap())
+    COWSAY(channel.of("Hello", "Hi", "Hay", "Namaste", "Hayy", "Hey", "Heyy", "Heya", "Hilo", "Hiya", "Hallo", "Alola","A","N","C"))
 }
 
 process SLEEP {

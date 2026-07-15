@@ -35,7 +35,7 @@ workflow VCF_INPUT {
 take:
     metadata
 main:
-    versions = Channel.empty()
+    versions = channel.empty()
 
     if(metadata.path==null || isBlank(metadata.path)) {
         log.warn("VCF_INPUT : undefined path")
@@ -55,13 +55,13 @@ main:
         log.warn("VCF_INPUT : undefined unique")
         }
 
-    ch1 = Channel.empty()
+    ch1 = channel.empty()
 
     if(metadata.path==null) {
             throw new IllegalArgumentException("VCF_INPUT.meta.path is missing for ${metadata.arg_name?:"option"}");
             }
     else if((metadata.path.endsWith(".tbi")  ||  metadata.path.endsWith(".csi")) && htslibSplitIndex(metadata.path).size()==2) {
-            ch1 =  Channel.of(metadata.path).
+            ch1 =  channel.of(metadata.path).
                     map{htslibSplitIndex(it)}.
                     map{[vcf:it[0],index:it[1]]}
             }
@@ -69,25 +69,25 @@ main:
             metadata.path.endsWith(".vcf.gz")  ||
             metadata.path.endsWith(".vcf.bgz")  || 
             metadata.path.endsWith(".bcf") ) {
-            ch1 = Channel.of(metadata.path).map{[vcf:it]}
+            ch1 = channel.of(metadata.path).map{[vcf:it]}
             }
      else if(metadata.path.endsWith(".list") || metadata.path.endsWith(".txt")) {
-            ch1 = Channel.fromPath(metadata.path)
+            ch1 = channel.fromPath(metadata.path)
                 .splitText()
                 .map{line->line.trim()}
                 .filter{line->!isBlank(line) || line.startsWith("#")}
 		.map{line->[vcf:line]}
             }
     else if(metadata.path.endsWith(".json")) {
-            ch1 = Channel.fromPath(metadata.path)
+            ch1 = channel.fromPath(metadata.path)
                 .splitJson()
             }
     else if(metadata.path.endsWith(".csv")) {
-            ch1 = Channel.fromPath(metadata.path)
+            ch1 = channel.fromPath(metadata.path)
                 .splitCsv(header:true,sep:',')
             }
     else if(metadata.path.endsWith(".tsv")) {
-            ch1 = Channel.fromPath(metadata.path)
+            ch1 = channel.fromPath(metadata.path)
                 .splitCsv(header:true,sep:'\t')
             }
     else
@@ -145,7 +145,7 @@ main:
             file(it.vcf),
             file(it.index)
             ]}
-        otherwise_ch = Channel.of([[id:"no_vcf"],[],[]])
+        otherwise_ch = channel.of([[id:"no_vcf"],[],[]])
         }
     else
         {
@@ -153,7 +153,7 @@ main:
             it.plus([id: removeCommonSuffixes(file(it.vcf).name)]).findAll{k,v->!k.matches("(vcf|index)")},
             file(it.vcf)
             ]}
-        otherwise_ch = Channel.of([[id:"no_vcf"],[]])
+        otherwise_ch = channel.of([[id:"no_vcf"],[]])
         }
 
     if(metadata.unique!=null &&  parseBoolean(metadata.unique?:false)) {

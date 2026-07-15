@@ -43,8 +43,8 @@ if( params.help ) {
 }
 
 workflow {
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
 
 	if(params.json==null) {
 		throw new IllegalArgumentException("undefined --json");
@@ -60,11 +60,11 @@ workflow {
 
 	PREPARE_ONE_REFERENCE(
 		workflow_meta,
-		Channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+		channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
 		)
     versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 	
-	dispatch = Channel.fromPath(params.json)
+	dispatch = channel.fromPath(params.json)
 		.splitJson()
 		.collect()
 		.flatMap{v->
@@ -110,7 +110,7 @@ workflow {
 		)
 	versions = versions.mix(BEDTOOLS_NUC.out.versions)
 
-	circos_files = Channel.empty()
+	circos_files = channel.empty()
 
 	SAMTOOLS_BEDCOV(
 		PREPARE_ONE_REFERENCE.out.fasta,

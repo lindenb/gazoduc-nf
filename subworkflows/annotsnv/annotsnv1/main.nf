@@ -42,8 +42,8 @@ take:
     pedigree
     vcf
 main:
-    versions = Channel.empty()
-    multiqc = Channel.empty()
+    versions = channel.empty()
+    multiqc = channel.empty()
 
     if(metadata.with_snpeff==null) {
         log.warn("ANNOT_SNV  : with_snpeff undefined")

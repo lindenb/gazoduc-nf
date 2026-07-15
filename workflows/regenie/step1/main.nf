@@ -41,8 +41,8 @@ include { UPDATE_PGEN                              } from '../step2/sub.nf'
 
 
 workflow {
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
 	metadata = [id:"regenie_step1"]
 	
 	if(params.bim_bed_fam==null) {
@@ -50,7 +50,7 @@ workflow {
 		exit -1
 		}
 	else if(params.bim_bed_fam.endsWith(".bed")) {
-		bgen_ch = Channel.of("${params.bim_bed_fam}")
+		bgen_ch = channel.of("${params.bim_bed_fam}")
 			.map{F->F.endsWith(".bed")?F.substring(0,F.length()-4):F}
 			.map{F->[
 				[id:file(F).name],
@@ -62,7 +62,7 @@ workflow {
 		}
 	else
 		{
-		bgen_ch = Channel.of("${params.bim_bed_fam}")
+		bgen_ch = channel.of("${params.bim_bed_fam}")
 			.map{F->[
 				[id:file(F).name],
 				file(F+".bed"),

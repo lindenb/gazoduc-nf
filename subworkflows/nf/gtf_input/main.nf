@@ -35,9 +35,9 @@ take:
     metadata
     dict
 main:
-    versions = Channel.empty()
-    otherwise_ch = Channel.empty()
-    gtf_out = Channel.empty()
+    versions = channel.empty()
+    otherwise_ch = channel.empty()
+    gtf_out = channel.empty()
    
     
     if(metadata.arg_name==null) {
@@ -76,24 +76,24 @@ main:
                 metadata.path.endsWith(".gtf.gz") ||
                 ( metadata.path.endsWith(".tbi") &&  htslibSplitIndex(metadata.path).size()==2) 
                 ) {
-                ch1 = Channel.of(metadata.path).map{[gtf:it]}
+                ch1 = channel.of(metadata.path).map{[gtf:it]}
                 }
         else if(metadata.path.endsWith(".list") || metadata.path.endsWith(".txt")) {
-                ch1 = Channel.fromPath(metadata.path)
+                ch1 = channel.fromPath(metadata.path)
                     .splitText()
                     .map{it.trim()}
                     .filter{!isBlank(it)}
                 }
         else if(metadata.path.endsWith(".json")) {
-                ch1 = Channel.fromPath(metadata.path)
+                ch1 = channel.fromPath(metadata.path)
                     .splitJson()
                 }
         else if(metadata.path.endsWith(".csv")) {
-                ch1 = Channel.fromPath(metadata.path)
+                ch1 = channel.fromPath(metadata.path)
                     .splitCsv(header:true,sep:',')
                 }
         else if(metadata.path.endsWith(".tsv")) {
-                ch1 = Channel.fromPath(metadata.path)
+                ch1 = channel.fromPath(metadata.path)
                     .splitCsv(header:true,sep:'\t')
                 }
         else
@@ -149,7 +149,7 @@ main:
                 file(it.gtf),
                 file(it.tbi)
                 ]}
-            otherwise_ch = Channel.of([[id:"no_gtf"],[],[]])
+            otherwise_ch = channel.of([[id:"no_gtf"],[],[]])
             }
         else
             {
@@ -157,7 +157,7 @@ main:
                 it.plus([id: removeCommonSuffixes(file(it.gtf).name)]).findAll{k,v->!k.matches("(gtf|tbi)")},
                 file(it.gtf)
                 ]}
-            otherwise_ch = Channel.of([[id:"no_gtf"],[]])
+            otherwise_ch = channel.of([[id:"no_gtf"],[]])
             }
 
          }

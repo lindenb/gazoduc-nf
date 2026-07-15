@@ -46,8 +46,8 @@ take:
     beds // meta,bed
     bams // meta,bam,bai
 main:
-    versions = Channel.empty()
-	multiqc = Channel.empty()
+    versions = channel.empty()
+	multiqc = channel.empty()
 
 
 	if(metadata.with_split_bed==null) {
@@ -110,7 +110,7 @@ main:
 
 		}
 		
-	vcf_out = Channel.empty()
+	vcf_out = channel.empty()
 
 	if(metadata.gvcf_merge_method==null) {
 		log.warn("if(HAPLOTYPECALLER: gvcf_merge_method undefined")

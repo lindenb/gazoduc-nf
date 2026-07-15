@@ -32,7 +32,7 @@ workflow PANMASK {
 		dict
 		vcfs /* meta, vcf,vcf_index */
 	main:
-        versions = Channel.empty()
+        versions = channel.empty()
 		DOWNLOAD(fasta,fai,dict)
         versions = versions.mix(DOWNLOAD.out.versions)
 

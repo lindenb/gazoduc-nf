@@ -5,6 +5,11 @@
             <param name="ontologies_regex">
                 <description>regex to filter ontologies e.g: '(mondo|go)' </description>
             </param>
+
+	    <param name="mondo_url" type="string">
+		<description>The mondo on github OWL URL (subject to change)</description>
+		</param>
+		
         </section>
     </params>
 </schema>

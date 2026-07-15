@@ -70,13 +70,13 @@ workflow {
 
 
 
-	versions = Channel.empty()
+	versions = channel.empty()
  	def metadata = [ id: "indexcov"   ]
 	
 
 	PREPARE_ONE_REFERENCE(
 		metadata,
-		Channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+		channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
 		)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -90,11 +90,11 @@ workflow {
 
 
 	if(params.pedigree!=null) {
-		pedigree = Channel.of([[id:"ped"],file(params.pedigree)])
+		pedigree = channel.of([[id:"ped"],file(params.pedigree)])
 		}
 	else
 		{
-		META_TO_PED(metadata, Channel.empty(), samplesheet0_ch.map{it[0]})
+		META_TO_PED(metadata, channel.empty(), samplesheet0_ch.map{it[0]})
 		versions = versions.mix(META_TO_PED.out.versions)
 		pedigree = META_TO_PED.out.pedigree_gatk
 		}

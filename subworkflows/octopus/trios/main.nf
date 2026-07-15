@@ -37,16 +37,16 @@ take:
 	bams //[ meta, bam,bai]
 	
 main:
-	versions = Channel.empty()
+	versions = channel.empty()
 	
 
 	
 	
-	trio3_ch=Channel.empty()
-	no_trio_ch = Channel.empty()
+	trio3_ch=channel.empty()
+	no_trio_ch = channel.empty()
 
 	if(pedigree[1]) {
-		trios_ch = Channel.of(pedigree[1])
+		trios_ch = channel.of(pedigree[1])
 			.splitText()
 			.map{it.trim().split("[ \t]+")}
 			.filter{!(it[2].equals("0") && it[3].equals("0"))} //may be one parent or two parants
@@ -75,7 +75,7 @@ main:
 			.filter{it[1]==null} // ? a verifier
 			.view{"TODODOOOOOTO a ce jour pas de situation ou les echantillons ne sont pas utilises"}
 
-		no_trio_ch = Channel.empty()//TODO a ce jour pas de situation ou les echantillons ne sont pas utilises
+		no_trio_ch = channel.empty()//TODO a ce jour pas de situation ou les echantillons ne sont pas utilises
 		}
 	else	{
 		no_trio_ch = bams

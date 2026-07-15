@@ -40,8 +40,8 @@ include { COMPILE_VERSIONS                         } from '../../modules/version
 
 workflow {
 	def metadata = [id : "igv_report"]
-	def versions = Channel.empty()
-	def multiqc = Channel.empty()
+	def versions = channel.empty()
+	def multiqc = channel.empty()
 
 
 	def pedigree = [[id:"pedigree"],(isBlank(params.pedigree)?([]):file("${params.pedigree}"))];
@@ -51,9 +51,9 @@ workflow {
 		System.exit(-1);
 		}
 	
-	bams_ch = Channel.empty()
+	bams_ch = channel.empty()
 	if(params.samplesheet!=null) {
-		bams_ch  = Channel.fromPath(params.samplesheet)
+		bams_ch  = channel.fromPath(params.samplesheet)
 			.splitCsv(header:true,sep:',')
 			.map{row->{
 				if(isBlank(row.bam)) {
@@ -80,7 +80,7 @@ workflow {
 			}.collect()
 		}
 
-	dispatch1 = Channel.fromPath(params.json)
+	dispatch1 = channel.fromPath(params.json)
 		.splitJson()
 		.map{obj1->{
 			def obj = obj1.clone();
@@ -312,7 +312,7 @@ workflow {
 			}
 	else	
 		{
-			minibams_ch =  Channel.empty()
+			minibams_ch =  channel.empty()
 		}
 
 	
@@ -344,7 +344,7 @@ workflow {
 		}
 	else
 		{
-		minivcf_ch =  Channel.empty()
+		minivcf_ch =  channel.empty()
 		}
 		
 

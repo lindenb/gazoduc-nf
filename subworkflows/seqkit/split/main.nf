@@ -67,7 +67,7 @@ workflow SEQKIT_SPLIT {
 		meta
         fastqs // [meta, [R1,R2]] or [meta,R0] or [meta,R1,R2] or [meta,[R0]]
 	main:		
-		versions = Channel.empty()
+		versions = channel.empty()
 
 		
   		fastqs = fastqs
@@ -112,7 +112,7 @@ workflow SEQKIT_SPLIT {
 
 			ch1.others.map{throw new IllegalArgumentException("SEQTK SPLIT: boum ${it}.")};
 
-			fastqs_out = Channel.empty()
+			fastqs_out = channel.empty()
 			fastqs_out = fastqs_out.mix(
 					ch1.single.flatMap{addSplitIndexForSingleEnd(it)}
 					)

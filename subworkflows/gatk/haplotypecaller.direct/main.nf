@@ -38,7 +38,7 @@ workflow HAPLOTYPECALLER_DIRECT {
 		bams
 	main:
 
-		versions = Channel.empty()
+		versions = channel.empty()
 		
 		SIMPLE_CALLING(
 			metadata.plus(method:"gatk"),

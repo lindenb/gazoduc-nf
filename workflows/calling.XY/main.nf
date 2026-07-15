@@ -40,11 +40,11 @@ workflow {
 	xx_fasta_ch = MAKE_FEMALE_FASTA(file(params.fasta), file(params.fai), file(params.dict) )
 
 	sex_fa_fai_dict_ch = xx_fasta_ch.map{["XX",it[0],it[1],it[2]]}.
-		mix(Channel.of([file(params.fasta),file(params.fai),file(params.dict)]).map{["XY",it[0],it[1],it[2]]})
+		mix(channel.of([file(params.fasta),file(params.fai),file(params.dict)]).map{["XY",it[0],it[1],it[2]]})
 
 	bwa_idx_ch = BWA_INDEX_GENOME(sex_fa_fai_dict_ch)
 	
-	ch1 = Channel.fromPath(params.samplesheet).
+	ch1 = channel.fromPath(params.samplesheet).
 		splitCsv(header:true, sep:'\t').
 		map{T->{
 			if(T.sex.equals("female")) return T.plus("sex":"XX");
@@ -56,7 +56,7 @@ workflow {
 	
 	remap_ch = REMAP_XY(ch1)
 
-	contigs_ch = Channel.fromPath(params.fai).
+	contigs_ch = channel.fromPath(params.fai).
 		splitCsv(header:false,sep:'\t').
 		map{it[0]}.
 		filter{it.matches("(chr)?[XY]")}
@@ -94,9 +94,9 @@ workflow {
 	ch5 = CONCAT_VCFS(ch4.flatten().collect())
 
 
-	sexs_ch = Channel.of("F","M","MF")
-	ctg_ch = Channel.of("X","Y","XY")
-	beds_ch =  par_ch.par.mix(par_ch.non_par).mix(Channel.of(file("ALL")))
+	sexs_ch = channel.of("F","M","MF")
+	ctg_ch = channel.of("X","Y","XY")
+	beds_ch =  par_ch.par.mix(par_ch.non_par).mix(channel.of(file("ALL")))
 
 	
 	ch6 = MAKE_STATS(

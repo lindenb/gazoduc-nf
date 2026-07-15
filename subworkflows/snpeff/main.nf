@@ -32,8 +32,8 @@ workflow SNPEFF {
         snpeff_directory // meta,snpeff_dictory /* null but not empty */
         vcfs
     main:
-        versions = Channel.empty()
-        multiqc = Channel.empty()
+        versions = channel.empty()
+        multiqc = channel.empty()
         
         SNPEFF_DOWNLOAD(snpeff_directory)
         SNPEFF_DOWNLOAD.out.versions.view()

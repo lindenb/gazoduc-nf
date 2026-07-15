@@ -45,21 +45,21 @@ workflow {
 		log.warn("undefined --gnomad");
 		java.lang.System.exit(-1);
 		}
-   versions = Channel.empty()
-   multiqc = Channel.empty()
+   versions = channel.empty()
+   multiqc = channel.empty()
    metadata = [
 		id:"concordance"
 		]
 
    PREPARE_ONE_REFERENCE(
    		[id:"x",skip_scatter:true],
-   		Channel.of(params.fasta).map{f->file(f)}.map{f->[[id:f.baseName],file(f)]}.first()
+   		channel.of(params.fasta).map{f->file(f)}.map{f->[[id:f.baseName],file(f)]}.first()
    		)
 
-   	bed_ch =	Channel.of(params.bed).map{f->file(f)}.map{f->[[id:f.baseName],file(f)]}.first()
-    gnomad_ch =	Channel.of(params.gnomad).map{f->file(f)}.map{f->[[id:f.baseName],file(f),file(f+".tbi")]}.first()
+   	bed_ch =	channel.of(params.bed).map{f->file(f)}.map{f->[[id:f.baseName],file(f)]}.first()
+    gnomad_ch =	channel.of(params.gnomad).map{f->file(f)}.map{f->[[id:f.baseName],file(f),file(f+".tbi")]}.first()
    
-   	bams = Channel.fromPath(params.samplesheet)
+   	bams = channel.fromPath(params.samplesheet)
    		.splitCsv(header:true,sep:',')
    		.map{row->[
 				[

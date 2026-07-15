@@ -50,8 +50,8 @@ workflow {
 
 	
 		
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
 	
 	if(params.fasta==null) {
       log.error("undefined --fasta");
@@ -73,7 +73,7 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 			metadata.plus(scatter_bed:false),
-			Channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
+			channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -181,7 +181,7 @@ workflow IGVREPORTS {
 		bams
 		vcf
 	main:
-		version_ch = Channel.empty()
+		version_ch = channel.empty()
 
 
         snbam_ch = SAMTOOLS_SAMPLES(fasta,fai,dict)

@@ -36,9 +36,9 @@ take:
     metadata
     dict
 main:
-    versions = Channel.empty()
-    otherwise_ch = Channel.empty()
-    gff3_out = Channel.empty()
+    versions = channel.empty()
+    otherwise_ch = channel.empty()
+    gff3_out = channel.empty()
    
     
     if(metadata.arg_name==null) {
@@ -78,24 +78,24 @@ main:
                 metadata.path.endsWith(".gff3.gz") ||
                 ( metadata.path.endsWith(".tbi")  &&  htslibSplitIndex(metadata.path).size()==2) 
                 ) {
-                ch1 = Channel.of(metadata.path).map{[gff3:it]}
+                ch1 = channel.of(metadata.path).map{[gff3:it]}
                 }
         else if(metadata.path.endsWith(".list") || metadata.path.endsWith(".txt")) {
-                ch1 = Channel.fromPath(metadata.path)
+                ch1 = channel.fromPath(metadata.path)
                     .splitText()
                     .map{it.trim()}
                     .filter{!isBlank(it)}
                 }
         else if(metadata.path.endsWith(".json")) {
-                ch1 = Channel.fromPath(metadata.path)
+                ch1 = channel.fromPath(metadata.path)
                     .splitJson()
                 }
         else if(metadata.path.endsWith(".csv")) {
-                ch1 = Channel.fromPath(metadata.path)
+                ch1 = channel.fromPath(metadata.path)
                     .splitCsv(header:true,sep:',')
                 }
         else if(metadata.path.endsWith(".tsv")) {
-                ch1 = Channel.fromPath(metadata.path)
+                ch1 = channel.fromPath(metadata.path)
                     .splitCsv(header:true,sep:'\t')
                 }
         else
@@ -151,7 +151,7 @@ main:
                 file(it.gff3),
                 file(it.tbi)
                 ]}
-            otherwise_ch = Channel.of([[id:"no_gff3"],[],[]])
+            otherwise_ch = channel.of([[id:"no_gff3"],[],[]])
             }
         else
             {
@@ -159,7 +159,7 @@ main:
                 it.plus([id: removeCommonSuffixes(file(it.gff3).name)]).findAll{k,v->!k.matches("(gff3|tbi)")},
                 file(it.gff3)
                 ]}
-            otherwise_ch = Channel.of([[id:"no_gff3"],[]])
+            otherwise_ch = channel.of([[id:"no_gff3"],[]])
             }
 
          }

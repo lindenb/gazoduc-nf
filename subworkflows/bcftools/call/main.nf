@@ -35,7 +35,7 @@ workflow BCFTOOLS_CALL {
 		beds
 		bams //[ meta, bam,bai]
 	main:
-		versions = Channel.empty()
+		versions = channel.empty()
 
 		SIMPLE_CALLING(
 			metadata.plus(method:"bcftools"),

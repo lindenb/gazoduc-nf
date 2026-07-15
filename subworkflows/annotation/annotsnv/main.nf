@@ -101,7 +101,7 @@ workflow ANNOTATE {
 		pedigree
 		vcf
 	main:
-		versions = Channel.empty()
+		versions = channel.empty()
 		def NO_BED = [meta,[]];
 
 		ALPHAMISSENSE(meta, fasta, fai, dict, NO_BED,vcf)

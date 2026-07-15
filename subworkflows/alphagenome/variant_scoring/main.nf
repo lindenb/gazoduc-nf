@@ -40,7 +40,7 @@ take:
     dict
     vcfs
 main:
-    versions =  Channel.empty()
+    versions =  channel.empty()
     SPLIT_VCF(
         [[id:"blacklist"],file("${moduleDir}/blacklisted.tsv")],
         vcfs
@@ -54,13 +54,13 @@ main:
         )
      versions = versions.mix(ALPHAGENOME_BATCH_VARIANT_SCORING.out.versions)
 
-    output_type_ch = Channel.of("ATAC" ,"CAGE" ,"CHIP_HISTONE" ,"CHIP_TF" ,
+    output_type_ch = channel.of("ATAC" ,"CAGE" ,"CHIP_HISTONE" ,"CHIP_TF" ,
                 "CONTACT_MAPS" ,"DNASE" ,"PROCAP" ,"RNA_SEQ" ,"SPLICE_JUNCTIONS" ,
                 "SPLICE_SITES" ,"SPLICE_SITE_USAGE"
                 );
 
 
-    score_ch = Channel.of(
+    score_ch = channel.of(
         ["raw_score",24],
         ["quantile_score",25]
         ).map{k,v->[score_name:k,score_column:v]}

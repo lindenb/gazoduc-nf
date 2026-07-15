@@ -64,8 +64,8 @@ workflow PIHAT {
     main:
 
 
-        versions = Channel.empty()
-        multiqc = Channel.empty()
+        versions = channel.empty()
+        multiqc = channel.empty()
 
         vcfs =  vcfs.map{meta,vcf,tbi->[meta.plus(source:"user"),vcf,tbi]}
         gnomad = gnomad.map{meta,vcf,tbi->[meta.plus(source:"gnomad"),vcf,tbi]}
@@ -158,7 +158,7 @@ workflow PIHAT {
         DOWNLOAD_1KG_SAMPLE2POP(
             k1g_ch
                 .count()
-                .combine(Channel.of(workflow_metadata))
+                .combine(channel.of(workflow_metadata))
                 .filter{count,_meta-> count>0}
                 .map{_count,meta->meta}
                 .first()
@@ -174,7 +174,7 @@ workflow PIHAT {
 
         META_TO_PED(
             workflow_metadata,
-            Channel.empty(),
+            channel.empty(),
             meta_samples
             )
         versions = versions.mix(META_TO_PED.out.versions)

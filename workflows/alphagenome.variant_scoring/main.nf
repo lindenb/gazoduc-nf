@@ -33,13 +33,13 @@ include { VCF_INPUT                                } from '../../subworkflows/nf
 include { APHAGENOME_VARIANT_SCORING               } from '../../subworkflows/alphagenome/variant_scoring'
 
 workflow {
-  versions = Channel.empty()
-  multiqc = Channel.empty()
+  versions = channel.empty()
+  multiqc = channel.empty()
 
 
 	def metadata = [id:"alphagenomevcf"]
-	versions = Channel.empty()
-	multiqc  = Channel.empty()
+	versions = channel.empty()
+	multiqc  = channel.empty()
 
 
 
@@ -59,7 +59,7 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 			metadata.plus(skip_scatter:true),
-			Channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
+			channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 

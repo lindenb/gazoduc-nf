@@ -36,8 +36,8 @@ take:
     glnexus_config
     bams // meta,bam,bai
 main:
-    versions = Channel.empty()
-    multiqc = Channel.empty()
+    versions = channel.empty()
+    multiqc = channel.empty()
 
     PB_HAPCALLER(fasta,fai,bams)
     versions = versions.mix(PB_HAPCALLER.out.versions)

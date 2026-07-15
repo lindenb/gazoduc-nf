@@ -50,7 +50,7 @@ workflow VG_MAP_FASTQS {
 		bed
 		vcf
 	main:
-		version_ch = Channel.empty()
+		version_ch = channel.empty()
 
 		ex_ch = VG_DOWNLOAD_01([:])
 		version_ch = version_ch.mix(ex_ch.version)

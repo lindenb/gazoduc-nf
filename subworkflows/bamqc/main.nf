@@ -41,12 +41,12 @@ take:
 	bed /* meta, bed */
 	bams /* meta, bam, bai */
 main:
-	versions_ch = Channel.empty()
-	reports_ch  = Channel.empty()
-	sample_sex_ch =  Channel.empty()
-	mosdepth_global = Channel.empty()
-	mosdepth_summary = Channel.empty()
-	mosdepth_regions = Channel.empty()
+	versions_ch = channel.empty()
+	reports_ch  = channel.empty()
+	sample_sex_ch =  channel.empty()
+	mosdepth_global = channel.empty()
+	mosdepth_summary = channel.empty()
+	mosdepth_regions = channel.empty()
 
 	if(meta.with_mosdepth==null) {
 		log.warn("BAM_QC: undefined meta.with_mosdepth");
@@ -136,7 +136,7 @@ main:
 
 		if(meta.with_depth_outliers==null || parseBoolean(meta.with_depth_outliers)) {
 			/** outliers of DEPTH */
-			treshold_ch = Channel.of(100,1000);
+			treshold_ch = channel.of(100,1000);
 
 			ch1 = mosdepth_summary
 				.combine(treshold_ch)

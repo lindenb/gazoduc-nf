@@ -38,7 +38,7 @@ include {PREPARE_REFERENCE           } from '../../subworkflows/samtools/prepare
 runOnComplete(workflow)
 
 workflow {
-	version_ch = Channel.empty()
+	version_ch = channel.empty()
 	def hash_ref= [
 		id: file(params.fasta).baseName,
 		name: file(params.fasta).baseName,
@@ -46,7 +46,7 @@ workflow {
 		ensembl_name: "GRCh38"
 		]
 	def fasta = [ hash_ref, file(params.fasta)]
-	PREPARE_REFERENCE(hash_ref,Channel.of(fasta))
+	PREPARE_REFERENCE(hash_ref,channel.of(fasta))
 	fasta = PREPARE_REFERENCE.out.fasta.first()
 	version_ch = version_ch.mix(PREPARE_REFERENCE.out.versions)
 	
@@ -56,7 +56,7 @@ workflow {
 	
 
 	
-	multiqc = Channel.empty()
+	multiqc = channel.empty()
 		//batik_ch = BATIK_DOWNLOAD_01(meta)
 		//version_ch = version_ch.mix(batik_ch.version)
 
@@ -74,7 +74,7 @@ workflow {
 		.filter{!it[1].matches("ENCFF402BMB|ENCFF337XBW|ENCFF008ILD|ENCFF241TBK|ENCFF722YLK|ENCFF818YGY|ENCFF849EUO|ENCFF979GXG") }//broken bam
 	
 	
-	ch2 = Channel.fromPath(params.bed).splitCsv(header: false,sep:'\t',strip:true)
+	ch2 = channel.fromPath(params.bed).splitCsv(header: false,sep:'\t',strip:true)
 			.map{[
 				contig:it[0],
 				start:(it[1] as int) +1,

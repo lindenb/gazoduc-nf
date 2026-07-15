@@ -33,8 +33,8 @@ take:
     dict
     gtf //meta,gtf , Channel.empty or otherwise will be downloaded
 main:
-    versions = Channel.empty()
-    multiqc  = Channel.empty()
+    versions = channel.empty()
+    multiqc  = channel.empty()
 
    DOWNLOAD_GTF(
     gtf

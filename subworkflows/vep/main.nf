@@ -17,7 +17,7 @@ workflow VEP {
 	spliceai_indel
         vcf
     main:
-        versions = Channel.empty()
+        versions = channel.empty()
 	def plugins=[];
 	
     if(metadata.with_spliceai==null) {

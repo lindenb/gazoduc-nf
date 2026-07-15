@@ -53,8 +53,8 @@ include { META_TO_PED                              } from '../../subworkflows/pe
 
 
 workflow {
-		versions =Channel.empty()
-		multiqc = Channel.empty()
+		versions =channel.empty()
+		multiqc = channel.empty()
 
 		if(!workflow.stubRun) {
 			validateParameters()
@@ -85,7 +85,7 @@ workflow {
 
 		PREPARE_ONE_REFERENCE(
 			metadata.plus(skip_scatter:true),
-			Channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+			channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
 			)
 		versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -134,7 +134,7 @@ workflow {
         */
         META_TO_PED(
 			metadata,
-			Channel.empty(),
+			channel.empty(),
 			META_TO_BAMS.out.bams.map{meta,_bam,_bai,_fasta,_fai,_dict->meta}
 			)
         versions = versions.mix(META_TO_PED.out.versions)

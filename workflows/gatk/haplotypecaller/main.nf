@@ -92,9 +92,9 @@ workflow {
 		log.error("--fasta undefined")
 		exit -1
 		}
-	bams_ch = Channel.empty()
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	bams_ch = channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
 
 	workflow_metadata = [
 		id: "haplotypecaller"
@@ -104,7 +104,7 @@ workflow {
 
     PREPARE_ONE_REFERENCE(
         workflow_metadata,
-        Channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
+        channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
         )
     versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -127,7 +127,7 @@ workflow {
         dbsnp = VCF_INPUT.out.vcf.first()
         }
 
-    def gtf     =  Channel.of([workflow_metadata,[],[]]).first()
+    def gtf     =  channel.of([workflow_metadata,[],[]]).first()
   
     if(params.gtf==null) {
       /***************************************************
@@ -182,7 +182,7 @@ workflow {
     /** build pedigree from meta data */
     META_TO_PED(
 		workflow_metadata, 
-		Channel.empty(),
+		channel.empty(),
 		bams_ch.map{it[0]}
 		)
     versions = versions.mix(META_TO_PED.out.versions)
@@ -200,7 +200,7 @@ workflow {
 		bed  = GTF_TO_EXOME.out.bed
         }
     else {
-		bed = Channel.of([[id:file(params.bed).baseName],file(params.bed)])
+		bed = channel.of([[id:file(params.bed).baseName],file(params.bed)])
         
         PREPARE_USER_BED(
             workflow_metadata,
@@ -238,7 +238,7 @@ workflow {
         beds_ch = bed
         }
 
-    vcf_ch = Channel.empty()
+    vcf_ch = channel.empty()
 
     
     if(params.method.equalsIgnoreCase("gvcf")) {

@@ -37,7 +37,7 @@ workflow WGSIM {
 		metadata
 		fasta // [meta,fasta]
 	main:
-		versions = Channel.empty()
+		versions = channel.empty()
 		
 		if(metadata.random_seed==null) {
 			log.warn("WGSIM: metadata.random_seed was not set.");
@@ -50,7 +50,7 @@ workflow WGSIM {
 
 	
 	def n_samples= ((metadata.n_samples?:10) as int)
-	ch1 = Channel.of(0..<n_samples)
+	ch1 = channel.of(0..<n_samples)
 			.map{n->[id:"S"+(n+1)]}
 	
 	ch1 = ch1

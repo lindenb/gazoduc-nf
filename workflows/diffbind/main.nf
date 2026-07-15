@@ -14,7 +14,7 @@ set -u
 
 
 workflow {
-	DIFFBIND(Channel.fromPath(params.samplesheet))
+	DIFFBIND(channel.fromPath(params.samplesheet))
 	}
 
 runOnComplete(workflow);

@@ -40,8 +40,8 @@ take:
         bams
 	optional_bed
 main:
-        versions = Channel.empty()
-        multiqc = Channel.empty()
+        versions = channel.empty()
+        multiqc = channel.empty()
 
         group_by_batch = bams.map{meta,bam,bai->
                 if(!isBlank(meta.batch)) return [meta,bam,bai];
@@ -55,8 +55,8 @@ main:
                 }
 	
 
-        diploidSV_ch = Channel.empty()
-        candidateSV =  Channel.empty()
+        diploidSV_ch = channel.empty()
+        candidateSV =  channel.empty()
 
         MANTA_SINGLE(
                 fasta,

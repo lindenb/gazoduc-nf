@@ -37,7 +37,7 @@ workflow UORF {
 		userbed
 		samples
 	main:
-		version_ch  = Channel.empty()
+		version_ch  = channel.empty()
 
 
 

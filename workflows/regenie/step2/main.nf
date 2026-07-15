@@ -65,8 +65,8 @@ include { BATIK                                    } from '../../../subworkflows
 
 
 workflow {
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
 	metadata = [id:"regenie"]
 
 	if(params.vcf==null) {
@@ -98,7 +98,7 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 			metadata.plus(with_scatter:false),
-			Channel.of(params.fasta).map{f->file(f)}.map{f->[[id:f.baseName],f]}
+			channel.of(params.fasta).map{f->file(f)}.map{f->[[id:f.baseName],f]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -119,7 +119,7 @@ workflow {
 				PREPARE_ONE_REFERENCE.out.fai,
 				PREPARE_ONE_REFERENCE.out.dict,
 				PREPARE_ONE_REFERENCE.out.scatter_bed,
-				Channel.of([[id:"capture"],file(params.bed)])
+				channel.of([[id:"capture"],file(params.bed)])
 				)
 		versions = versions.mix(PREPARE_USER_BED.out.versions)
 		multiqc = multiqc.mix(PREPARE_USER_BED.out.multiqc)
@@ -231,8 +231,8 @@ workflow {
 	/**
 	 * ANNOTATIONS
 	 */
-	the_annot_ch = Channel.empty()
-	make_annot_ch = Channel.empty()
+	the_annot_ch = channel.empty()
+	make_annot_ch = channel.empty()
 
 	if(parseBoolean(params.with_functional_annotations)) {
 		
@@ -277,7 +277,7 @@ workflow {
 	 *
 	 */ 
 	if(!isBlank(params.sliding_windows)) {
-		windows_ch = Channel.of("${params.sliding_windows}").
+		windows_ch = channel.of("${params.sliding_windows}").
 			flatMap{T->{
 			def L=[];
 			def a = T.split("[,]");
@@ -306,14 +306,14 @@ workflow {
 	if(params.select_bed!=null) {
 		log.info("making bed from ${params.select_bed}");
 		if(params.select_bed.endsWith(".list")) {
-			ch1 = Channel.fromPath(params.select_bed)
+			ch1 = channel.fromPath(params.select_bed)
 				.splitText()
 				.map{fn->[[id:makeKey(fn)],file(nf.trim())]}
 				;
 			}
 		else
 			{
-			ch1  = Channel.of(params.select_bed)
+			ch1  = channel.of(params.select_bed)
 				.map{fn->[[id:makeKey(fn)],file(fn)]}
 				;
 			}

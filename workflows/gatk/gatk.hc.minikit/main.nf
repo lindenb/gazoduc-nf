@@ -57,12 +57,12 @@ workflow HC_MINIKIT {
 		bams
 		beds
 	main:
-		version_ch = Channel.empty()
+		version_ch = channel.empty()
 		if(beds.name.equals("NO_FILE")) {
 			throw new IllegalArgumentException("--beds undefined");
 			}
 		else	{
-			each_bed  = Channel.fromPath(beds).splitText().map{it.trim()}
+			each_bed  = channel.fromPath(beds).splitText().map{it.trim()}
 			}
 		if(params.gatkjar.contains("local.jar")) {
 			call_ch = GATK4_HC_MINIKIT(genomeId,bams,each_bed)

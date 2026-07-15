@@ -45,7 +45,7 @@ workflow {
 		throw new IllegalArgumentException("undefined --samplesheet");
 		}
 
-	 versions = Channel.empty()
+	 versions = channel.empty()
     def metadata = [
             id: "smoove"
             ]
@@ -56,7 +56,7 @@ workflow {
 	
 	PREPARE_ONE_REFERENCE(
 		metadata, 
-		Channel.fromPath(params.fasta).map{[[id:it.simpleName],it]}
+		channel.fromPath(params.fasta).map{[[id:it.simpleName],it]}
 		)
 	fasta= PREPARE_ONE_REFERENCE.out.fasta.first()
     versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)

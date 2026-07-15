@@ -39,11 +39,11 @@ log.info paramsSummaryLog(workflow)
 
 workflow {
 
-	beds_ch = Channel.fromPath(params.beds).
+	beds_ch = channel.fromPath(params.beds).
 		splitText().
 		map{file(it.trim())}
 
-	bams_ch = Channel.fromPath(params.bams).
+	bams_ch = channel.fromPath(params.bams).
 		splitText().
 		map{it.trim()}.
 		flatMap{[it, it.endsWith(".cram")?it+".crai":it+".bai"]}.

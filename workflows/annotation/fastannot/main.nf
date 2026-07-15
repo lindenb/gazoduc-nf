@@ -83,13 +83,13 @@ include { LCR_DOWNLOAD                             } from '../../../modules/lcr/
 include { BCFTOOLS_CLOSEST as CLOSEST_CENTROMER    } from '../../../modules/bcftools/closest'
 
 workflow  {
-		versions = Channel.empty()
-		multiqc = Channel.empty()
+		versions = channel.empty()
+		multiqc = channel.empty()
 		def metadata = [id:"annot"]
 
 		PREPARE_ONE_REFERENCE(
 			metadata.plus(skip_scatter:true),
-			Channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+			channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
 			)
 		versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 		
@@ -168,7 +168,7 @@ workflow  {
 			PREPARE_ONE_REFERENCE.out.fai,
 			PREPARE_ONE_REFERENCE.out.dict,
 			[[id:"vepdir"],(params.vep_directory==null?([]):file( params.vep_directory))],
-			Channel.of([[id:"snpeff"],(params.snpeff_database_directory==null?([]):file(params.snpeff_database_directory))]),
+			channel.of([[id:"snpeff"],(params.snpeff_database_directory==null?([]):file(params.snpeff_database_directory))]),
 			[[id:"gff3"],(params.gff3!=null?file(params.gff3):([])), (params.gff3!=null?file(params.gff3+".tbi"):([])) ],
 			gnomad_ch,
 			loeuf_ch,

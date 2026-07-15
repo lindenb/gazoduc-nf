@@ -33,7 +33,7 @@ take:
 	fai
 	metas
 main:
-	versions = Channel.empty()
+	versions = channel.empty()
 
 	ch1 = metas
 		.map{assertKeyExistsAndNotEmpty(it,"bam")}

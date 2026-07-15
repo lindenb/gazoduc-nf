@@ -45,20 +45,20 @@ log.info paramsSummaryLog(workflow)
 workflow {
 		ch_input = Channel.fromList(samplesheetToList(params.samplesheet, "assets/schema_samplesheet.json"))
 		
-		beds_ch= Channel.empty()
+		beds_ch= channel.empty()
 		
 		if(params.bed.equals("NO_FILE")) {
-			beds_ch  = BEDS_FROM_FAI(Channel.fromPath(params.fai)).output.flatten()
+			beds_ch  = BEDS_FROM_FAI(channel.fromPath(params.fai)).output.flatten()
 			}
 		else if(params.bed.endsWith(".list")) {
-			beds_ch = Channel.fromPath(params.bed).splitText().map{file(it.trim())}
+			beds_ch = channel.fromPath(params.bed).splitText().map{file(it.trim())}
 			}
 		else
 			{
-			beds_ch = Channel.fromPath(params.bed)
+			beds_ch = channel.fromPath(params.bed)
 			}
 
-		BURDEN_CODING(Channel.fromPath(params.vcfs), file(params.samplesheet), Channel.fromPath(params.conditions), beds_ch )
+		BURDEN_CODING(channel.fromPath(params.vcfs), file(params.samplesheet), Channel.fromPath(params.conditions), beds_ch )
 		}
 
 workflow BURDEN_CODING {
@@ -68,7 +68,7 @@ workflow BURDEN_CODING {
 		conditions
 		bed_ch
 	main:
-		to_zip_ch = Channel.empty()
+		to_zip_ch = channel.empty()
 		to_zip_ch = to_zip_ch.mix(conditions)
 
 		ch1 = vcfs.
@@ -191,7 +191,7 @@ workflow BURDEN_CODING {
 			filter{!it[0].name.equals("EMPTY.bed")}.
 			combine(vcf2bedcontig_ch)
 		
-		// gene_cond_vcf_ch = Channel.empty()
+		// gene_cond_vcf_ch = channel.empty()
 
 
 		eff=DOWNLOAD_SNPEFF_DB()
@@ -214,7 +214,7 @@ workflow BURDEN_CODING {
 		CONCAT_VCFS(per_gene_ch.vcfs.flatten().collect())
 
 		plot_ch=PLOTIT( 
-			Channel.of("fisher","skat","skato","saktadj","saktoadj").
+			channel.of("fisher","skat","skato","saktadj","saktoadj").
 				combine(conditions_ch).
 				combine(cleanup_ch.output)
 			)

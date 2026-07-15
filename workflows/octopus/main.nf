@@ -81,7 +81,7 @@ workflow {
 	if(params.pedigree!=null) {
 		pedigree  =  [ refhash, file(params.pedigree) ]
 	}
-	versions = Channel.empty()
+	versions = channel.empty()
 	
 
 	if(params.bed==null) {
@@ -95,7 +95,7 @@ workflow {
 
 
 	
-	bams_ch = Channel.fromPath(params.samplesheet)
+	bams_ch = channel.fromPath(params.samplesheet)
         .splitCsv(header:true,sep:',')
         .map{assertKeyMatchRegex(it,"sample","^[A-Za-z_0-9\\.\\-]+\$")}
         .map{assertKeyMatchRegex(it,"bam","^\\S+\\.(bam|cram)\$")}
@@ -154,7 +154,7 @@ workflow {
 	versions = versions.mix(OCTOPUS_TRIOS.out.versions)
 	
 	/*
-	to_multiqc = Channel.empty()
+	to_multiqc = channel.empty()
 
 	BCFTOOLS_STATS(
 		fasta,

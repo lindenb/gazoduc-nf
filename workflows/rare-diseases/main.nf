@@ -8,13 +8,13 @@ do not use for now
 
 
 workflow  {
-	contigs_ch = Channel.of("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "X", "Y")
+	contigs_ch = channel.of("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "X", "Y")
 
 	ch1 = DOWNLOAD_GNOMAD(contigs_ch)
 	
 	ch1bis = MERGE_GNOMAD(ch1.output.collect())
 	
-	cadd_names=Channel.of("whole_genome_SNVs")
+	cadd_names=channel.of("whole_genome_SNVs")
 	
 	ch2 = DOWNLOAD_CADD(contigs_ch.combine(cadd_names))
 	

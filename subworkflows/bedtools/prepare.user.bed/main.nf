@@ -40,8 +40,8 @@ take:
     scatter_bed // [meta,bed] genome processed with gatk Scatter
     bed //[meta,userbed] or null or [meta,[]]
 main:
-    versions = Channel.empty()
-    multiqc = Channel.empty()
+    versions = channel.empty()
+    multiqc = channel.empty()
 
         CHECK_BED(
             fasta,

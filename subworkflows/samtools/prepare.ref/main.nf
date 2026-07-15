@@ -37,8 +37,8 @@ take:
 	workflow_meta
 	fasta //meta,fasta
 main:
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
 
 	fai0_ch = fasta
 		.map{meta,fasta->[meta,fasta,file("${fasta}.fai")]}
@@ -94,7 +94,7 @@ main:
 	versions = versions.mix(FAI2BED.out.versions)
 	
 	
-	complement_bed =  Channel.of([[id:"nocomplement"],[]])
+	complement_bed =  channel.of([[id:"nocomplement"],[]])
 	if(workflow_meta.skip_scatter==null || workflow_meta.skip_scatter==false) {
 
 		ch1 = fasta
@@ -134,7 +134,7 @@ main:
 		}
 	else
 		{
-		scatter_bed = Channel.of([[id:"noscatterbed"],[]])
+		scatter_bed = channel.of([[id:"noscatterbed"],[]])
 		}
 
 emit:

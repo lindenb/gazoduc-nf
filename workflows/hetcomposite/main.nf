@@ -51,7 +51,7 @@ workflow SCAN_HET_COMPOSITES {
 	    vcf
 	    pedigree
     main:
-		version_ch = Channel.empty()
+		version_ch = channel.empty()
 
 		ch1 = VCF_TO_BED([:], vcf)
 		version_ch = version_ch.mix(ch1.version)

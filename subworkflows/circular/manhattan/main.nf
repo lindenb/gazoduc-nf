@@ -40,8 +40,8 @@ take:
 
     beds //meta,bed
 main:
-    versions = Channel.empty()
-    multiqc  = Channel.empty()
+    versions = channel.empty()
+    multiqc  = channel.empty()
     
     FAI_TO_SVG(metadata,fai,dict)
     versions = versions.mix(FAI_TO_SVG.out.versions)
@@ -50,7 +50,7 @@ main:
     CYTOBAND_TO_SVG(
         metadata,
         FAI_TO_SVG.out.dict,
-        Channel.empty() //empty cytoband, will ve downloaded
+        channel.empty() //empty cytoband, will ve downloaded
         )
     versions = versions.mix(CYTOBAND_TO_SVG.out.versions)
 

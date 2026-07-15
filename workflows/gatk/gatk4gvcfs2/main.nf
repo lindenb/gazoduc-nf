@@ -70,13 +70,13 @@ List makeSQRT(def L1) {
 
 workflow {
 
-	beds_ch = Channel.fromPath(params.beds).
+	beds_ch = channel.fromPath(params.beds).
 		splitText().
 		map{file(it.trim())}
 
-	bams_ch = Channel.empty()
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	bams_ch = channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
 
 	ref_hash = [
 		id:   file(params.fasta).simpleName,
@@ -102,9 +102,9 @@ workflow {
                 dbsnp_tbi = [ ref_hash, file(params.dbsnp+".tbi") ]
                 }
 
-	hc_ch = Channel.empty()
+	hc_ch = channel.empty()
         if(!params.gvcfs.equals("NO_FILE")) {
-		gvcfs_ch = Channel.fromPath(params.gvcfs).
+		gvcfs_ch = channel.fromPath(params.gvcfs).
 			splitText().
 			map{it.trim()}.
 			map{[it,it+".tbi"]}.
@@ -114,7 +114,7 @@ workflow {
 
 
 	if(params.samplesheet.contains(".")) {
-		bams_ch = Channel.fromPath(params.samplesheet)
+		bams_ch = channel.fromPath(params.samplesheet)
 			.splitCsv(header:true,sep:',')
 			.map{if(!it.containsKey("bam")) throw new IllegalArgumentException("${it} : bam missing"); return it;}
 			.map{if(!(it.bam.endsWith(".cram") || it.bam.endsWith(".bam"))) throw new IllegalArgumentException("${it}.bam should end with bam or cram"); return it;}
@@ -230,8 +230,8 @@ workflow {
 			fasta,
 			fai,
 			dict,
-			Channel.of(gtf),
-			Channel.of(gff3),
+			channel.of(gtf),
+			channel.of(gff3),
 			[[id:"noped"],[]],
 			[[id:"nogroup2sample"],[]],
 			[[id:"nobed"],[]],

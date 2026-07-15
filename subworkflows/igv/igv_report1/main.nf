@@ -38,8 +38,8 @@ take:
     bams
     vcf
 main:
-    versions = Channel.empty()
-    multiqc = Channel.empty()
+    versions = channel.empty()
+    multiqc = channel.empty()
     
     DIGEST( pedigree,  vcf )
     versions =  versions.mix(DIGEST.out.versions)

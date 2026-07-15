@@ -45,8 +45,8 @@ take:
     beds // [meta,bed]
     bams // [meta,bam,bai]
 main:
-    versions = Channel.empty()
-    concat = Channel.empty()
+    versions = channel.empty()
+    concat = channel.empty()
 
     bams_ch = bams
         .map{meta,bam,bai->[bam,bai]}

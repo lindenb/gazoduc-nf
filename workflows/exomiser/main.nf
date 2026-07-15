@@ -37,8 +37,8 @@ workflow {
 	def metadata =[
 		id: "exomiser"
 		]
-    versions = Channel.empty()
-	multiqc =  Channel.empty()
+    versions = channel.empty()
+	multiqc =  channel.empty()
 
 	if(params.fasta==null) {
 		log.warn("--fasta missing")
@@ -50,7 +50,7 @@ workflow {
 		}*/
     PREPARE_ONE_REFERENCE(
 			metadata.plus( skip_scatter : true ),
-			Channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
+			channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
 			)
   	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 

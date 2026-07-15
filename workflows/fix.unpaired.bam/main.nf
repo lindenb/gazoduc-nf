@@ -58,7 +58,7 @@ workflow FIX_UNPAIRED_BAMS {
 	    bams
     main:
 
-		ch0 = Channel.fromPath(bams).splitText().map{it.trim()};
+		ch0 = channel.fromPath(bams).splitText().map{it.trim()};
 		ch1  = BAM_WITH_SINGLE(fasta, ch0 )
 		ch4 = FLAGSTATS(fasta,ch0)
 

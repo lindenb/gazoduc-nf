@@ -48,8 +48,8 @@ take:
     spliceai_indel  // [meta,tabix,tbi]
     vcf
 main:
-    versions = Channel.empty()
-    multiqc = Channel.empty()
+    versions = channel.empty()
+    multiqc = channel.empty()
 
     
 

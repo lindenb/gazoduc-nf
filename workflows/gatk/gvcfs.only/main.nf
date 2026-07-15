@@ -42,14 +42,14 @@ log.info paramsSummaryLog(workflow)
 
 workflow {
 
-	bed_ch = Channel.fromPath(params.bed).
+	bed_ch = channel.fromPath(params.bed).
 		splitCsv(sep:'\t',header:false).
 		map{[it[0],(it[1] as int)+1,it[2]]}
 
 	genome_ch = [file(params.fasta) , file(params.fasta+".fai"), file(""+file(params.fasta).getParent()+"/"+file(params.fasta).getBaseName()+".dict" ) ]	
 
 
-	bams_ch = Channel.fromPath(params.samplesheet).
+	bams_ch = channel.fromPath(params.samplesheet).
 		splitCsv(header:true,sep:'\t').
 		map{
 			[

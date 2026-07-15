@@ -29,7 +29,7 @@ take:
     metadata
     vcfs //[meta,vcf,tbi]
 main:
-    versions = Channel.empty()
+    versions = channel.empty()
     
 	VCF_TO_BED(vcfs)
 	versions = versions.mix(VCF_TO_BED.out.versions)

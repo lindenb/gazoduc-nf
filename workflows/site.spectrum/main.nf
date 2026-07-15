@@ -52,7 +52,7 @@ workflow AF_SPECTRUM {
 		vcf
 		sample2population
 	main:
-		pop_ch = Channel.fromPath(sample2population).splitCsv(sep:'\t',header:false).map{T->T[1]}.unique()
+		pop_ch = channel.fromPath(sample2population).splitCsv(sep:'\t',header:false).map{T->T[1]}.unique()
 
 		sn1_ch = SAMPLES_IN_VCF(vcf)
 		by_ch = BY_POP(genomeId,vcf,sn1_ch.output,sample2population,pop_ch)

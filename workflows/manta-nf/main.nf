@@ -1,6 +1,6 @@
 // cf. workspace/pyflow.data/state/pyflow_tasks_info.txt
 workflow {
-	samplesheet_ch=Channel.fromPath(params.samplesheet).
+	samplesheet_ch=channel.fromPath(params.samplesheet).
 		splitCsv(header:true,sep:'\t')
 
 

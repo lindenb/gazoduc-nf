@@ -36,13 +36,13 @@ if( params.help ) {
 
 
 workflow {
-	publish_ch = Channel.empty()
+	publish_ch = channel.empty()
 
 	gatk_ch= GATK4_HAPCALLER_DIRECT_01(
 			file(params.fasta),
 			file(params.fai),
 			file(params.dict),
-			Channel.fromPath(params.samplesheet).splitCsv(sep:'\t',header:true)
+			channel.fromPath(params.samplesheet).splitCsv(sep:'\t',header:true)
 			file(params.beds)
 			)
 	VERSION_TO_HTML(gatk_ch.version)

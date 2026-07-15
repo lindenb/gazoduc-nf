@@ -34,8 +34,8 @@ workflow CONCORDANCE_BAMS {
         bams
     main:
         
-        versions = Channel.empty()
-        multiqc = Channel.empty()
+        versions = channel.empty()
+        multiqc = channel.empty()
     
         MAKE_SITE_ONLY_VCF(
             fasta,

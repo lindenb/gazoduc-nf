@@ -46,7 +46,7 @@ workflow {
     CYTOBANDS_TO_SVG(FAI_TO_SVG.out.dict, DOWNLOAD_CYTOBAND.out.bed)
     GTF_TO_SVG(FAI_TO_SVG.out.dict, GTF_TO_BED.out.bed)
 
-    vcfs_ch = Channel.fromPath(params.vcfs).splitText()
+    vcfs_ch = channel.fromPath(params.vcfs).splitText()
 	.map{it.trim()}
 	.collect(sort:true)
 	.flatMap{v->

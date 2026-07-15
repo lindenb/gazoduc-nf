@@ -61,8 +61,8 @@ String extractAssoc(String fname) {
 
 
 workflow {
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
 	metadata = [id:"rvtests"]
 
 	if(params.vcf==null) {
@@ -86,7 +86,7 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 			metadata.plus(with_scatter:false),
-			Channel.of(params.fasta).map{f->file(f)}.map{f->[[id:f.baseName],f]}
+			channel.of(params.fasta).map{f->file(f)}.map{f->[[id:f.baseName],f]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -107,7 +107,7 @@ workflow {
 				PREPARE_ONE_REFERENCE.out.fai,
 				PREPARE_ONE_REFERENCE.out.dict,
 				PREPARE_ONE_REFERENCE.out.scatter_bed,
-				Channel.of([[id:"capture"],file(params.bed)])
+				channel.of([[id:"capture"],file(params.bed)])
 				)
 		versions = versions.mix(PREPARE_USER_BED.out.versions)
 		multiqc = multiqc.mix(PREPARE_USER_BED.out.multiqc)
@@ -192,7 +192,7 @@ workflow {
 	vcf_ch = NORMALIZE_VCF.out.vcf
 		.map{meta,vcf,tbi->[meta.plus(id:makeKey([vcf,meta.contig])),vcf,tbi]} // git a unique id vcf/contig to vcf stream
 	
-	rvtests_samplesheet_ch = Channel.empty()
+	rvtests_samplesheet_ch = channel.empty()
 
 	/**
 	 * ANNOTATIONS
@@ -215,7 +215,7 @@ workflow {
 	 *
 	 */ 
 	if(!isBlank(params.sliding_windows) && "A"=="B") {
-		windows_ch = Channel.of("${params.sliding_windows}").
+		windows_ch = channel.of("${params.sliding_windows}").
 			flatMap{T->{
 			def L=[];
 			def a = T.split("[,]");

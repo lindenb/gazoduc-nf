@@ -47,8 +47,8 @@ if (params.help) {
 
 
 workflow {
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
 
    def project_root = file("${launchDir}")
    if(params.fasta==null) {
@@ -64,7 +64,7 @@ workflow {
       ]
   
   
-  PREPARE_ONE_REFERENCE(metadata, Channel.of(file(params.fasta)).map{f->[[id:f.baseName],f]})
+  PREPARE_ONE_REFERENCE(metadata, channel.of(file(params.fasta)).map{f->[[id:f.baseName],f]})
   versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
   if(params.bed==null) {
@@ -77,14 +77,14 @@ workflow {
 			PREPARE_ONE_REFERENCE.out.fai,
 			PREPARE_ONE_REFERENCE.out.dict,
 			PREPARE_ONE_REFERENCE.out.scatter_bed,
-			Channel.of([[id:file(params.bed).baseName],file(params.bed)])
+			channel.of([[id:file(params.bed).baseName],file(params.bed)])
 			)
 	versions = versions.mix(PREPARE_USER_BED.out.versions)
 	bed = PREPARE_USER_BED.out.bed.first()
   	}
 
 
-    bams_ch = Channel.fromPath(params.samplesheet)
+    bams_ch = channel.fromPath(params.samplesheet)
 			.splitCsv(header:true,sep:',')
 			.map{assertKeyExistsAndNotEmpty(it,"bam")}
 			.map{assertKeyExistsAndNotEmpty(it,"sample")}
@@ -126,9 +126,9 @@ workflow {
 	
 	MULTIQC(
 		metadata,
-		Channel.of([[id:"no_sample2col"],[]]),
+		channel.of([[id:"no_sample2col"],[]]),
 		versions,
-		Channel.of([[id:"no_mqc_config"],[]]),
+		channel.of([[id:"no_mqc_config"],[]]),
 		multiqc
 		)
 

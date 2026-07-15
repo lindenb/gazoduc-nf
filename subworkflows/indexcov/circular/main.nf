@@ -40,7 +40,7 @@ workflow INDEXCOV_TO_SVG {
 		scatter_N_bed
 		bed
 	main:
-		versions  = Channel.empty()
+		versions  = channel.empty()
 		
 		ch1 = bed
 			.map{meta,bed->[meta,bed,bed]}//duplicate bed
@@ -77,7 +77,7 @@ workflow INDEXCOV_TO_SVG {
 		CYTOBAND_TO_SVG(
 				metadata,
 				FAI_TO_SVG.out.dict,
-				Channel.empty()
+				channel.empty()
 				)
 		versions = versions.mix(CYTOBAND_TO_SVG.out.versions)
 

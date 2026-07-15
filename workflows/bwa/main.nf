@@ -76,8 +76,8 @@ workflow {
       ]
 	def fasta = [ workflow_metadata, file(params.fasta)]
 	
-	versions = Channel.empty()
-	multiqc_ch = Channel.empty()
+	versions = channel.empty()
+	multiqc_ch = channel.empty()
 
 
 	/**
@@ -86,7 +86,7 @@ workflow {
 	 *
 	 */
 
-	ch0 =  Channel.fromPath(params.samplesheet);
+	ch0 =  channel.fromPath(params.samplesheet);
 
 	if(params.samplesheet.endsWith(".json")) {
 		ch0 = ch0.splitJson()
@@ -110,14 +110,14 @@ workflow {
 
     META_TO_PED(
 		workflow_metadata,
-		Channel.empty(),
+		channel.empty(),
 		ch0
 		)
     versions = versions.mix(META_TO_PED.out.versions)
     
-	bed = Channel.of([[id:"nobed"],[]]).first()
+	bed = channel.of([[id:"nobed"],[]]).first()
 	
-	PREPARE_ONE_REFERENCE(workflow_metadata,Channel.of(fasta))
+	PREPARE_ONE_REFERENCE(workflow_metadata,channel.of(fasta))
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 	
 	
@@ -132,7 +132,7 @@ workflow {
 		}
 
 
-	vcf_for_bqsr= Channel.empty()
+	vcf_for_bqsr= channel.empty()
 
 	if(params.known_sites!=null) {
 		VCF_INPUT([
@@ -147,7 +147,7 @@ workflow {
 		}
 	else
 		{
-		vcf_for_bqsr = Channel.of([[id:"novcf"],[] ])
+		vcf_for_bqsr = channel.of([[id:"novcf"],[] ])
 		}
 
 
@@ -176,7 +176,7 @@ workflow {
 	if(params.capture==null) {
 		bed4qc = bed = PREPARE_ONE_REFERENCE.out.scatter_bed.first()
 	  } else {
-		bed4qc = Channel.of([workflow_metadata,file(params.capture)])
+		bed4qc = channel.of([workflow_metadata,file(params.capture)])
 	  }
 
 	bams_out = MAP_BWA.out.bams

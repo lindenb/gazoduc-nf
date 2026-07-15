@@ -40,7 +40,7 @@ workflow VCF_TO_INTERVALS_DEPRECATED {
 		vcf /* meta,vcf,idx*/
 		bed /* meta,bed */
 	main:
-		versions = Channel.empty()
+		versions = channel.empty()
 		bed_ch = VCF_TO_BED(vcf)
 		versions = versions.mix(VCF_TO_BED.out.versions)
 	

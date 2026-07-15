@@ -41,8 +41,8 @@ workflow WGSELECT_02 {
 		controls
 		bed /* limit to that bed */
 	main:
-		versions = Channel.empty()
-		multiqc = Channel.empty()
+		versions = channel.empty()
+		multiqc = channel.empty()
 		
 		if( (metadata.gatk_hardfiltering_percentile as double) > 0 ) {
 			vcf2bed_ch = VCF_TO_BED(vcf)
@@ -57,7 +57,7 @@ workflow WGSELECT_02 {
 			}
 		else
 			{
-			hard_filters = Channel.of(file("NO_FILE"))
+			hard_filters = channel.of(file("NO_FILE"))
 			}
 		
 		tobed_ch = JVARKIT_VCF_TO_INTERVALS_01(vcf, bed)
@@ -80,7 +80,7 @@ workflow WGSELECT_02 {
                 //variants_list = wch1_ch.variants_list /** file containing count of variants at each step */
                //contig_vcfs = wch1_ch.contig_vcfs /** path to all vcf concatenated per contigs */
                //vcfs = wch1_ch.vcfs /** path to all chunks of vcf */
-		vcfs = Channel.empty()
+		vcfs = channel.empty()
 		versions
 		multiqc
 	}

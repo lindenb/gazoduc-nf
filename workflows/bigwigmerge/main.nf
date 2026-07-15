@@ -14,7 +14,7 @@ workflow MERGE_BIGWIG {
 
 
 
-		input_ch = Channel.fromPath(samplesheet).
+		input_ch = channel.fromPath(samplesheet).
 			splitCsv(header:true,sep:',').
 			map{T->{
 			if(T.containsKey("track")) return T;
@@ -23,7 +23,7 @@ workflow MERGE_BIGWIG {
 			map{T->[T.track,T.bigWig]}.
 			groupTuple()
 
-		contigs_ch = Channel.fromPath(fai).
+		contigs_ch = channel.fromPath(fai).
 			splitCsv(header:false,sep:'\t').
 			map{[it[0],it[1]]}
 

@@ -43,8 +43,8 @@ workflow AVADA {
 			}
 		else
 			{
-			doc = Channel.empty()
-			versions = Channel.empty()
+			doc = channel.empty()
+			versions = channel.empty()
 			vcf = vcfs
 			}
 	emit:

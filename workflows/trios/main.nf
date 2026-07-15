@@ -96,8 +96,8 @@ boolean isStructuralVariantVCF(vcf) {
 }
 
 workflow {
-        versions = Channel.empty()
-        multiqc = Channel.empty()
+        versions = channel.empty()
+        multiqc = channel.empty()
 
         if(params.fasta==null) {
             log.error("--fasta missing")
@@ -137,7 +137,7 @@ workflow {
         */
         PREPARE_ONE_REFERENCE(
             metadata,
-            Channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+            channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
             )
         versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -159,8 +159,8 @@ workflow {
         vcfs = VCF_INPUT.out.vcf
 
 
-        bams = Channel.empty()
-        triosbams_ch = Channel.empty()
+        bams = channel.empty()
+        triosbams_ch = channel.empty()
         
         if(params.bams!=null) {
             READ_SAMPLESHEET(
@@ -189,12 +189,12 @@ workflow {
                     dict,
                     META_TO_BAMS.out.map{meta,bam,bai,_fa,_fai,_dict->[meta,bam,bai]}, // sample,bam,bai
                     pedigree, // pedigree for somalier
-                    Channel.of([[id:"no_sites"],[]])
+                    channel.of([[id:"no_sites"],[]])
                     )
                 versions = versions.mix(SOMALIER_BAMS.out.versions)
                 }
 
-            triosbams_ch = Channel.fromPath(params.pedigree)
+            triosbams_ch = channel.fromPath(params.pedigree)
                 .splitCsv(header:false,sep:'\t')
                 .filter{!it[2].equals("0") && !it[3].equals("0")}
                 .map{[it[1],it[2],it[3]]} // child,father,modther

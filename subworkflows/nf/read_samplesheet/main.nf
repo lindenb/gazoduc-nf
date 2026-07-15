@@ -29,7 +29,7 @@ take:
 	meta
 	filename
 main:
-	versions = Channel.empty()
+	versions = channel.empty()
 
 	if(meta.arg_name==null) {
 		log.warn("READ_SAMPLESHEET meta.arg_name undefined");
@@ -38,16 +38,16 @@ main:
 		throw new IllegalArgumentException("READ_SAMPLESHEET  : --${meta.arg_name?:"sampleheet"} is not defined");
 		}
 	else if(filename.endsWith(".json")) {
-		ch1 = Channel.fromPath(filename).parseJson()
+		ch1 = channel.fromPath(filename).parseJson()
 		}
 	else if(filename.endsWith(".csv")) {
-		ch1 = Channel.fromPath(filename).splitCsv(header:true,sep:',')
+		ch1 = channel.fromPath(filename).splitCsv(header:true,sep:',')
 		}
 	else if(filename.endsWith(".tsv")) {
-		ch1 = Channel.fromPath(filename).splitCsv(header:true,sep:'\t')
+		ch1 = channel.fromPath(filename).splitCsv(header:true,sep:'\t')
 		}
 	else if(filename.endsWith(".ped") || filename.endsWith(".pedigree")) {
-		ch1 = Channel.fromPath(filename)
+		ch1 = channel.fromPath(filename)
 			.splitText()
 			.filter{!(it.startsWith("#") || it.trim().isEmpty())}
 			.map{it.split("\\s+")}
@@ -69,10 +69,10 @@ main:
 
 		}
 	else if(filename.endsWith(".vcf.gz") || filename.endsWith(".bcf") || filename.endsWith(".vcf")) {
-		ch1 = Channel.of([vcf:filename])
+		ch1 = channel.of([vcf:filename])
 		}
 	else if(filename.endsWith(".list")) {
-		ch1 = Channel.fromPath(filename)
+		ch1 = channel.fromPath(filename)
 			.splitText()
 			.map{it.trim()}
 			.filter{!(it.startsWith("#") || it.trim().isEmpty())}

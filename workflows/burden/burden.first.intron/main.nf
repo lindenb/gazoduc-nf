@@ -97,8 +97,8 @@ workflow BURDEN_1ST_INTRON {
 		regulatory_bed
 	main:
 
-		version_ch = Channel.empty()
-		to_zip = Channel.empty()
+		version_ch = channel.empty()
+		to_zip = channel.empty()
 
 		introns_ch = EXTRACT_1ST_INTRON(meta, reference, bed, regulatory_bed)
 		version_ch = version_ch.mix(introns_ch.version)

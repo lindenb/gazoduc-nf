@@ -49,9 +49,9 @@ take:
     workflow_metadata // bam2fastq_method=(samtools|gatk|parabricks)
     samplesheet // row from splitCsv...
 main:
-    versions = Channel.empty()
-    paired = Channel.empty()
-    single  = Channel.empty()
+    versions = channel.empty()
+    paired = channel.empty()
+    single  = channel.empty()
     
     if(workflow_metadata.merge_fastqs==null) {
         log.warn("SAMPLESHEET_TO_FASTQ: merge_fastqs undefined.")

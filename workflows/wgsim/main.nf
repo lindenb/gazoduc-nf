@@ -57,8 +57,8 @@ workflow {
       ucsc_name: (params.ucsc_name?:"undefined")
       ]
 	def fasta = [ metadata, file(params.fasta)]
-	versions = Channel.empty()
-	multiqc_ch = Channel.empty()
+	versions = channel.empty()
+	multiqc_ch = channel.empty()
 
 	
 	
@@ -67,7 +67,7 @@ workflow {
 			n_samples: (params.n_samples as int),
 			random_seed : (params.random_seed as long)
 			]),
-		Channel.of(fasta)
+		channel.of(fasta)
 		)
 	versions = versions.mix(WGSIM.out.versions)
 

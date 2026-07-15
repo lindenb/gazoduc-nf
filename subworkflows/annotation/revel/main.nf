@@ -33,7 +33,7 @@ workflow REVEL {
 		dict
 		vcfs /* meta,vcf,idx */
 	main:
-		versions = Channel.empty()
+		versions = channel.empty()
 		
 		if(isGRCh37(fai[1])) {
 			column =  2

@@ -33,8 +33,8 @@ include { PREPARE_ONE_REFERENCE                                   } from '../../
 
 workflow {
 
-		versions = Channel.empty()
-		multiqc = Channel.empty()
+		versions = channel.empty()
+		multiqc = channel.empty()
 		metadata = [id:"xenodbsnp"]
 
 		if(params.samplesheet==null) {
@@ -46,7 +46,7 @@ workflow {
 			exit -1
 			}
 	
-		ch1 = Channel.fromPath(params.samplesheet)
+		ch1 = channel.fromPath(params.samplesheet)
 			.splitCsv(headet:true,sep:',')
 			.map{row->{
 				return row;

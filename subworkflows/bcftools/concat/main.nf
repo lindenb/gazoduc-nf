@@ -65,9 +65,9 @@ main:
 		log.warn("undefined BCFTOOLS_CONCAT metadata.min_group_size");
 		}
 	def min_group_size = (metadata.min_group_size?:100)
-	versions = Channel.empty()
-	multiqc = Channel.empty()
-	vcf_out = Channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
+	vcf_out = channel.empty()
 
 
 	/** group by id and count number of vcf per group */

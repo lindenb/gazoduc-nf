@@ -55,15 +55,15 @@ workflow {
 			}
 
 
-        versions = Channel.empty()
-        multiqc  = Channel.empty()
+        versions = channel.empty()
+        multiqc  = channel.empty()
 
 		 def metadata= [
       		id: "delly2"
       		]
   		PREPARE_ONE_REFERENCE(
 			metadata,
-			Channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
+			channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
 			)
   		versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
   		
@@ -87,7 +87,7 @@ workflow {
   		
   		META_TO_PED(
 			metadata, 
-			Channel.empty(),
+			channel.empty(),
 			bams_ch.map{it[0]}
 			)
     	versions = versions.mix(META_TO_PED.out.versions)
@@ -137,7 +137,7 @@ workflow {
 
 
 		if(params.jvarkit_vcffilter_script!=null) {
-			filter_code = Channel.of(params.jvarkit_vcffilter_script).map{f->[[id:f.baseName],f]}
+			filter_code = channel.of(params.jvarkit_vcffilter_script).map{f->[[id:f.baseName],f]}
 			JVARKIT_VCFFILTERJDK(
 				filter_code,
 				META_TO_PED.out.pedigree,
@@ -306,7 +306,7 @@ __EOF__
 
 
 workflow xxxx{
-		def reference = Channel.fromPath([params.fasta,params.fai,params.dict]).collect()
+		def reference = channel.fromPath([params.fasta,params.fai,params.dict]).collect()
 		delly2_ch = DOWNLOAD_DELLY2()
 		gaps_ch = SCATTER_TO_BED(reference)
 
@@ -317,7 +317,7 @@ workflow xxxx{
 		xmerge_ch = MERGE_EXCLUDE(reference,gaps_ch.output.mix(exclude_ch.output).collect())
 
 
-		samplesheet_ch = Channel.fromPath(params.samplesheet).
+		samplesheet_ch = channel.fromPath(params.samplesheet).
 			splitCsv(header:true,sep:'\t').
 			map{it.containsKey("status")?it:it.plus("status":"case")}.
 			map{it.containsKey("bai")?it:it.plus("bai":(it.bam.endsWith("bam")?it.bam+".bai":it.bam+".crai"))}.
@@ -396,8 +396,8 @@ workflow XX {
 			cnv_index = classify.index
 			} 
 		else	{
-			cnv_output = Channel.empty()
-			cnv_index = Channel.empty()
+			cnv_output = channel.empty()
+			cnv_index = channel.empty()
 			}
 
 	}

@@ -56,12 +56,12 @@ workflow {
 		exit -1;
 		}
     metadata=["id":"fastqc"];
-	versions = Channel.empty()
-	multiqc = Channel.empty()
-	ch0 = Channel.fromPath(params.samplesheet)
+	versions = channel.empty()
+	multiqc = channel.empty()
+	ch0 = channel.fromPath(params.samplesheet)
         .splitCsv(header:true,sep:",")
         
-    META_TO_PED(metadata, Channel.empty(), ch0)
+    META_TO_PED(metadata, channel.empty(), ch0)
     versions = versions.mix(META_TO_PED.out.versions)    
         
         
@@ -97,7 +97,7 @@ workflow {
     if(params.fasta!=null && (params.fastq_head_N as int)>0) {
         PREPARE_ONE_REFERENCE(
             metadata.plus(skip_scatter:true),
-            Channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
+            channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
             )
         versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
         if(params.bwa_mem_dir==null) {

@@ -57,8 +57,8 @@ take:
 	metadata //  metadata.force_level2 == force second level concat . Needed if a publish directory is invoked for CONCAT_LEVEL2
 	vcfs //meta,vcf,tbi
 main:
-	versions = Channel.empty()
-	multiqc  = Channel.empty()
+	versions = channel.empty()
+	multiqc  = channel.empty()
 	
 	if( metadata.force_level2 ==null) {
 		log.warn("BCFTOOLS_CONCAT_ALL metadata.force_level2 undefined")
@@ -79,7 +79,7 @@ main:
 		.map{meta,vcf,tbi->[meta.plus(id:meta.save_id),[vcf,tbi]]}
 		.groupTuple()
 	
-	out_vcf = Channel.empty()
+	out_vcf = channel.empty()
 
 	ch3 = ch2.branch{meta,array->
 		it_is_done : array.size()==1 && (metadata.force_level2==null || !parseBoolean( metadata.force_level2)) //force level2 if level 2 contains a publishDir...

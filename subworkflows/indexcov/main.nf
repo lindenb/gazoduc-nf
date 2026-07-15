@@ -37,8 +37,8 @@ workflow INDEXCOV {
 		pedigree
 		bams
      main:
-        versions = Channel.empty()
-		multiqc = Channel.empty()
+        versions = channel.empty()
+		multiqc = channel.empty()
 
 		
 		ch1 = bams.branch{

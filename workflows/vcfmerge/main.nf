@@ -38,8 +38,8 @@ include { BEDTOOLS_MAKEWINDOWS              } from '../../modules/bedtools/makew
 include { BED_CLUSTER                       } from '../../modules/jvarkit/bedcluster'
 
 workflow {
-    versions = Channel.empty()
-    multiqc = Channel.empty()
+    versions = channel.empty()
+    multiqc = channel.empty()
     metadata = [id: "vcfmerge"]
 
     if(isBlank(params.samplesheet)) {
@@ -62,7 +62,7 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 		metadata,
-		Channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+		channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
 		)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 

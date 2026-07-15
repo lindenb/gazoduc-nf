@@ -50,8 +50,8 @@ if(params.help) {
 
 
 workflow {
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
 
 
     if(params.fasta==null) {
@@ -63,14 +63,14 @@ workflow {
     if(params.vcf==null) {
 		throw new IllegalArgumentException("undefined --vcf");
 		}
-	multiqc = Channel.empty()
-	versions = Channel.empty()
+	multiqc = channel.empty()
+	versions = channel.empty()
 	def metadata = [id:"graphtyper.cnv"]
 		
 
 	PREPARE_ONE_REFERENCE(
 		metadata,
-		Channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
+		channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
 		)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 	
@@ -98,7 +98,7 @@ workflow {
 
     
 
-	def vcf_ch = Channel.of(params.vcf)
+	def vcf_ch = channel.of(params.vcf)
         .map{vcf-> [
             [id:removeCommonSuffixes(file(vcf).name)],
             file(vcf),
@@ -198,9 +198,9 @@ workflow {
 			title: it.title,
 			id : it.chrom+"_"+it.start+"_"+it.end+"."+ it.toString().md5().substring(0,7)
 			]}
-		.combine(Channel.of(fasta).map{it[1]})
-		.combine(Channel.of(fai).map{it[1]})
-		.combine(Channel.of(dict).map{it[1]})
+		.combine(channel.of(fasta).map{it[1]})
+		.combine(channel.of(fai).map{it[1]})
+		.combine(channel.of(dict).map{it[1]})
 		.combine(grouped_bams.map{[it[1]]}) */ /* convert to array */
     /*
 	PLOT_COVERAGE_01(

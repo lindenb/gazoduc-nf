@@ -57,22 +57,22 @@ workflow {
 
 
 
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
 	def metadata = [
 		id: "pihat"
 		]
 	
 	PREPARE_ONE_REFERENCE(
 		metadata.plus([skip_scatter:true]),
-		Channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+		channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
 		)
     versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
 
 	/* load gnomad */
 	if(params.gnomad==null) {
-		gnomad_ch = Channel.empty()
+		gnomad_ch = channel.empty()
 		log.warn("No --gnomad defined")
 		}
 	else {
@@ -89,7 +89,7 @@ workflow {
 	
 	/* load 1000G */
 	if(params.onekg==null || !parseBoolean(params.with_1kg)) {
-		onekg_ch = Channel.empty()
+		onekg_ch = channel.empty()
 		log.warn("No --onekg defined")
 		}
 	else
@@ -139,7 +139,7 @@ workflow {
 	*
 	*/
 	if(params.samplesheet==null) {
-		meta_samples = Channel.empty()
+		meta_samples = channel.empty()
 		}
 	else
 		{
@@ -156,11 +156,11 @@ workflow {
 	*
 	*/
 	if(params.remove_samples==null) {
-		exclude_samples_ch = Channel.of([[id:"no_x_samples"],[]])
+		exclude_samples_ch = channel.of([[id:"no_x_samples"],[]])
 		}
 	else
 		{
-		exclude_samples_ch = Channel.of([[id:"exclude_samples"],file(params.remove_samples)])
+		exclude_samples_ch = channel.of([[id:"exclude_samples"],file(params.remove_samples)])
 		}
 	/***************************************************
 	*
@@ -168,11 +168,11 @@ workflow {
 	*
 	*/
 	if(params.exclude_bed==null) {
-		exclude_bed_ch = Channel.of([[id:"no_x_bed"],[]])
+		exclude_bed_ch = channel.of([[id:"no_x_bed"],[]])
 		}
 	else
 		{
-		exclude_bed_ch = Channel.of([[id:"exclude_bed"],file(params.exclude_bed)])
+		exclude_bed_ch = channel.of([[id:"exclude_bed"],file(params.exclude_bed)])
 		}
 
 	 PIHAT(
@@ -197,7 +197,7 @@ workflow {
 	if(parseBoolean(params.with_multiqc)) {
 		MULTIQC(
 			metadata.plus("id":"pihat"),
-			Channel.empty(),
+			channel.empty(),
 			versions,
 			[[id:"no_mqc_config"],[]],
 			multiqc

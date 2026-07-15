@@ -32,8 +32,8 @@ workflow REGENIE_MAKE_ANNOT {
         scores  // [meta,scores]
         tsv // [meta,tsv] output of regeniefunctional annot  for example
     main:
-        versions = Channel.empty()
-        multiqc = Channel.empty()
+        versions = channel.empty()
+        multiqc = channel.empty()
 
         MAKE_ANNOT(
 			scores,

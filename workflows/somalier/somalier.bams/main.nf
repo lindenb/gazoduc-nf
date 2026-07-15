@@ -56,8 +56,8 @@ boolean hasKey(def h, def id) {
 
 
 workflow {
-	def versions = Channel.empty()
-	def multiqc = Channel.empty()
+	def versions = channel.empty()
+	def multiqc = channel.empty()
 	def hash_ref= [
 		id: file(params.fasta).baseName,
 		name: file(params.fasta).baseName,
@@ -69,13 +69,13 @@ workflow {
 	
 	PREPARE_REFERENCE(
 		hash_ref.plus(skip_scatter:true), 
-		Channel.of(fasta)
+		channel.of(fasta)
 		)
 	fasta= PREPARE_REFERENCE.out.fasta.first()
     versions = versions.mix(PREPARE_REFERENCE.out.versions)
 
 	
-	ch0 = Channel.fromPath(params.samplesheet)
+	ch0 = channel.fromPath(params.samplesheet)
 		.splitCsv(header:true,sep:',')
 		.map{assertKeyExistsAndNotEmpty(it,"sample")}
 		.map{assertKeyExistsAndNotEmpty(it,"bam")}
@@ -87,7 +87,7 @@ workflow {
 		.map{it.id?it:it.plus(id:it.sample)}
 		
 	
-	META_TO_PED(hash_ref, Channel.empty(), ch0)
+	META_TO_PED(hash_ref, channel.empty(), ch0)
     versions = versions.mix(META_TO_PED.out.versions)
 		
 	if(params.pedigree==null) {
@@ -95,7 +95,7 @@ workflow {
 		}
 	else
 		{
-		pedigree = Channel.of([hash_ref,file(params.pedigree)] )
+		pedigree = channel.of([hash_ref,file(params.pedigree)] )
 		}
 		
 	if(params.population_vcf!=null) {
@@ -104,11 +104,11 @@ workflow {
 		sites = SOMALIER_FIND_SITES.out.vcf
 		}	
 	else if(params.user_sites!=null) {
-		sites = Channel.of([hash_ref,file(params.user_sites)])
+		sites = channel.of([hash_ref,file(params.user_sites)])
 		}
 	else
 		{
-		sites = Channel.of([ hash_ref, []] )
+		sites = channel.of([ hash_ref, []] )
 		}
 
 

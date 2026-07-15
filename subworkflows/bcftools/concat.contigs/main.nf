@@ -31,8 +31,8 @@ take:
 	metadata
 	vcfs // tuple [meta,vcf,idx]
 main:
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
 
 	vcfs = vcfs.map{meta,vcf,tbi->[meta.plus(id:vcf.toRealPath().toString().md5()),vcf,tbi]}
 

@@ -61,14 +61,14 @@ workflow {
 	if(params.samplesheet==null) {
 		throw new IllegalArgumentException("undefined --samplesheet");
 		}
-	multiqc = Channel.empty()
-	versions = Channel.empty()
+	multiqc = channel.empty()
+	versions = channel.empty()
 	def metadata = [id:"manta"]
 		
 
 	PREPARE_ONE_REFERENCE(
 		metadata,
-		Channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
+		channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
 		)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 	

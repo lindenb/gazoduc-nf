@@ -41,7 +41,7 @@ workflow SIMPLE_CALLING {
 		beds
 		bams //[ meta, bam,bai]
 	main:
-		versions = Channel.empty()
+		versions = channel.empty()
 
 
         if(metadata.method==null) {
@@ -67,7 +67,7 @@ workflow SIMPLE_CALLING {
 			.combine(beds)
 			.map{meta1,bam_files,meta2,bed->[meta1.plus(id:meta2.id),bam_files,bed]} //give them the bed.id
 
-        vcf_out= Channel.empty()
+        vcf_out= channel.empty()
 
         if(metadata.method=="bcftools") {
 			BCFTOOLS_CALL(
@@ -129,7 +129,7 @@ workflow SIMPLE_CALLING {
 			}
 		else
 			{
-			vcf_out = Channel.empty()
+			vcf_out = channel.empty()
 			}
 		
 	emit:

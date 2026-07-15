@@ -43,8 +43,8 @@ take:
     exclude_bed_ch //meta,bed
 	bams_ch //
 main:
-    versions = Channel.empty()
-    multiqc = Channel.empty()
+    versions = channel.empty()
+    multiqc = channel.empty()
 
     //add fasta-id if needed
     bams_ch = bams_ch.map{meta,bam,bai,fasta,fai,dict->[
@@ -133,7 +133,7 @@ main:
 
     calls_ch  = VCF_SETDICT2.out.vcf
 
-    vcf  = Channel.empty()
+    vcf  = channel.empty()
     if(metadata.with_merge==null || parseBoolean(metadata.with_merge)) {
 
         MERGE_GENOTYPES(

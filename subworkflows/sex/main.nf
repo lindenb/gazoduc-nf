@@ -35,7 +35,7 @@ workflow SEX_GUESS {
 		dict
 		bam // [[id:id],bam,bai]
 	main:
-		versions = Channel.empty()
+		versions = channel.empty()
 
 		chrXY_ch = fai.splitCsv(sep:'\t',header:false)
 			.filter{it[0].matches("chr[XY]")}

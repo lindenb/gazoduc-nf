@@ -37,8 +37,8 @@ take:
     input_bed //one or more bed files, e.g. output of bedcluster
     vcfs
 main:
-    versions = Channel.empty()
-    multiqc = Channel.empty()
+    versions = channel.empty()
+    multiqc = channel.empty()
 	
 
 	vcfs.map{_meta,_vcf,_tbi->[_meta.id,_meta]}

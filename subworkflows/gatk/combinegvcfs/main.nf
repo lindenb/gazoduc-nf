@@ -59,8 +59,8 @@ take:
     gvcfs_bed // [meta, gvcfgz, gvcfgz_tbi, bed]
 
 main:
-    versions= Channel.empty()
-    multiqc = Channel.empty()
+    versions= channel.empty()
+    multiqc = channel.empty()
 
 	if(metadata.use_combinegvcf_make==null) {
 		log.warn("COMBINE_GVCFS: use_combinegvcf_make undefined")

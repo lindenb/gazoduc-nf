@@ -24,7 +24,7 @@ workflow TSS_FISHER {
 				map{T->T[0]}
 		each_contig.dump()
 		
-		sn_ch = SAMTOOLS_SN(Channel.of(
+		sn_ch = SAMTOOLS_SN(channel.of(
 				[cases,"case"],
 				[controls,"control"]
 				))

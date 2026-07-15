@@ -33,7 +33,7 @@ workflow SCATTER_TO_BED {
 		fai
 		dict
 	main:
-		versions = Channel.empty()
+		versions = channel.empty()
 		
 		SCATTER_INTERVALS_BY_NS(fasta,fai,dict)
 		versions = versions.mix(SCATTER_INTERVALS_BY_NS.out.versions)

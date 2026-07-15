@@ -55,7 +55,7 @@ if( params.help ) {
 
 
 workflow {
-		BURDEN_CODING(params.genomeId, Channel.fromPath(params.vcf), file(params.pedigree), file(params.bed))
+		BURDEN_CODING(params.genomeId, channel.fromPath(params.vcf), file(params.pedigree), file(params.bed))
 		}
 
 workflow BURDEN_CODING {
@@ -65,8 +65,8 @@ workflow BURDEN_CODING {
 		pedigree
 		bed
 	main:
-		to_zip = Channel.empty()
-		version_ch = Channel.empty()
+		to_zip = channel.empty()
+		version_ch = channel.empty()
 
 
 		
@@ -118,7 +118,7 @@ workflow BURDEN_CODING {
 			}
 		else  
 			{
-			hard_filters_ch = Channel.fromPath(file("NO_FILE"))
+			hard_filters_ch = channel.fromPath(file("NO_FILE"))
 			}
 		
 

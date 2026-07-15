@@ -44,7 +44,7 @@ workflow {
 	ch = AF_FREQ_GNOMAD_VS_VCF([:],
 		params.genomeId,
 		params.vcf,
-		Channel.fromPath(params.bed),
+		channel.fromPath(params.bed),
 		params.sample2pop
 		)
 
@@ -60,7 +60,7 @@ workflow AF_FREQ_GNOMAD_VS_VCF {
 		sample2pop
 	main:
 
-		version_ch = Channel.empty()
+		version_ch = channel.empty()
 
 		interval_ch = bed.splitCsv(header: false,sep:'\t',strip:true).
 			map{T->[(T.size() < 4 ? "ALL":T[3]), T[0]+"\t"+T[1]+"\t"+T[2] ]}.

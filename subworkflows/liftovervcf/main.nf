@@ -46,8 +46,8 @@ workflow LIFTOVER_VCF {
         dict
         vcfs //[meta,vcf,tbi]
     main:
-        versions = Channel.empty()
-        multiqc = Channel.empty()
+        versions = channel.empty()
+        multiqc = channel.empty()
 
     	DICT_TO_BED(vcfs.map{meta,vcf,_tbi->[meta,vcf]})
 	    versions = versions.mix(DICT_TO_BED.out.versions)

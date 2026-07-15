@@ -35,11 +35,11 @@ take:
 	metadata
 	svgs
 main:
-	versions = Channel.empty()
-	multiqc = Channel.empty()
-    pdf = Channel.empty()
-    png = Channel.empty()
-    jpg = Channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
+    pdf = channel.empty()
+    png = channel.empty()
+    jpg = channel.empty()
 
     BATIK_DOWNLOAD( svgs.collect().map{[id:"batik"]} )
     versions = versions.mix(BATIK_DOWNLOAD.out.versions)

@@ -66,14 +66,14 @@ workflow BURDEN_CONSERVATION {
 		blacklist
 	main:
 		json = slurpJsonFile(json_f)
-		conditions_ch = Channel.of(json.conditions).flatten()
+		conditions_ch = channel.of(json.conditions).flatten()
 	
 		if(beds.name.equals("NO_FILE")) {
 			beds_ch = VCF2BEDS(vcf).output
 			}
 		else
 			{
-			beds_ch = Channel.fromPath(beds)
+			beds_ch = channel.fromPath(beds)
 			}
 		each_bed_ch = beds_ch.splitText().map{it.trim()}
 

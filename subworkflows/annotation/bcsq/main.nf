@@ -42,8 +42,8 @@ workflow ANNOTATE_BCSQ {
 		else
 			{
 			out1 = vcfs
-			out2 = Channel.empty()
-			out3 = Channel.empty()
+			out2 = channel.empty()
+			out3 = channel.empty()
 			}
 	emit:
 		output = out1

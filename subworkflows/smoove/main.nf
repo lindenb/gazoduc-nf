@@ -37,7 +37,7 @@ workflow SMOOVE {
 		bams
 	main:
 
-		versions = Channel.empty()
+		versions = channel.empty()
 
         /* if there is no meta.status, treat everyone as case */
         bams.map{[it[0].status ? it[0] : it[0].plus("status":"case"), it[1], it[2]] }.

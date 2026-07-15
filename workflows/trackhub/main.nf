@@ -113,7 +113,7 @@ workflow {
 
 		each_type = scan_ch.types.splitText().map{it.trim()}
 
-		all_outputs = Channel.empty()
+		all_outputs = channel.empty()
 		bed_ch = MERGE_BED(ci_ch.output.combine(vcfs.combine(scan_ch.bed.combine(each_type))) )
 		version_ch = version_ch.mix(bed_ch.version)
 		all_outputs = all_outputs.mix(bed_ch.output)

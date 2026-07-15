@@ -37,7 +37,7 @@ workflow SOMALIER_VCF_01 {
 		vcf
 		pedigree
 	main:
-		version_ch = Channel.empty()
+		version_ch = channel.empty()
 
 		sites_ch = SOMALIER_DOWNLOAD_SITES(genome)
 	

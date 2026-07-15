@@ -35,8 +35,8 @@ take:
     exclude //meta,bed
 	bams_ch
 main:
-    versions = Channel.empty()
-    multiqc = Channel.empty()
+    versions = channel.empty()
+    multiqc = channel.empty()
 
 
     branch1  = bams_ch.branch{row->
@@ -112,7 +112,7 @@ take:
 	dict
 	bams_ch
 main:
-        versions_ch = Channel.empty()
+        versions_ch = channel.empty()
         MAPPABILITY(fai)
         versions_ch = versions_ch.mix(MAPPABILITY.out.versions)
 

@@ -33,8 +33,8 @@ take:
     dict
     bams // tuple(meta,bam,bai)
 main:
-    versions  = Channel.empty()
-    multiqc = Channel.empty()
+    versions  = channel.empty()
+    multiqc = channel.empty()
     ONE_FILE_PER_CONTIG(fasta,fai)
     versions = versions.mix(ONE_FILE_PER_CONTIG.out.versions)
 

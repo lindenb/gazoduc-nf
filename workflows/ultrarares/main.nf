@@ -179,7 +179,7 @@ workflow {
 	*/
 	META_TO_PED(
 		metadata,
-		Channel.empty(),
+		channel.empty(),
 		META_TO_BAMS.out.bams.map{meta,_bam,_bai,_fasta,_fai,_dict->meta}
 		)
 	versions = versions.mix(META_TO_PED.out.versions)
@@ -222,7 +222,7 @@ workflow {
 		
 		BEDTOOLS_INTERSECT(
 			PREPARE_ONE_REFERENCE.out.fai,
-			 Channel.of(params.bed)
+			 channel.of(params.bed)
 			 	.map{bed->file(bed)}
 				.map{bed->[[id:bed.baseName],bed]}
 				.combine(PREPARE_ONE_REFERENCE.out.scatter_bed)

@@ -31,9 +31,9 @@ workflow FASTP {
         metadata
         fastqs // [meta, [R1,R2]] or [meta,R0] or [meta,R1,R2] or [meta,[R0]]
     main:
-        versions = Channel.empty()
-        multiqc = Channel.empty()
-        fastqc = Channel.empty()
+        versions = channel.empty()
+        multiqc = channel.empty()
+        fastqc = channel.empty()
 
         
 

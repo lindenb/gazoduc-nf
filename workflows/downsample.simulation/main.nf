@@ -50,9 +50,9 @@ workflow {
 			throw new IllegalArgumentException("--fasta not defined");
 			}
 
-        versions = Channel.empty()
-        multiqc  = Channel.empty()
-		each_depths = Channel.of(params.depths.split("[,]"))
+        versions = channel.empty()
+        multiqc  = channel.empty()
+		each_depths = channel.of(params.depths.split("[,]"))
 			.flatMap()
 			.map{T->(T as int)}
 			.filter{it>0}
@@ -64,7 +64,7 @@ workflow {
                 ]
         PREPARE_REFERENCE(
 			hash_ref.plus(skip_complement:true),
-			Channel.of( [ hash_ref, file(params.fasta)])
+			channel.of( [ hash_ref, file(params.fasta)])
 			)
         versions = versions.mix(PREPARE_REFERENCE.out.versions)
 		fasta = PREPARE_REFERENCE.out.fasta.first()
@@ -75,18 +75,18 @@ workflow {
 			hash_ref,
 			fasta,
 			fai,
-			Channel.fromPath(params.samplesheet)
+			channel.fromPath(params.samplesheet)
 				.splitCsv(header:true, sep:',')
 			)
         versions = versions.mix(META_TO_BAMS.out.versions)
 	    bams_ch = META_TO_BAMS.out.bams
 
 		if(params.bed==null) {
-			bed = Channel.empty()
+			bed = channel.empty()
 			}
 		else
 			{
-			bed = Channel.of([[id:file(params.bed).baseName],file(params.bed)])
+			bed = channel.of([[id:file(params.bed).baseName],file(params.bed)])
 			}
 
 		PREPARE_USER_BED(
@@ -175,7 +175,7 @@ workflow {
 		 
 	META_TO_PED(
 		hash_ref,
-		Channel.empty(),
+		channel.empty(),
 		bams_ch.map{it[0]}
 		)
         versions = versions.mix(META_TO_PED.out.versions)

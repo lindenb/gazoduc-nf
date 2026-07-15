@@ -47,7 +47,7 @@ workflow REMAP_BWA_01 {
 		samplesheet
 		bed
 	main:
-		version_ch = Channel.empty()
+		version_ch = channel.empty()
 	
 		bams_ch = samplesheet.splitCsv(header:true,sep:'\t').
 			map{T->{

@@ -33,8 +33,8 @@ workflow ANNOTSV {
         dict
         vcfs
     main:
-        versions = Channel.empty()
-        multiqc = Channel.empty()
+        versions = channel.empty()
+        multiqc = channel.empty()
         
         
         ANNOTSV_INSTALL(

@@ -38,8 +38,8 @@ take:
     bed
     vcfs
 main:
-    versions= Channel.empty()
-    multiqc = Channel.empty()
+    versions= channel.empty()
+    multiqc = channel.empty()
     
     if(metadata.with_bcftools_stats==null) {
         log.warn("VCF_STATS: missing metadata.with_bcftools_stats");
@@ -70,7 +70,7 @@ main:
         multiqc = multiqc.mix(BCFTOOLS_STATS.out.stats)
         }
 
-    conditions_ch = Channel.of(
+    conditions_ch = channel.of(
         [
         id: "het",
         label: "heterozygous",
@@ -91,7 +91,7 @@ main:
         ]
     )
 
-    conditions_filter_ch = Channel.of(
+    conditions_filter_ch = channel.of(
         [
         id: "pass",
         label: "PASS",
@@ -136,7 +136,7 @@ main:
     multiqc = multiqc.mix(GTYPE.out.multiqc)
 
 
-    gatk_field_ch = Channel.of(
+    gatk_field_ch = channel.of(
         [tag:"FS", range:"0,10,20,40,60,80,100,120,140,160,180,200,220,240,260,280,300,320,340,360,380,400"],
         [tag:"MQ", range:"0,10,20,30,40,50,60,70,80,90,100"],
         [tag:"MQRankSum", range:"-12,-11,-10,-9,-8,-7,-6,-5,-4,-3,-2,-1,0,1,2,3,4,5,6,7,8,9,10,11,12"],

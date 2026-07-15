@@ -34,9 +34,9 @@ take:
     workflow_metadata // bam2fastq_method=(samtools|gatk|parabricks)
     bams // meta,bam,bai,fasta,fai,dict,opt_bed
 main:
-    versions = Channel.empty()
-    paired = Channel.empty()
-    single =  Channel.empty()
+    versions = channel.empty()
+    paired = channel.empty()
+    single =  channel.empty()
     
     /* convert to meta, bam, bai,fasta,fai,dict,opt_bed if needed */
     ch1= bams.map{

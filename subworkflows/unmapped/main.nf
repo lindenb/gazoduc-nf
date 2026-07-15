@@ -32,8 +32,8 @@ take:
     acn_file
     bams // tuple (meta,bam,bai,fasta,fai)
 main:
-    versions  = Channel.empty()
-    multiqc  = Channel.empty()
+    versions  = channel.empty()
+    multiqc  = channel.empty()
     FETCH_ACNS(acn_file)
     versions  = versions.mix(FETCH_ACNS.out.versions)
 
@@ -78,7 +78,7 @@ main:
     }
    else
 	{
-	 spades_tsv_gz = Channel.empty()
+	 spades_tsv_gz = channel.empty()
 	}
 emit:
     versions

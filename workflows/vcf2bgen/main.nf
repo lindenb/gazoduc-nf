@@ -1,11 +1,11 @@
 
 workflow  {
 	if(params.vcf.endsWith(".list")) {
-		ch2 = Channel.fromPath(params.vcf).splitText().map{file(it.trim())}
+		ch2 = channel.fromPath(params.vcf).splitText().map{file(it.trim())}
 		}
 	else
 		{
-		ch2 = Channel.fromPath(params.vcf)
+		ch2 = channel.fromPath(params.vcf)
 		}
 	ch3 = PLINK2_VCF2PGEN(ch2)
 	ch4 = PLINK2_MERGE_PGEN(ch3.output.collect())

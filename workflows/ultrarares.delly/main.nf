@@ -121,8 +121,8 @@ workflow {
 
 
 	def metadata = [id:"ultrares_delly"]
-	versions = Channel.empty()
-	multiqc  = Channel.empty()
+	versions = channel.empty()
+	multiqc  = channel.empty()
 
 
 	if(params.fasta==null) {
@@ -139,7 +139,7 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 			metadata,
-			Channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
+			channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -168,7 +168,7 @@ workflow {
 	*/
 	META_TO_PED(
 			metadata,
-			Channel.empty(),
+			channel.empty(),
 			META_TO_BAMS.out.bams.map{meta,_bam,_bai,_fasta,_fai,_dict->meta}
 			)
 	versions = versions.mix(META_TO_PED.out.versions)

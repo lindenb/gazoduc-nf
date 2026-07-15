@@ -49,13 +49,13 @@ include { GATK_GENOTYPE_VCF_RECURSIVE              } from '../../modules/gatk/ge
 
 
 workflow {
-  versions = Channel.empty()
-  multiqc = Channel.empty()
+  versions = channel.empty()
+  multiqc = channel.empty()
 
 
 	def metadata = [id:"ultrares"]
-	versions = Channel.empty()
-	multiqc  = Channel.empty()
+	versions = channel.empty()
+	multiqc  = channel.empty()
 
 
 	if(params.fasta==null) {
@@ -76,7 +76,7 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 			metadata,
-			Channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
+			channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -115,7 +115,7 @@ workflow {
 			{
 			BEDTOOLS_INTERSECT(
 				PREPARE_ONE_REFERENCE.out.fai,
-				Channel.of(params.bed)
+				channel.of(params.bed)
 					.map{bed->file(bed)}
 					.map{bed->[[id:bed.baseName],bed]}
 					.combine(PREPARE_ONE_REFERENCE.out.scatter_bed)
@@ -180,7 +180,7 @@ workflow {
 	}
 else
 	{
-	vcf = Channel.of([[id:"user_vcf"],file(params.vcf),file(params.vcf+".tbi")])
+	vcf = channel.of([[id:"user_vcf"],file(params.vcf),file(params.vcf+".tbi")])
 	}
   
  

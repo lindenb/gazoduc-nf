@@ -42,8 +42,8 @@ workflow WGSELECT_01 {
 		cases
 		controls
 	main:
-		versions = Channel.empty()
-		multiqc = Channel.empty()
+		versions = channel.empty()
+		multiqc = channel.empty()
 		
 		exclude_ch = WGSELECT_EXCLUDE_BED_01(reference)
 
@@ -67,7 +67,7 @@ workflow WGSELECT_01 {
 		//contig_vcfs = concat_ch.vcfs /** path to all vcf concatenated per contigs */
 		//bed = concat_ch.bed /** path to all VCFs as bed */
 		// vcfs = cat_files_ch.output /** path to all chunks of vcf */
-		vcfs = Channel.empty()
+		vcfs = channel.empty()
 		versions
 		multiqc
 	}

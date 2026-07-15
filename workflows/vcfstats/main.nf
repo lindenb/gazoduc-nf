@@ -43,8 +43,8 @@ if( params.help ) {
 }
 
 workflow {
-		versions = Channel.empty()
-		multiqc = Channel.empty()
+		versions = channel.empty()
+		multiqc = channel.empty()
 
 		def metadata = [id:"vcfstats"]
           
@@ -63,7 +63,7 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 			metadata,
-			Channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
+			channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -143,8 +143,8 @@ workflow {
 			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
 			PREPARE_ONE_REFERENCE.out.dict,
-			Channel.of(gtf),
-			Channel.of(gff3),
+			channel.of(gtf),
+			channel.of(gff3),
 			pedigree,
 			sample2pop,
 			bed,

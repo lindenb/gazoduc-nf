@@ -43,8 +43,8 @@ workflow {
 
 
 
-	def versions = Channel.empty()
-	def multiqc  = Channel.empty()
+	def versions = channel.empty()
+	def multiqc  = channel.empty()
 	def metadata = [id:"contaminations"]
 	def acn_file = [metadata,file("${moduleDir}/contaminants.txt")];
 	if(params.acn_file!=null) {
@@ -58,7 +58,7 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 			metadata,
-			Channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
+			channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 

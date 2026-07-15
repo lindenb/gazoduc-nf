@@ -45,8 +45,8 @@ workflow DUPHOLD {
 		vcf /* SV/CNV vcf */
 		snps /** small indels , snps */
 	main:
-		versions  = Channel.empty()
-		multiqc = Channel.empty()
+		versions  = channel.empty()
+		multiqc = channel.empty()
 
 		ch1 =  bams.branch{v->
 			without_fasta: v.size()==3 //meta,bam,bai

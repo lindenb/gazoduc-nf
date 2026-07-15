@@ -56,8 +56,8 @@ String toSex(String s) {
     }
 
 workflow {
-    versions = Channel.empty()
-    multiqc = Channel.empty()
+    versions = channel.empty()
+    multiqc = channel.empty()
     metadata = [id: "dragen"]
 
     if(isBlank(params.base)) {
@@ -68,7 +68,7 @@ workflow {
         log.warn("undefined --fasta");
         exit -1
         }
-    bases_ch = Channel.of(params.base.split(":"))
+    bases_ch = channel.of(params.base.split(":"))
         .map{s->[[id:s.md5()],file(s)]}
         
 
@@ -114,7 +114,7 @@ workflow {
     snv_ch  = dispatch.snv.map{meta->[[id:meta.id],meta]}
     sv_ch   = dispatch.sv.map{meta->[[id:meta.id],meta]}
 
-    samplesheets = Channel.empty()
+    samplesheets = channel.empty()
    
     MAKE_N3(
             ch1.map{meta->"samples:${meta.id} rdf:type foaf:Person ;  foaf:gender \"${meta.sex}\" ; foaf:name \"${meta.id}\" ."}
@@ -159,7 +159,7 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 		metadata,
-		Channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+		channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
 		)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 

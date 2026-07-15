@@ -48,8 +48,8 @@ include { READ_LENGTH                              } from '../../../modules/grap
 include { isSameFai                                } from '../../../modules/utils/functions.nf'
 
 workflow {
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
 	def metadata = [
 		id: "graphtyper"
 		]
@@ -69,7 +69,7 @@ workflow {
 
 	PREPARE_ONE_REFERENCE(
 		metadata,
-		Channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+		channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
 		)
     versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -110,7 +110,7 @@ workflow {
             PREPARE_ONE_REFERENCE.out.fai,
             PREPARE_ONE_REFERENCE.out.dict,
             PREPARE_ONE_REFERENCE.out.scatter_bed,
-            Channel.of([[id:file(params.bed).baseName],file(params.bed)])
+            channel.of([[id:file(params.bed).baseName],file(params.bed)])
             )
         versions = versions.mix(PREPARE_USER_BED.out.versions)
         multiqc = multiqc.mix(PREPARE_USER_BED.out.multiqc)
@@ -196,7 +196,7 @@ x
                 map{[it[0],""+((it[1] as int)+1),it[2]]}
 
 
-        merge_ch = Channel.empty()
+        merge_ch = channel.empty()
 
         level1 = DIVIDE_AND_CONQUER1(1, samplesheet_ch.output , intervals_ch )
         merge_ch = merge_ch.mix(level1.ok)

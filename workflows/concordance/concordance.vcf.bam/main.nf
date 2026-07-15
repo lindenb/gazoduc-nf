@@ -42,19 +42,19 @@ workflow {
 		java.lang.System.exit(-1);
 		}
     
-   versions = Channel.empty()
-   multiqc = Channel.empty()
+   versions = channel.empty()
+   multiqc = channel.empty()
    metadata = [
 		id:"concordance"
 		]
 
     PREPARE_ONE_REFERENCE(
    		[id:"x",skip_scatter:true],
-   		Channel.of(params.fasta).map{f->file(f)}.map{f->[[id:f.baseName],file(f)]}.first()
+   		channel.of(params.fasta).map{f->file(f)}.map{f->[[id:f.baseName],file(f)]}.first()
    		)
     versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
-    bams = Channel.fromPath(params.samplesheet)
+    bams = channel.fromPath(params.samplesheet)
         .splitCsv(header:true,sep:',')
         .map{row->[
                 [
@@ -64,7 +64,7 @@ workflow {
                 file(row.bam),
                 file(row.bam+".crai")
                 ]}
-    vcf = Channel.of([[id:file(params.vcf).baseName],file(params.vcf),file(params.vcf+".tbi")])
+    vcf = channel.of([[id:file(params.vcf).baseName],file(params.vcf),file(params.vcf+".tbi")])
     
     CONCORDANCE_BAMS(
         metadata,

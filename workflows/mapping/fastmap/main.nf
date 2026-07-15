@@ -85,7 +85,7 @@ if( params.help ) {
 
 
 workflow {
-	ch1_ch  = FASTMAP(params, params.reference,Channel.fromPath(params.fastqs))
+	ch1_ch  = FASTMAP(params, params.reference,channel.fromPath(params.fastqs))
 	}
 
 
@@ -98,7 +98,7 @@ workflow FASTMAP {
 		reference
 		fastqs
 	main:
-		version_ch = Channel.empty()
+		version_ch = channel.empty()
 
 		fastq_ch = fastqs.splitCsv(header:true,sep:'\t').
 			flatMap{T->{

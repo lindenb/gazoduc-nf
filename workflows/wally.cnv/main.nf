@@ -41,8 +41,8 @@ include { DOWNLOAD_DGV_0                            1} from '../../modules/dgv/d
 
 workflow {
 
- 	versions = Channel.empty()
-	multiqc = Channel.empty()
+ 	versions = channel.empty()
+	multiqc = channel.empty()
 	metadata = [id:"plotcoverage"]
 
 	
@@ -66,7 +66,7 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 			metadata.plus(skip_scatter:true),
-			Channel.of(params.fasta).map{f->file(f)}.map{f->[[id:f.baseName],f]}
+			channel.of(params.fasta).map{f->file(f)}.map{f->[[id:f.baseName],f]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -88,9 +88,9 @@ workflow {
     versions = versions.mix(META_TO_BAMS.out.versions)
 
 
-		ch1_ch = Channel.fromPath(samplesheet).splitCsv(header:true,sep:'\t')
+		ch1_ch = channel.fromPath(samplesheet).splitCsv(header:true,sep:'\t')
 
-		merge_ch = Channel.empty()
+		merge_ch = channel.empty()
 
 		compile_ch = COMPILE_VCF_PARSER(
 			PREPARE_ONE_REFERENCE.out.fasta,

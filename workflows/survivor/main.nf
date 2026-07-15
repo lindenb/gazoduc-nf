@@ -46,7 +46,7 @@ workflow {
 	ch1 = SURVIVOR_01(params,params.reference,file(params.vcfs))
 	html = VERSION_TO_HTML(params,ch1.version)
 
-	pub_ch = Channel.empty().mix(ch1.vcf).mix(ch1.version).mix(html.html)
+	pub_ch = channel.empty().mix(ch1.vcf).mix(ch1.version).mix(html.html)
 	SIMPLE_PUBLISH_01(params, pub_ch.collect())
 	}
 

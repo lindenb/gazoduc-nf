@@ -50,8 +50,8 @@ workflow {
 
 
 	def metadata = [id:"liftover"]
-	versions = Channel.empty()
-	multiqc  = Channel.empty()
+	versions = channel.empty()
+	multiqc  = channel.empty()
 
 
 	if(params.fasta==null) {
@@ -69,7 +69,7 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 			metadata.plus(skip_scatter:true),
-			Channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
+			channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 

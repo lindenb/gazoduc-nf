@@ -35,18 +35,18 @@ include {flatMapByIndex                       } from '../../../modules/utils/fun
 /** convert ORA to FASTQ using illumina ORAD */
 workflow ORA_TO_FASTQ {
 	take:
-		workflow_metadata /* must be provided using a Channel.of(xxx) */
+		workflow_metadata /* must be provided using a channel.of(xxx) */
 		ora_files /* [meta,oraR0] or [meta,oraR1,oraR2] */
 	main:
 		if(workflow_metadata.merge_fastqs==null) {
 			log.warn("ORA_TO_FASTQ: merge_fastqs undefined")
 			}
 		
-		version_ch = Channel.empty()
+		version_ch = channel.empty()
 		
-		paired_end = Channel.empty()
-		single_end = Channel.empty()
-		fastqs = Channel.empty()
+		paired_end = channel.empty()
+		single_end = channel.empty()
+		fastqs = channel.empty()
 
 		
 		meta2 =ora_files

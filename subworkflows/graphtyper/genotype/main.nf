@@ -40,8 +40,8 @@ take:
     beds // meta,bed
     bams // meta,bam,bai
 main:
-    versions = Channel.empty()
-    multiqc = Channel.empty()
+    versions = channel.empty()
+    multiqc = channel.empty()
 
     // check uniq bed
     beds.map{meta,bed->[meta.id,bed]}

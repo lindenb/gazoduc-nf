@@ -37,8 +37,8 @@ workflow ANNOTATE_SV {
 		gtf
 		vcf_ch // channel containing [vcf,vcfidx]
 	main:
-        versions = Channel.empty()
-		multiqc  = Channel.empty()
+        versions = channel.empty()
+		multiqc  = channel.empty()
 		
 		PROCESS_GTF1(gtf)
 		versions = versions.mix(PROCESS_GTF1.out.versions)
@@ -81,7 +81,7 @@ workflow ANNOTATE_SV {
 			others: true
 			}
 		
-		vcf = Channel.empty()
+		vcf = channel.empty()
 			
 		VEP_GRCH38(
 			metadata,

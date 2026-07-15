@@ -45,8 +45,8 @@ if( params.help ) {
 
 
 workflow {
-	genome = Channel.of(file(params.fasta), file(params.fai) , file(params.dict)).collect()
-	remap_ch = REMAP_BWA_01(genome, Channel.fromPath(params.samplesheet), file(params.bed))
+	genome = channel.of(file(params.fasta), file(params.fai) , file(params.dict)).collect()
+	remap_ch = REMAP_BWA_01(genome, channel.fromPath(params.samplesheet), file(params.bed))
 	}
 
 runOnComplete(workflow);

@@ -109,7 +109,7 @@ if( params.help ) {
       ]
   
 
-  def prevent_multi_gpu_ch = Channel.of(1L)
+  def prevent_multi_gpu_ch = channel.of(1L)
 
 
 
@@ -117,12 +117,12 @@ if( params.help ) {
   def is_exome = params.hts_type == "WES";
   def is_wgs = params.hts_type == "WGS";
 
-  versions = Channel.empty()
-  multiqc  = Channel.empty()
+  versions = channel.empty()
+  multiqc  = channel.empty()
 
   /* no fastq samplesheet */
   if(params.samplesheet==null) {
-    samplesheet0_ch = Channel.empty()
+    samplesheet0_ch = channel.empty()
     }
   else
     {
@@ -220,7 +220,7 @@ if( params.help ) {
     }
   else
     {
-    dbsnp_ch = Channel.of([[id:"nodbsnp"],[],[]]).first()
+    dbsnp_ch = channel.of([[id:"nodbsnp"],[],[]]).first()
     }
 
   /***************************************************
@@ -247,7 +247,7 @@ if(params.known_indels_vcf!=null) {
       log.warn("--with_bqsr==true but --known_indels_vcf is not declared.");
       }
 
-    known_indels_ch = Channel.of([[id:"known_indels"],[],[]]).first()
+    known_indels_ch = channel.of([[id:"known_indels"],[],[]]).first()
     }
 
 
@@ -258,7 +258,7 @@ if(params.known_indels_vcf!=null) {
    */
 	PREPARE_ONE_REFERENCE(
 		metadata,
-		Channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+		channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
 		)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -286,7 +286,7 @@ if(params.known_indels_vcf!=null) {
    *
    */
   if(params.mapper.matches("(pb|parabricks|bwa)")) {
-    DragmapDir = Channel.empty()
+    DragmapDir = channel.empty()
 
   	if(params.bwa_index_directory!=null) {
       BWADir = [[id:"bwaindex"],file(params.bwa_index_directory)];
@@ -304,7 +304,7 @@ if(params.known_indels_vcf!=null) {
    *
    */
   else if(params.mapper.matches("(dragmap)")) {
-    BWADir = Channel.empty()
+    BWADir = channel.empty()
     
     if(params.dragmap_index_directory!=null) {
       DragmapDir = [[id:"dragmapindex"],file(params.dragmap_index_directory)];
@@ -411,7 +411,7 @@ if(params.known_indels_vcf!=null) {
 
   /* add extra BAM , if any */
   if(params.exta_bams!=null) {
-      bams2_ch =  Channel.fromPath(params.exta_bams)
+      bams2_ch =  channel.fromPath(params.exta_bams)
       if(params.exta_bams.endsWith(".json")) {
         bams2_ch = bams2_ch.splitJSon()
       } else {
@@ -450,7 +450,7 @@ if(params.known_indels_vcf!=null) {
    */
   if(params.bed==null) {
     if(is_exome) throw new IllegalArgumentException("EXOME but no capture was defined");
-		bed = Channel.of([ [id:"nobed"], [] ])
+		bed = channel.of([ [id:"nobed"], [] ])
 		}
 	else {
 		PREPARE_USER_BED(
@@ -459,7 +459,7 @@ if(params.known_indels_vcf!=null) {
 			PREPARE_ONE_REFERENCE.out.fai,
 			PREPARE_ONE_REFERENCE.out.dict,
 			PREPARE_ONE_REFERENCE.out.scatter_bed,
-			Channel.of([[id:"capture"],file(params.bed)])
+			channel.of([[id:"capture"],file(params.bed)])
 			)
 		versions = versions.mix(PREPARE_USER_BED.out.versions)
 		multiqc = multiqc.mix(PREPARE_USER_BED.out.multiqc)
@@ -472,7 +472,7 @@ if(params.known_indels_vcf!=null) {
    *
    */
   // stats from mosdepth will be used by graphtyper
-  mosdepth_summary_ch = Channel.empty()
+  mosdepth_summary_ch = channel.empty()
 
   def run_bam_qc = parseBoolean(params.with_bam_qc) ||
         (params.mosdepth_min_depth as double) > 0.0 ||
@@ -560,7 +560,7 @@ if(params.known_indels_vcf!=null) {
    * BUILD A PEDIGREE FROM META INFO
    *
    */
-  META_TO_PED(metadata, Channel.empty(), bams_ch.map{it[0]})
+  META_TO_PED(metadata, channel.empty(), bams_ch.map{it[0]})
 	versions = versions.mix(META_TO_PED.out.versions)
 
   pedigree_ch = META_TO_PED.out.pedigree_gatk
@@ -588,7 +588,7 @@ if(params.known_indels_vcf!=null) {
         }
       else
         {
-        user_sites = Channel.of([[id:"no_user_sites_somalier"],[],[]]).first()
+        user_sites = channel.of([[id:"no_user_sites_somalier"],[],[]]).first()
         }
 
 
@@ -756,7 +756,7 @@ if(params.known_indels_vcf!=null) {
     .collect()
     .map{[[id:"bams"],it.flatten().sort()]}
 
-  vcf_ch = Channel.empty()
+  vcf_ch = channel.empty()
 
  /***************************************************
    *

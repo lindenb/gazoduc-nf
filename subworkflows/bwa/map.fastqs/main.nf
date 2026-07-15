@@ -41,10 +41,10 @@ workflow MAP_BWA {
 		bed
 		fastqs
 	main:
-		versions = Channel.empty()
-		out_bams = Channel.empty()
-		multiqc  = Channel.empty()
-		out_crams = Channel.empty()
+		versions = channel.empty()
+		out_bams = channel.empty()
+		multiqc  = channel.empty()
+		out_crams = channel.empty()
 
 		
 		

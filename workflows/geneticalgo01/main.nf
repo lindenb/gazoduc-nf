@@ -60,9 +60,9 @@ workflow RUN_GENALGO {
 		cases
 		controls
 	main:
-		tsv_ch = Channel.empty()
-		mqc_ch = Channel.empty()
-	        ch1 = STEP1(genomeId,vcf,cases,controls,Channel.empty())
+		tsv_ch = channel.empty()
+		mqc_ch = channel.empty()
+	        ch1 = STEP1(genomeId,vcf,cases,controls,channel.empty())
 		tsv_ch = tsv_ch.mix(ch1.tsv)
 		mqc_ch = mqc_ch.mix(ch1.mqc)
 

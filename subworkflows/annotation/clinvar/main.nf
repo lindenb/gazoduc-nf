@@ -35,7 +35,7 @@ workflow CLINVAR {
                 bed
 		vcfs /* meta, vcf,vcf_index */
 	main:
-                versions = Channel.empty()
+                versions = channel.empty()
                 DOWNLOAD(
                         fasta,
                         fai,

@@ -21,7 +21,7 @@ workflow TRIOS {
         pedigree
         vcf
     main:
-        versions = Channel.empty()
+        versions = channel.empty()
         
         BCTOOLS_MENDELIAN2(fai, pedigree, vcf)
         versions = versions.mix(BCTOOLS_MENDELIAN2.out.versions)

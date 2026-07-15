@@ -71,8 +71,8 @@ take:
     gff3
     vcf // meta, vcf, vcfidx,optional_bed
 main:
-    versions = Channel.empty()
-    multiqc = Channel.empty()
+    versions = channel.empty()
+    multiqc = channel.empty()
 
     //add empty bed if vcf 
     vcf = vcf

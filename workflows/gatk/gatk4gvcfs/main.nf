@@ -48,7 +48,7 @@ if( params.help ) {
 
 
 workflow  {
-	version_ch = Channel.empty()
+	version_ch = channel.empty()
    
 	/* if no bed was specified, split the genome into part */
         if(file(params.beds).name.equals("NO_FILE")) {
@@ -60,7 +60,7 @@ workflow  {
 
 		beds_ch = split_ch.output.splitText().map{it.trim()}
 	} else {
-		beds_ch = Channel.fromPath(params.beds)
+		beds_ch = channel.fromPath(params.beds)
 	}
 
 	vcfs_ch = GATK4_HAPCALLER_GVCFS_01([:], params.genomeId, file(params.bams), beds_ch, file(params.pedigree))

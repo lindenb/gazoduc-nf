@@ -38,7 +38,7 @@ workflow CIRCOS {
         cytobands //or empty channel
         data_channel // heterogenous source of data, first must be a meta with 'circos' property. One one '(bamcov)'
     main: 
-        versions = Channel.empty()
+        versions = channel.empty()
 
 
         //download cytobands if needed
@@ -54,8 +54,8 @@ workflow CIRCOS {
         versions = versions.mix(DOWNLOAD_CYTOBAND.out.versions)
         cytobands = IF_EMPTY1(cytobands, DOWNLOAD_CYTOBAND.out.bed)
 
-        circos_data = Channel.empty()
-        circos_conf = Channel.empty()
+        circos_data = channel.empty()
+        circos_conf = channel.empty()
 
         dispatch= data_channel.branch{v->
             blank: isBlank(v[0].tracktype)

@@ -32,8 +32,8 @@ take:
     fai
     dict
 main:
-    versions = Channel.empty()
-    multiqc  = Channel.empty()
+    versions = channel.empty()
+    multiqc  = channel.empty()
 
     FAI2BED(fai)
     versions = versions.mix(FAI2BED.out.versions)

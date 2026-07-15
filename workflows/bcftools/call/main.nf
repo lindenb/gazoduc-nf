@@ -49,8 +49,8 @@ if( params.help ) {
 
 
 workflow {
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
 
 	if(params.fasta==null) {
 		throw new IllegalArgumentException("undefined --fasta");
@@ -69,7 +69,7 @@ workflow {
 
 	PREPARE_ONE_REFERENCE(
 		metadata,
-		Channel.fromPath(params.fasta)
+		channel.fromPath(params.fasta)
 			.map{[[id:it.baseName],it]}
 		)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
@@ -79,7 +79,7 @@ workflow {
 
 	
 	if(params.bed==null) {
-		bed = Channel.of([ [id:"nobed"], [] ])
+		bed = channel.of([ [id:"nobed"], [] ])
 		}
 	else {
 		PREPARE_USER_BED(
@@ -88,7 +88,7 @@ workflow {
 			PREPARE_ONE_REFERENCE.out.fai,
 			PREPARE_ONE_REFERENCE.out.dict,
 			PREPARE_ONE_REFERENCE.out.scatter_bed,
-			Channel.of([[id:"capture"],file(params.bed)])
+			channel.of([[id:"capture"],file(params.bed)])
 			)
 		versions = versions.mix(PREPARE_USER_BED.out.versions)
 		multiqc = multiqc.mix(PREPARE_USER_BED.out.multiqc)
@@ -96,12 +96,12 @@ workflow {
 		}
 	
 	if(params.samplesheet.endsWith(".json")) {
-		ch0 = Channel.fromPath(params.samplesheet)
+		ch0 = channel.fromPath(params.samplesheet)
         	.splitJSon()
 		}
 	else
 		{
-		ch0 = Channel.fromPath(params.samplesheet)
+		ch0 = channel.fromPath(params.samplesheet)
         	.splitCsv(header:true,sep:',')
 		}
 
@@ -115,7 +115,7 @@ workflow {
 	versions = versions.mix(META_TO_BAMS.out.versions)
 
 
-	META_TO_PED(metadata,Channel.empty(),  META_TO_BAMS.out.bams.map{it[0]})
+	META_TO_PED(metadata,channel.empty(),  META_TO_BAMS.out.bams.map{it[0]})
 	versions = versions.mix(META_TO_PED.out.versions)
 
 

@@ -40,8 +40,8 @@ include { MULTIQC                                  } from '../../modules/multiqc
 include { BED_STATS                                } from '../../modules/jvarkit/bedstats'
 
 workflow {
- 	versions = Channel.empty()
-	multiqc = Channel.empty()
+ 	versions = channel.empty()
+	multiqc = channel.empty()
 	metadata = [id:"plotcoverage"]
 
 	
@@ -65,7 +65,7 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 			metadata.plus(skip_scatter:true),
-			Channel.of(params.fasta).map{f->file(f)}.map{f->[[id:f.baseName],f]}
+			channel.of(params.fasta).map{f->file(f)}.map{f->[[id:f.baseName],f]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -120,7 +120,7 @@ workflow {
 			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
 			PREPARE_ONE_REFERENCE.out.dict,
-			Channel.of(bed).map{meta,bed_file->bed_file}
+			channel.of(bed).map{meta,bed_file->bed_file}
 				.splitCsv(sep:'\t',header:false)
 				.map{row->[row[0],(row[1] as int)+1 ,(row[2] as int)]}
 				.map{row->{

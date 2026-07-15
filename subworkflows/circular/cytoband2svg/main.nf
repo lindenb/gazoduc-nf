@@ -31,8 +31,8 @@ take:
     dict
     cytoband //meta,bed , Channel.empty or otherwise will be downloaded
 main:
-    versions = Channel.empty()
-    multiqc  = Channel.empty()
+    versions = channel.empty()
+    multiqc  = channel.empty()
 
    DOWNLOAD_CYTOBAND(
     cytoband

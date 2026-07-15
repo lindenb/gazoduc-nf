@@ -41,9 +41,9 @@ workflow MARK_DUPLICATES {
         dict
 		bams // [meta,bam] or [meta,bam,bai]
 	main:
-		versions = Channel.empty()
-		out_bams = Channel.empty()
-		multiqc = Channel.empty()
+		versions = channel.empty()
+		out_bams = channel.empty()
+		multiqc = channel.empty()
 
 		if(meta.markdup_enabled==null) {
             log.warn("MARKDUP undefined meta.markdup_enabled")

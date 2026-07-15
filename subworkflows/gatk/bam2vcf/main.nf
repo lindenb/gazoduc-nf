@@ -39,7 +39,7 @@ workflow GATK_BAM2VCF {
     beds // [meta,bed]
     bams // [meta,bam,bai]
 main:
-    versions = Channel.empty()
+    versions = channel.empty()
 
     /* check all beds have an unique ID */
 	beds.map{meta,bed->[meta.id,bed]}

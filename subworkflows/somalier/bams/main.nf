@@ -31,14 +31,14 @@ include {RELATE                 } from '../../../modules/somalier/relate'
 workflow SOMALIER_BAMS {
 	take:
 		metadata
-		fasta//MUST BE PROVIDED AS Channel.of() [meta,fasta]
+		fasta//MUST BE PROVIDED AS channel.of() [meta,fasta]
 		fai
 		dict
 		bams_ch // sample,bam,bai
 		pedigree // pedigree for somalier
 		user_sites0 //file or no file   [meta,vcf,vcf_idx]
 	main:
-		version_ch = Channel.empty()
+		version_ch = channel.empty()
 		user_sites = user_sites0
 			.filter{it!=null && it.size()>2 && (it[1] instanceof Path) && (it[2] instanceof Path)}
 			

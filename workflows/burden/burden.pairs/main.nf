@@ -47,7 +47,7 @@ else
 
 
 workflow {
-		burden_ch = BURDEN_PAIRS([:], params.genomeId, file(params.vcf), file(params.pedigree),Channel.fromPath(params.setfile))
+		burden_ch = BURDEN_PAIRS([:], params.genomeId, file(params.vcf), file(params.pedigree),channel.fromPath(params.setfile))
 		}
 
 workflow BURDEN_PAIRS {
@@ -59,12 +59,12 @@ workflow BURDEN_PAIRS {
 		setfile
 	main:
 
-		version_ch = Channel.empty()
-		to_zip = Channel.empty()
+		version_ch = channel.empty()
+		to_zip = channel.empty()
 		setrecords = setfile.splitCsv(sep:'\t',header:false).map{T->[name:T[0],intervals:T[1]]}
 
 		def each_level = String.valueOf(params.levels).split("[,]+");
-		combinations_ch = Channel.empty()		
+		combinations_ch = channel.empty()		
 
 		if(each_level.contains("1")) {
 			combinations_ch = combinations_ch.mix(setrecords.map{T->[[T.name],T.intervals]})

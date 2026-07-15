@@ -12,13 +12,13 @@ workflow TOBIAS {
 		samplesheet
 		jasparDir
 	main:
-		ref_ch = Channel.of([file(fasta),file(fasta+".fai")])
+		ref_ch = channel.of([file(fasta),file(fasta+".fai")])
 
-		conditions_ch = Channel.of(params.conditions.split("[,; ]")).
+		conditions_ch = channel.of(params.conditions.split("[,; ]")).
 			filter{!it.trim().isEmpty()}
 		
 
-		samples_ch = Channel.fromPath(samplesheet).splitCsv(header:true,sep:'\t')
+		samples_ch = channel.fromPath(samplesheet).splitCsv(header:true,sep:'\t')
 
 
 		/** extract all distincts condition from samplesheet . At the end we have a channel of [CONDITION_NAME,CONDITION_VALUE ] */
