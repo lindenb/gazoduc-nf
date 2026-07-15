@@ -45,8 +45,8 @@ include { JVARKIT_VCFGNOMADSV                  } from '../../modules/jvarkit/vcf
 include { BCFTOOLS_VIEW                        } from '../../modules/bcftools/view'
 include { BCFTOOLS_QUERY_SAMPLES               } from '../../modules/bcftools/query.samples'
 workflow {
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
 
 
 	if(params.fasta==null) {
@@ -61,7 +61,7 @@ workflow {
 
 	PREPARE_ONE_REFERENCE(
 		metadata.plus(skip_scatter:true),
-		Channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
+		channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
 		)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 	
@@ -184,7 +184,7 @@ workflow {
 		/**
 		* At the end, make QC, make versions, zip results
 		*/
-		COMPILE_VERSIONS(versions.collect().map{it.sort()})
+		COMPILE_VERSIONS(versions.collect().map{v->v.sort()})
 
 		MULTIQC(
 			[[id:"noconfig"],[]],

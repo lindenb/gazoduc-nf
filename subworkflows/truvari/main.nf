@@ -37,11 +37,11 @@ workflow TRUVARI {
 		metadata
 		fasta
 		fai
-		dict
+		_dict
         vcfs /* [meta,vcf] */
      main:
-	 	versions = Channel.empty()
-		multiqc = Channel.empty()
+	 	versions = channel.empty()
+		multiqc = channel.empty()
 
 
 
@@ -79,7 +79,7 @@ workflow TRUVARI {
 		if(metadata.with_anno_chunks==null || parseBoolean(metadata.with_anno_chunks)) {
 			TRUVARI_ANNO_CHUNCKS(
 				[[id:"nobed"],[]],
-				BCFTOOLS_MERGE_FOR_TRUVARI.out.vcf.map{meta,vcf,tbi->[meta,vcf]}
+				BCFTOOLS_MERGE_FOR_TRUVARI.out.vcf.map{meta,vcf,_tbi->[meta,vcf]}
 				)
 			versions = versions.mix(TRUVARI_ANNO_CHUNCKS.out.versions)
 			}
@@ -123,7 +123,7 @@ label "array100"
 conda "${moduleDir}/../../conda/bioinfo.01.yml"
 afterScript 'rm -rf  TMP'
 input:
-		tuple val(meta ),path(fai)
+		tuple val(_meta1 ),path(fai)
         tuple val(meta ),path(vcf),path(tbi)
 output:
         tuple val(meta),path("*.symbolic.bcf"),path("*.symbolic.bcf.csi"),emit:symbolic
