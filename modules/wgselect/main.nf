@@ -69,7 +69,7 @@ script:
 	def minDP= ((task.ext.minDP?:20) as int)
 	def maxDP= ((task.ext.maxDP?:100) as int)
 	def lowGQ =( (task.ext.lowGQ?:70) as int)
-	def hwe = ((task.ext.hwe?:0.000000000000001) as double)
+	// def hwe = ((task.ext.hwe?:0.000000000000001) as double)
 	def minGQsingleton = ((task.ext.minGQsingleton?:99) as int)
 	def minRatioSingleton  = ((task.ext.minRatioSingleton?:0.2) as double)
 	def cadd_phred = ((task.ext.cadd_phred?:-1.0) as double)

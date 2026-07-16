@@ -1,7 +1,10 @@
 <schema>
     <params>
+        <param name="cluster_args" type="string">
+            <description>argument for jvarkit vcfcluster or use --split_args</description>
+        </param>
         <param name="split_args" type="string">
-            <description>argument for jvarkit vcfcluster</description>
+            <description>argument for jvarkit vcfsplitnvariants or use --cluster_args</description>
         </param>
     </params>
 </schema>

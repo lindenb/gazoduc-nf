@@ -291,7 +291,7 @@ workflow {
 	bams_list10   = META_TO_BAMS.out.bams
 		.map{meta,bam,bai,_fasta,_fai,_dict->[meta,bam,bai]}
 		.collect(flat:false)
-		.flatMap{r->fractionate(r,10)}
+		.flatMap{r->fractionate(r,("${params.iter_10_n_bams}" as int))}
 		.flatMap{_meta,bam,bai->[bam,bai]}
 		.collect(flat:true,sort:true)
 		.map{files->[[id:"list10"],files]}

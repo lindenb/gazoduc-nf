@@ -37,12 +37,14 @@ output:
     path("versions.yml"),emit:versions
 script:
     def prefix = task.ext.prefix?:"${meta.id}"
-    def args1  = "--const-fid 1 --allow-extra-chr --allow-no-sex "
+    // def args1  = "--const-fid 1 --allow-extra-chr --allow-no-sex "
+    def args1 = task.ext.args1?:""
     def treshold = task.ext.treshold?:"0.1"
 """
 mkdir -p TMP
 
 plink \\
+    ${args1} \\
     --threads ${task.cpus} \\
     --bfile ${bim.baseName} \\
     --genome \\

@@ -40,7 +40,7 @@ process BED_TO_HILBERT {
 	def cmd1  = task.ext.cmd1?:""
         def prefix = task.ext.prefix?:"${meta.id?:bed.baseName}.bed2hilbert"
         def jvm =  task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP  -XX:-UsePerfData"
-	def with_dict = (task.ext.with_dict?:true).toBoolean()
+	//def with_dict = (task.ext.with_dict?:true).toBoolean()
         def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"// TODO update when conda released
 
  """

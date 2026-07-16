@@ -48,7 +48,7 @@ script:
         else if(meta1.ucsc_name=="hg38") {
                 ploidy="GRCh38"
                 }
-        def args1 = task.ext.args1?:""
+        //def args1 = task.ext.args1?:""
         def args2 = task.ext.args2?:""
         def args3 = task.ext.args3?:""
 	def annotations1 = task.ext.annotations1?:"-a 'FORMAT/AD' -a 'FORMAT/DP' -a 'FORMAT/SP' -a 'FORMAT/SCR' -a 'FORMAT/QS' -e 'FORMAT/NMBZ'"

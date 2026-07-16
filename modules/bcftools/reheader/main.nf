@@ -35,9 +35,7 @@ output:
 	tuple val(meta),path("*.vcf.gz"),emit:vcf
 	path("versions.yml"),emit:versions
 script:
-    def cmd1  = task.ext.args1?:""
-	def cmd2  = task.ext.args1?:"| sort -T TMP | uniq "
-	def args = task.ext.args?:""
+    def args = task.ext.args?:""
 	def prefix = task.ext.prefix?:"${meta.id}.reheader"
 """
 mkdir -p TMP

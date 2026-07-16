@@ -38,7 +38,7 @@ output:
 script:	
     def prefix = task.ext.prefix?:"${meta.id}.concat"
     def with_tabix = parseBoolean(task.ext.with_tabix?:false)
-    def args = task.ext.args?:""
+    // def args = task.ext.args?:""
     def cmd1 = task.ext.cmd1?:"cat"
     def cmd2 = task.ext.cmd2?:"cat" /* downstream command */
 """

@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include {isBlank} from "${moduleDir}/../../../modules/utils/functions.nf"
+include {isBlank} from "../../../modules/utils/functions.nf"
 
 process BCFTOOLS_NORM {
 label "process_single"

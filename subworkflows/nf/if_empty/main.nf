@@ -27,19 +27,19 @@ take:
 	channel_A
 	channel_B
 main:
-	fa = channel_A.map{[1,it]}
-	fb = channel_B.map{[2,it]}
+	fa = channel_A.map{t->[1,t]}
+	fb = channel_B.map{t->[2,t]}
 
 	// min value
 	m = fa.first()
 		.mix(fb.first())
-		.map{it[0]}
+		.map{t->t[0]}
 		.min()
 
 	fc = fa.mix(fb)
 		.combine(m)
-		.filter{idx,row,min_v->idx==min_v}
-		.map{idx,row,min_v->row}
+		.filter{idx,_row,min_v->idx==min_v}
+		.map{_idx,row,_min_v->row}
 emit:
 	output = fc
 }

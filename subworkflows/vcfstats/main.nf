@@ -30,11 +30,11 @@ take:
     metadata
     fasta
     fai
-    dict
+    _dict
     gtf
-    gff3
-    pedigree
-    sample2pop
+    _gff3
+    _pedigree
+    _sample2pop
     bed
     vcfs
 main:
@@ -62,7 +62,7 @@ main:
             fasta,
             fai,
             bed,
-            gtf.map{meta,gff,tbi->[meta,gff]},
+            gtf.map{meta,gff,_tbi->[meta,gff]},
             [[id:"no_samples"],[]],
             vcf2
             )
@@ -115,12 +115,12 @@ main:
     if(metadata.ad_ratio==true) {
         AD_RATIO(vcf2,bed)
         versions= versions.mix(AD_RATIO.out.versions)
-        multiqc = multiqc.mix(AD_RATIO.out.multiqc.map{_meta,x->x instanceof List?x:[x]}.flatMap().map{f->[[id:"ad"],f]} )
+        multiqc = multiqc.mix(AD_RATIO.out.multiqc.map{_meta,x->(x instanceof List)?x:[x]}.flatMap().map{f->[[id:"ad"],f]} )
         }
 
     GENOTYPE_QUALITY(vcf2.combine(conditions_ch) ,bed)
     versions= versions.mix(GENOTYPE_QUALITY.out.versions)
-    multiqc = multiqc.mix(GENOTYPE_QUALITY.out.multiqc.map{_meta,x->x instanceof List?x:[x]}.flatMap().map{f->[[id:"ad"],f]})
+    multiqc = multiqc.mix(GENOTYPE_QUALITY.out.multiqc.map{_meta,x->(x instanceof List)?x:[x]}.flatMap().map{f->[[id:"ad"],f]})
     
     FILTERS(vcf2,bed)
     versions= versions.mix(FILTERS.out.versions)
@@ -300,7 +300,7 @@ output:
 script:
     def section_id = task.ext.section_id?:"ad_ratio_id";
     def section_name = task.ext.section_name?:"VCF stats";
-    def prefix  = task.ext.prefix?:"adratio"
+    // def prefix  = task.ext.prefix?:"adratio"
 """
 mkdir -p TMP
 set -x

@@ -38,7 +38,7 @@ process XSLTPROC {
         def args2 = task.ext.args2?:""
         /* stylesheet and it's modules ?*/
         def stylesheet = (stylesheets instanceof List?stylesheets[0]:stylesheets)
-        def prefix = task.ext.prefix?:"${meta.id?:xml.baseName}.${meta1.id?:stylesheet.baseName}"
+        def prefix = task.ext.prefix?:"${meta.id?:xml.baseName}.${meta1.id?:((stylesheets instanceof List)?stylesheet[0].baseName:stylesheets.baseName)}"
         def suffix = task.ext.suffix?:"xml"
         /** stylesheet+module ? assume everything is here, otherwise, use realpath */
         def xsl =  (stylesheets instanceof List?stylesheet.name:stylesheet.toRealPath())
@@ -62,7 +62,7 @@ EOF
 	"""
 	
 stub: 
-    def prefix = task.ext.prefix?:"${meta.id?:xml.baseName}.${meta1.id?:stylesheet.baseName}"
+    def prefix = task.ext.prefix?:"${meta.id?:xml.baseName}.${meta1.id?:"${"${stylesheets}"}.md5()}"}"
     def suffix = task.ext.suffix?:"xml"
 """
 touch versions.yml ${prefix}.xslt.${suffix}

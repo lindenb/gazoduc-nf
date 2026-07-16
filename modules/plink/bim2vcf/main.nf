@@ -43,7 +43,7 @@ output:
     path("versions.yml"),emit:versions /* versions */
 script:
     def prefix = task.ext.prefix?:"${meta.id}.bim2vcf"
-    def args  = task.ext.args ?:""
+    // def args  = task.ext.args ?:""
     def awk_expr = task.ext.awk_expr?:"1==1"
     def jvm = task.ext.jvm?:"-XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
     def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"

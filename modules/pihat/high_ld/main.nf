@@ -42,7 +42,7 @@ output:
 	tuple val(meta),path("*.bed"),emit:bed
 	path("versions.yml"),emit:versions
 script:
-	def extension="";
+	// def extension="";
 	def url= task.ext.url?:""
 	if(isBlank(url)) {
 		if(meta.ucsc_name=="hg38") {

@@ -39,20 +39,22 @@ process JVARKIT_BAM_WITHOUT_BAI {
 		if(!(meta.start)) throw new IllegalArgumentException("meta.start missing");
 		if(!(meta.end)) throw new IllegalArgumentException("meta.end missing");
 		def prefix =  task.ext.prefix?:"${meta.id?:""}.${meta.contig}_${meta.start}_${meta.end}"
+		def jvm = task.ext.jvm?:" -XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
+		def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"
 	"""
 	hostname 1>&2
 	mkdir -p TMP
 
 	env | grep -i proxy 1>&2
 
-	java  -XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP -jar ${HOME}/jvarkit.jar bamwithoutbai \\
+	${jvarkit} bamwithoutbai \\
 		-r "${meta.contig}:${meta.start}-${meta.end}"  ${args1}  '${url}' |\\
 		samtools addreplacerg -r '@RG\\tID:${meta.id}\\tSM:${meta.id}' -o TMP/jeter.bam -O BAM -
 	
 	if ${dict?true:false}
 	then
 
-		java  -XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP -jar ${HOME}/jvarkit.jar bamrenamechr \\
+		${jvarkit} bamrenamechr \\
 			--dict "${dict}" \\
 			--samoutputformat BAM \\
 			-o TMP/jeter2.bam \\

@@ -56,7 +56,7 @@ then
 
         curl -L "${url}" |\\
                 cut -f 1,2,3|\\
-                jvarkit bedrenamechr -R "${dict}" --column 1 --convert SKIP |\\
+                jvarkit ${jvm} bedrenamechr -R "${dict}" --column 1 --convert SKIP |\\
                 sort -T TMP -t '\t' -k1,1 -k2,2n  |\\
                 bedtools merge > TMP/exclude.bed
 

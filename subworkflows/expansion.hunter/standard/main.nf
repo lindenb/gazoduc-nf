@@ -25,9 +25,11 @@ SOFTWARE.
 include { XHUNTER_APPLY                } from '../../../modules/expansion.hunter/apply'
 include { isBlank                      } from '../../../modules/utils/functions.nf'
 include { parseBoolean                 } from '../../../modules/utils/functions.nf'
-include {JVARKIT_VCF_SET_DICTIONARY    } from '../../../modules/jvarkit/vcfsetdict' 
-include {NF_FIRST as NF_FIRST1         } from '../../../subworkflows/nf/first' 
-include {NF_FIRST as NF_FIRST2         } from '../../../subworkflows/nf/first' 
+include { JVARKIT_VCF_SET_DICTIONARY   } from '../../../modules/jvarkit/vcfsetdict' 
+include { NF_FIRST as NF_FIRST1        } from '../../../subworkflows/nf/first' 
+include { NF_FIRST as NF_FIRST2        } from '../../../subworkflows/nf/first' 
+include { BCFTOOLS_QUERY               } from '../../../modules/bcftools/query'
+include { QQMAN                        } from '../../../modules/qqman'
 
 workflow EXPANSION_HUNTER {
 	take:
@@ -39,6 +41,7 @@ workflow EXPANSION_HUNTER {
         bams
 	main:
         versions = channel.empty()
+        multiqc = channel.empty()
 
         dispatch = bams.multiMap{meta,bam,bai,fa,faidx,_dict->
             fasta: [[id:"fasta"],fa]
@@ -91,7 +94,18 @@ workflow EXPANSION_HUNTER {
 		
             )
         versions = versions.mix(EXPANSION_HUNTER_MERGE.out.versions)
+
+        BCFTOOLS_QUERY(EXPANSION_HUNTER_MERGE.out.vcf.map{meta,vcf,_tbi->[meta,vcf]})
+        versions = versions.mix(BCFTOOLS_QUERY.out.versions)
+
+        QQMAN(BCFTOOLS_QUERY.out.output)
+        versions = versions.mix(QQMAN.out.versions)
+
+        multiqc = multiqc.mix(QQMAN.out.manhattan)
+        multiqc = multiqc.mix(QQMAN.out.qqplot)
+
 	emit:
+        multiqc
 		versions
         vcf = EXPANSION_HUNTER_MERGE.out.vcf
 	}
@@ -129,8 +143,6 @@ java ${jvm} -jar \${HOME}/jeter.jar expansionhuntermerge \\
         bcftools view ${args2} -O z -o TMP/jeter.vcf.gz
 
 bcftools index -f -t TMP/jeter.vcf.gz
-
-
 
 mv TMP/jeter.vcf.gz "${prefix}.vcf.gz"
 mv TMP/jeter.vcf.gz.tbi "${prefix}.vcf.gz.tbi"

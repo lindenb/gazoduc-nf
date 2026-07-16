@@ -26,7 +26,7 @@ include {isBlank      } from  '../../../modules/utils/functions.nf'
 
 /** download blacklisted regions from encode */
 process ENCODE_BLACKLIST {
-tag "${meta1.id?:fasta.name}"
+tag "${meta1.id}"
 afterScript "rm -rf TMP"
 label "process_single"
 conda "${moduleDir}/../../../conda/bioinfo.01.yml"
@@ -56,17 +56,19 @@ script:
         url = ""
         }
     if(isBlank(prefix)) prefix="encode.blacklist";
-    def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP  -XX:-UsePerfData"
+    // def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP  -XX:-UsePerfData"
     if(isBlank(url)) {
         log.warn("Empty url for ${task.process}");
         }
+    // strange behavior of curl on our cluster for Encode URLs
+    def download = (task.attempt==1?"curl -L -o":"wget -O ")
 """
 hostname 1>&2
 mkdir -p TMP
 
 if ${!isBlank(url)}
 then
-    curl -L -o TMP/jeter.out  "${url}"
+    ${download} TMP/jeter.out  "${url}"
     if  (file TMP/jeter.out | grep "gzip compressed")
     then
         gunzip -c  TMP/jeter.out > TMP/jeter.bed

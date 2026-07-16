@@ -38,7 +38,7 @@ output:
     path("versions.yml"),emit:versions
 script:
     def prefix = task.ext.prefix?:"${meta.id}"
-    def sub_title = task.ext.sub?:""
+    // def sub_title = task.ext.sub?:""
     def max_pihat = task.ext.max_pihat?:0.1
     def plot_size= task.ext.plot_size?:1000
     def format = task.ext.format?:"png"

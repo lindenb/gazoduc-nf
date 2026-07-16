@@ -35,7 +35,7 @@ process JVARKIT_VCF_SET_DICTIONARY {
 		tuple val(meta ),path("*.vcf.gz"),path("*.tbi"),emit:vcf
 		path("versions.yml"),emit:versions
 	script:
-		def size  = task.ext.size?:10
+		// def size  = task.ext.size?:10
 		def args1 = task.ext.args1?:""
 		def args2 = task.ext.args2?:"-n SKIP"
 		def args3 = task.ext.args3?:""

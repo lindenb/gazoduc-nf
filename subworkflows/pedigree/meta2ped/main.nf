@@ -35,7 +35,7 @@ main:
 	versions = channel.empty()
 	multiqc = channel.empty()
 
-	ch1 = limit_samples.branch{meta,file->
+	ch1 = limit_samples.branch{_meta,file->
 		vcf: file.name.endsWith(".vcf") || file.name.endsWith(".vcf.gz") || file.name.endsWith(".bcf")
 		txt : true
 		}
@@ -43,24 +43,25 @@ main:
 	BCFTOOLS_QUERY_SAMPLES(ch1.vcf)
 	versions = versions.mix(BCFTOOLS_QUERY_SAMPLES.out.versions)
 
-	kee_samples_ch = BCFTOOLS_QUERY_SAMPLES.out.samples.map{meta,f->f}.splitText()
-		.mix(ch1.txt.map{meta,f->f}.splitText())
+	kee_samples_ch = BCFTOOLS_QUERY_SAMPLES.out.samples.map{_meta,f->f}.splitText()
+		.mix(ch1.txt.map{_meta,f->f}.splitText())
 		.filter{line->!line.startsWith("#") && !line.trim().isEmpty()}
-		.map{it.trim()}
+		.map{s->s.trim()}
 		.collectFile(name:"keep_samples.txt",newLine:true,sort:true)
 		.map{f->[metadata,f]}
 		.ifEmpty([["id:no_keep_samples"],[]])
 
 	meta_as_tsv = metas
-			.map{[ /* weird bug, if I don't use quote, just it?:something, it doesn't work... */
-			"${it.id?:(it.sample?:"")}",
-			"${it.father?:""}",
-			"${it.mother?:""}",
-			"${it.sex?:""}",
-			"${it.status?:""}",
-			"${it.collection?:(it.population?:"")}"
+			.map{t->
+			[ /* weird bug, if I don't use quote, just it?:something, it doesn't work... */
+			"${t.id?:(t.sample?:"")}",
+			"${t.father?:""}",
+			"${t.mother?:""}",
+			"${t.sex?:""}",
+			"${t.status?:""}",
+			"${t.collection?:(t.population?:"")}"
 			]}
-		.map{it.join("\t")}
+		.map{t->t.join("\t")}
 		.collectFile(name:"pedigree_data.tsv",newLine:true,sort:true)
 		.map{f->[metadata,f]}
 

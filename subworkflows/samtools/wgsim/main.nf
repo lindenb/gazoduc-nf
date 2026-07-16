@@ -55,17 +55,17 @@ workflow WGSIM {
 	
 	ch1 = ch1
 		.collate(3)
-		.map{
-			if(it.size()!=3) return it;
-			def c = it[0].plus(["sex":(rnd.nextBoolean()?"male":"female")  ,"father":it[1].id, "mother":it[2].id])
-			def f = it[1].plus(["sex":"male"  ,"father":"0",      "mother":"0"])
-			def m = it[2].plus(["sex":"female","father":"0",      "mother":"0"])
+		.map{row->
+			if(row.size()!=3) return row;
+			def c = row[0].plus(["sex":(rnd.nextBoolean()?"male":"female")  ,"father":row[1].id, "mother":row[2].id])
+			def f = row[1].plus(["sex":"male"  ,"father":"0",      "mother":"0"])
+			def m = row[2].plus(["sex":"female","father":"0",      "mother":"0"])
 			return [c,f,m];
 			}
 		.flatMap()
-		.map{
-			if(isBlank(it.sex)) return it.plus(["sex":(rnd.nextBoolean()?"male":"female")]);
-			return it;
+		.map{row->
+			if(isBlank(row.sex)) return row.plus(["sex":(rnd.nextBoolean()?"male":"female")]);
+			return row;
 			}
 		.map{h->h.plus("status":(rnd.nextBoolean()?"case":"control"))}
 		.map{h->h.plus("collection":"collection"+rnd.nextInt(3))}
@@ -73,9 +73,9 @@ workflow WGSIM {
 		
 	
 	ch2 = ch1.combine(fasta)
-		.map{meta1,meta2,fasta->[meta1.plus(reference_id:meta2.id),meta2,fasta]}
-		.multiMap{meta1,meta2,fasta->
-			fasta: [meta2,fasta]
+		.map{meta1,meta2,fa->[meta1.plus(reference_id:meta2.id),meta2,fa]}
+		.multiMap{meta1,meta2,fa->
+			fasta: [meta2,fa]
 			individual: meta1
 			}
 	

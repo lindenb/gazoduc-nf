@@ -41,7 +41,7 @@ process DOWNSAMPLE {
    		if(meta.depth==null) throw new IllegalArgumentException("meta.depth is missing in ${task.process}");
    		def depth = (meta.depth as int)
 		def dps = String.format("%03d",depth)
-		def mapq = task.ext.mapq?:1
+		//def mapq = task.ext.mapq?:1
 		def prefix  =  task.ext.prefix?: "${meta.id}.DP${dps}"
 		def args1 = task.ext.args1?:"-q 1 -F 3844"
    """

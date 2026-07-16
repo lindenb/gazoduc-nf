@@ -113,12 +113,12 @@ def assertTrue(def b,def msg) {
 	}
 
 
-void assertFalse(def b,def msg) {
+def assertFalse(def b,def msg) {
 	assertTrue(!b,msg);
 	}
 
 def assertNotEmpty(def s,def msg) {
-	if(s==null || s.trim().isEmpty()) exit(è1,"Null or empty parameter:"+(msg==null?"a param is null":msg));
+	if(s==null || s.trim().isEmpty()) exit(-1,"Null or empty parameter:"+(msg==null?"a param is null":msg));
 	return s;
 	}
 
@@ -130,7 +130,7 @@ def assertFileExists(def f,def msg) {
 	return f;
 	}
 
-
+/*
 def hasFeature(Map meta,String v) {
         def disableFeatures = getKeyValue(meta,"disableFeatures","");
         if((disableFeatures instanceof java.lang.Boolean)) return true;
@@ -144,6 +144,7 @@ def hasFeature(Map meta,String v) {
                 }
         return true;
         }
+*/
 
 /*
 def getClassTaxonomy(def f) {
@@ -172,76 +173,51 @@ def toAbsolutePath(def f) {
 	if((f instanceof java.io.File)) return java.io.File.class.cast(f).getAbsolutePath();
 	if((f instanceof java.nio.file.Path)) return java.nio.file.Path.class.cast(f).toAbsolutePath().toString();
 	
-	exit(-1,"Cannot convert "+f+" to path. ("+getClassTaxonomy(f)+")");
+	exit(-1,"Cannot convert ${f} to path");
 	}
 
 
+def _stripSuffixes(def s, def suffixes) {
+    def matched = suffixes.find { x -> x.length() < s.length() && s.toLowerCase().endsWith(x) }
+    if (matched == null) return s
+    return _stripSuffixes(s.substring(0, s.length() - matched.length()), suffixes)
+    }
+
+
 def removeCommonSuffixes(def s) {
-	def L = [
+	def suffixes = [
 		".gz",".txt",".csv",".idx",".tbi",".list",".tmp",".bgz",".zip",".tar",
 		".bed",".interval_list",
 		".vcf",".bcf",
 		".fa",".fasta",".fna",
 		".bam",".cram",".bai",".csi",".crai",
 		".gtf",".gff",".gff3",
-		".fq",".fastq",".ora"
+		".fq",".fastq",".ora",
+		".bw",".bigwig",".bigbed"
 		]
-	def done = false;
-	while(!done) {
-		done = true;
-		for(String x:L) {
-			if(x.length()< s.length() && s.toLowerCase().endsWith(x)) {
-				done=false;
-				s=s.substring(0,s.length()-x.length());
-				}
-			}
-		}
-	return s;
+        return  _stripSuffixes(s, suffixes);
 	}
-
-/*
-java.util.Map<String,Object> readContigFile(def f) {
-	final java.util.Map<String,Object> hash = new HashMap<>();
-	java.io.File fin = new java.io.File(toAbsolutePath(f));
-	try(FileReader fr =new FileReader(fin)) {
-		java.util.Properties props = new java.util.Properties();
-		props.load(fr);
-		hash.putAll(props);
-		}
-	catch(Throwable err) {
-		log.warn(err.getMessage());
-		err.printStackTrace();
-		throw err;
-		}
-	return hash;
-	}
-
-String jvarkit(s) {
-        return "\${JVARKIT_DIST}/"+s+".jar";
-        }
-*/
 
 def escapeXml(def s) {
-	def sb= new java.lang.StringBuilder(s.length());
-	for(int i=0;i< s.length();i++) {
-		def c = s.charAt(i);
-		switch(c) {
-			case '<': sb.append("&lt;");break;
-			case '>': sb.append("&gt;");break;
-			case '"': sb.append("&quot;");break;
-			case '\'': sb.append("&apos;");break;
-			case '&': sb.append("&amp;");break;
-			default: sb.append(c);break;
-			}
-		}
-	return sb.toString();
-	}
+	def sb = new StringBuilder(s.length())
+        (0..<s.length()).each { i ->
+	        def c = s.charAt(i)
+	        if (c == '<' as char) sb.append("<")
+	        else if (c == '>' as char) sb.append("&gt;")
+	        else if (c == '"' as char) sb.append("&quot;")
+	        else if (c == '\'' as char) sb.append("&apos;")
+	        else if (c == '&' as char) sb.append("&")
+	        else sb.append(c)
+    		}
+    return sb.toString();
+    }
 
 
-void _dumpParams(final int level,final String margin, final java.util.Map map, java.lang.Appendable out) {
-	 def fmt = org.fusesource.jansi.Ansi.ansi()
-	for(Object k: map.keySet()) {
-		final Object v = map.get(k);
+
+def _dumpParams(def level,def margin, def hmap, def out) {
+	// def fmt = org.fusesource.jansi.Ansi.ansi()
+	hmap.keySet().each{k->
+		def v = hmap.get(k);
 		out.append(margin);
 		out.append(" + ");
 
@@ -257,7 +233,7 @@ void _dumpParams(final int level,final String margin, final java.util.Map map, j
 				}
 			else {
 				out.append("\n");
-				_dumpParams(level+1, margin+"    ",(Map)v, out);
+				_dumpParams(level+1, margin+"    ", v, out);
 				}
 			}
 		else
@@ -268,21 +244,21 @@ void _dumpParams(final int level,final String margin, final java.util.Map map, j
 		}
 	}
 
-void dumpParams(final java.util.Map map) {
+def dumpParams(def hmap) {
 	System.out.println("# Params:");
-	_dumpParams(0,"",map,System.out);
+	_dumpParams(0,"",hmap,System.out);
 	System.out.println();
 	}
 
-String paramsToString(final java.util.Map map) {
-	StringBuilder sb = new StringBuilder();
-	_dumpParams(0,"",map,sb);
+def paramsToString(def hmap) {
+	def  sb = new StringBuilder();
+	_dumpParams(0,"",hmap,sb);
 	sb.append("\n");
 	return sb.toString();
 	}
 
 
-Object slurpJsonFile(f) {
+def slurpJsonFile(def f) {
 	if(f instanceof nextflow.processor.TaskPath) {
 		return slurpJsonFile(f.toRealPath())
 		}
@@ -291,64 +267,68 @@ Object slurpJsonFile(f) {
 	}
 
 
-Map assertKeyExists(final Map hash,final String key) {
-    if(hash[key]==null) throw new IllegalArgumentException("no key '${key}' in ${hash}.");
+def assertKeyExists(def hash,def key) {
+    if(hash[key]==null) exit(-1, "no key '${key}' in ${hash}.");
     return hash;
 }
 
-boolean testKeyExistsAndNotEmpty(final Map hash,final String key) {
+def testKeyExistsAndNotEmpty(def hash,def key) {
   def value = hash.get[key];
   if(value==null || value.isEmpty() || value.equals(".")) return false;
   return true;
 }
 
-Map assertKeyExistsAndNotEmpty(final Map hash,final String key) {
+def assertKeyExistsAndNotEmpty(def hash, def key) {
     assertKeyExists(hash,key);
     def value = hash[key];
-    if(value==null || value.isEmpty()) throw new IllegalArgumentException("empty ${key}'in ${hash}");
+    if(value==null || value.isEmpty()) exit(-1, "empty ${key}'in ${hash}");
     return hash;
 }
 
-Map assertKeyMatchRegex(final Map hash,final String key,final String regex) {
+def assertKeyMatchRegex(def hash,def key,def regex) {
     assertKeyExists(hash,key);
     def value = hash.get(key);
-    if(!value.matches(regex)) throw new IllegalArgumentException(" ${key}'in ${hash} doesn't match regex '${regex}'.");
+    if(!value.matches(regex)) exit(-1," ${key}'in ${hash} doesn't match regex '${regex}'.");
     return hash;
   }
 
 /** return true if error looks like at error from the cluster, not from the script itself */
-boolean isClusterError(task) {
+def isClusterError(def task) {
 	if(task==null) return false;
 	if(task.previousException == null) return false;
-	String s = task.previousException.message;
+	def s = task.previousException.message;
 	if(s.startsWith("Error submitting process ") && s.endsWith("for execution")) {
 		return true;
 		}
 	return false;
 	}
 
+def _toByte(def c) {
+	return ((c as char) as byte)
+	}
+
 /** called by 'makeKey' below, private use  */
-void _makeKey(digest,o) {   
+def _makeKey(def digest,def o) {   
     if(o==null) {
-        digest.update((byte)0);
+        digest.update(0 as byte);
         }
     else if(o instanceof List) {
-        digest.update((byte)'[');
-        for(int i=0;i< o.size();i++) {
+        digest.update(_toByte('['));
+        (0..< o.size()).each {i->
             _makeKey(digest,o[i]);
-            if(i>0) digest.update((byte)',');
+            if(i>0) digest.update(_toByte(','));
         }
-       digest.update((byte)']');
+       digest.update(_toByte(']'));
     } else if(o instanceof Map) {
         def keys = o.keySet().sort()
-        digest.update((byte)'[');
-        for(int i=0;i< keys.size();i++) {
+        digest.update(_toByte('['));
+        (0..<keys.size()).each{i->
             _makeKey(digest,keys[i]);
-             digest.update((byte)':');
+             digest.update(_toByte(':'));
              _makeKey(digest,o.get(keys[i]));
-            if(i>0) digest.update((byte)',');
+            if(i>0) digest.update(_toByte(','));
         }
-       digest.update((byte)']');
+       digest.update(_toByte(']'));
     } else if(o instanceof java.lang.String) {
             digest.update(o.getBytes("UTF-8"));
     } else if(o instanceof java.lang.Number || o instanceof java.lang.Boolean) {
@@ -365,22 +345,26 @@ void _makeKey(digest,o) {
 	           _makeKey(digest,o.toRealPath().toString());
 		}
     } else {
-       throw new IllegalArgumentException("cannot invoke _makeKey with class=${o.getClass()}");
+       exit(-1,"cannot invoke _makeKey with class=${o.getClass()}");
     }
 }
 
 /** convert a java/groovy object to a md5 checksum */
-String makeKey(o) {
-    java.security.MessageDigest md5 = java.security.MessageDigest.getInstance("MD5");
+def makeKey(o) {
+    def md5 = java.security.MessageDigest.getInstance("MD5");
     _makeKey(md5,o);
-    java.math.BigInteger bigInt = new java.math.BigInteger(1, md5.digest());
-    String s= "K"+bigInt.toString(16);
+    def bigInt = new java.math.BigInteger(1, md5.digest());
+    def s= "K"+bigInt.toString(16);
     return s;
 }
 
 
-/** test if a file contains a data after uncompressing if needed */
-boolean isEmptyGz(def p) {
+
+/** test if a file contains a data after uncompressing if needed
+
+@return boolean 
+ */
+def isEmptyGz(def p) {
         if(workflow!=null && workflow.stubRun==true) return false;
 	verify(p!=null,"isEmptyGZ: p is null?");
         if(!(p instanceof java.nio.file.Path)) {
@@ -390,21 +374,23 @@ boolean isEmptyGz(def p) {
             throw new java.io.FileNotFoundException("not found ${p}");
             }
         if(p.getFileName().toString().toLowerCase().endsWith(".gz")) {
-            try (java.util.zip.GZIPInputStream in = new  java.util.zip.GZIPInputStream(java.nio.file.Files.newInputStream(p)) ) {
-                return in.read()==-1;
-                }
+            def inStream = new java.util.zip.GZIPInputStream(java.nio.file.Files.newInputStream(p))
+        	def result = inStream.read() == -1
+        	inStream.close()
+        	return result
             }
         else
             {
-            try (java.io.InputStream in = java.nio.file.Files.newInputStream(p)) {
-                return in.read()==-1;
-                }
+            def inStream = java.nio.file.Files.newInputStream(p)
+        	def result = inStream.read() == -1
+        	inStream.close()
+        	return result
             }
         }
 
 
 /** flat map by array index */
-List flatMapByIndex(L0,index) {
+def flatMapByIndex(def L0,def index) {
 	verify(L0!=null,"flatMapByIndex L0 is null");
 	verify((L0 instanceof List),"flatMapByIndex should be a List ${L0.class}");
 	verify(index>=0 && index<L0.size() , "flatMapByIndex index=0<=${index}<${L0.size()}. out or range");
@@ -413,9 +399,9 @@ List flatMapByIndex(L0,index) {
 
 	try {
 	def L1 = [];
-	for(int i=0;i< pivot.size();i++) {
+	(0..< pivot.size()).each{i->
 		def L2=[];
-		for(int j=0;j< L0.size();j++) {
+		(0..<L0.size()).each{j->
 			def value = null;
 			if(j==index) {
 				value = pivot[i];
@@ -436,26 +422,26 @@ List flatMapByIndex(L0,index) {
 	}
 
 /** split file/index using the htslib method . If found return array with two elements (file/index) or one element (file) */
-List htslibSplitIndex(String fname) {
-	String delim = "##idx##";
-	int i = fname.indexOf(delim);
+def htslibSplitIndex(def fname) {
+	def delim = "##idx##";
+	def i = fname.indexOf(delim);
 	if(i<1) return [fname];
-	String f1 = fname.substring(0,i);
-	String f2 = fname.substring(i+delim.length());
+	def f1 = fname.substring(0,i);
+	def f2 = fname.substring(i+delim.length());
 	return [f1,f2];
 }
 
 
 /** extract sample from illumina fastq name : e.g. S1_S10_L008_R2_001.fastq.ora -> S1 */
-Map extractIlluminaName(String f) {
+def extractIlluminaName(def f) {
 	try {
 		f = file(f).name;
         // _S\\d_L\\d+_R\\d_\\d+
-		java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("^(.*)_(S\\d+)_(L\\d+)_(R\\d)_(\\d+)\\.(fq|fastq)(\\.(ora|gz))?");
-		java.util.regex.Matcher matcher = pattern.matcher(f);
+		def pattern = java.util.regex.Pattern.compile("^(.*)_(S\\d+)_(L\\d+)_(R\\d)_(\\d+)\\.(fq|fastq)(\\.(ora|gz))?");
+		def matcher = pattern.matcher(f);
 		if(!matcher.find()) return null;
 		
-		String sn = matcher.group(1);
+		def sn = matcher.group(1);
 		verify(sn.indexOf("/")==-1,"Whattt ? ${f}");
 		return [
 			id: sn,
@@ -475,10 +461,10 @@ Map extractIlluminaName(String f) {
 	}
 
 /** assertion checker */
-boolean verify(boolean t, String msg) {
+def verify(def t, def msg) {
 	if(t) return true;
-	log.warn(String.valueOf(msg));
-	throw new IllegalStateException(String.valueOf(msg));
+	log.warn("${msg}");
+	exit(-1,"${msg}");
 	}
 
 /** media https://stackoverflow.com/a/44376148/58082 */
@@ -491,24 +477,19 @@ def median(data) {
    }
 
 
-List _extractDict(Path fai) {
-	def L = [];
-	fai.withReader {
-		String line
-		while( line = it.readLine() ) {
-			def tokens = line.split("[\t]");
-			L.add(tokens[0]+"\t"+tokens[1]);
-			}
+def _extractDict(def fai) {
+	 return fai.readLines().collect { line ->
+	        def tokens = line.split("[\t]")
+        	tokens[0] + "\t" + tokens[1]
 		}
-	return L;
 	}
 
-boolean isSameFai(Path fai1, Path fai2) {
+def isSameFai(def fai1, def fai2) {
 	return _extractDict(fai1).equals(_extractDict(fai2));
 	}
 
 
-void runOnComplete(def wf) {
+def runOnComplete(def wf) {
 wf.onComplete {
     println ( wf.success ? """
         Pipeline execution summary

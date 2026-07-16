@@ -24,10 +24,7 @@ SOFTWARE.
 */
 
 // Print help message, supply typical command line usage for the pipeline
-if (params.help) {
-  // log.info paramsHelp("nextflow run my_pipeline --input input_file.csv")
-   exit 0
-}
+
 // validate parameters
 //validateParameters()
 
@@ -53,6 +50,11 @@ include { BCFTOOLS_CONCAT_NAIVE                    } from '../../modules/bcftool
 workflow {
 		versions = channel.empty()
 		multiqc = channel.empty()
+
+		if (params.help) {
+			// log.info paramsHelp("nextflow run my_pipeline --input input_file.csv")
+			exit 0
+			}
 
 		def metadata = [  id: "vqsr"  ]
 		
@@ -160,9 +162,14 @@ workflow {
 
 	if(parseBoolean(params.with_multiqc)) {
 		COMPILE_VERSIONS(versions.collect())
-		multiqc = multiqc.mix(COMPILE_VERSIONS.out.multiqc)
 
-		MULTIQC(multiqc.map{_meta,f1->f1}.collect().map{f2->[[id:"vqsr"],f2]})
+		MULTIQC(
+			[[id:"noconfig"],[]],
+			multiqc
+			.map{_meta,f1->f1}
+			.mix(COMPILE_VERSIONS.out.multiqc)
+			.collect()
+			.map{f2->[[id:"vqsr"],f2.sort()]})
 		}
 
 	runOnComplete(workflow)

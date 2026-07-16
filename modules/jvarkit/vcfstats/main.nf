@@ -39,7 +39,7 @@ process JVARKIT_VCFSTATS {
         def args1 = task.ext.args1?:"-a"
         def args2 = task.ext.args2?:""
         def args3 = task.ext.args3?:""
-        def prefix  = task.ext.prefix?:"${meta.id}.stats"
+        //def prefix  = task.ext.prefix?:"${meta.id}.stats"
 		def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
 		def jvarkit = "java  ${jvm} -jar \${HOME}/jvarkit.jar" //todo fix me conda
 	"""
@@ -63,7 +63,7 @@ EOF
 	"""
 
 stub:
- def prefix  = task.ext.prefix?:"${meta.id}.stats"
+ //def prefix  = task.ext.prefix?:"${meta.id}.stats"
 """
 touch versions.yml
 """

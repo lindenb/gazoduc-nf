@@ -95,8 +95,8 @@ main:
 		mosdepth_ch = mosdepth_summary.splitCsv(header:true,sep:'\t')
 		
 		ch1 = mosdepth_ch
-			.filter{it[1].chrom.matches("(chr)?[XY]_region")}
-			.map{[it[1].chrom.replaceAll("_region",""), it[0].id, (it[1].mean?:it[1].median)]}
+			.filter{row->row[1].chrom.matches("(chr)?[XY]_region")}
+			.map{row->[row[1].chrom.replaceAll("_region",""), row[0].id, (row[1].mean?:row[1].median)]}
 			.branch{v->
 				chrX: v[0].contains("X")
 				chrY: v[0].contains("Y")
@@ -104,33 +104,42 @@ main:
 		
 		PLOT_CHR_XY(
 			ch1.chrX.join(ch1.chrY, by:1) 
-				.map{[it[0],it[2],it[4]]}//sample,depthX,depthY
-				.map{it.join("\t")}
-				.filter{!it.trim().isEmpty()} // when running tests
+				.map{row->[row[0],row[2],row[4]]}//sample,depthX,depthY
+				.map{row->row.join("\t")}
+				.filter{row->!row.trim().isEmpty()} // when running tests
 				.toSortedList()
-				.filter{!it.isEmpty()} // when running tests
-				.map{[[id:"xy"],it]}
+				.filter{row->!row.isEmpty()} // when running tests
+				.map{row->[[id:"xy"],row]}
 			)
 		versions_ch = versions_ch.mix(PLOT_CHR_XY.out.versions)
 
 		sample_sex_ch = PLOT_CHR_XY.out.tsv
-			.map{meta,tsv->tsv}
+			.map{_meta,tsv->tsv}
 			.splitCsv(header:true,sep:'\t')
-			.map{it.plus(id:it.sample)}
+			.map{row->row.plus(id:row.sample)}
 			
 
 		// depth [id, mean depth]
-		depth_all  = mosdepth_ch.filter{it[1].chrom.equals("total_region")}.map{[it[0].id,(it[1].mean?:it[1].median)]}
-		depth_chrX = mosdepth_ch.filter{it[1].chrom.matches("(chr)?X_region")}.map{[it[0].id,(it[1].mean?:it[1].median)]}
-		depth_chrY = mosdepth_ch.filter{it[1].chrom.matches("(chr)?Y_region")}.map{[it[0].id,(it[1].mean?:it[1].median)]}
+		depth_all  = mosdepth_ch
+			.filter{row->row[1].chrom == "total_region"}
+			.map{row->[row[0].id,(row[1].mean?:row[1].median)]}
+
+		depth_chrX = mosdepth_ch
+			.filter{row->row[1].chrom.matches("(chr)?X_region")}
+			.map{row->[row[0].id,(row[1].mean?:row[1].median)]}
+
+		depth_chrY = mosdepth_ch
+			.filter{row->row[1].chrom.matches("(chr)?Y_region")}
+			.map{row->[row[0].id,(row[1].mean?:row[1].median)]}
+
 		depth_ch = depth_all.join(depth_chrX,remainder: true)//id,dp,dpX
 				.join(depth_chrY,remainder: true)//id,dp,dpX,dpY
-				.map{[
-					it[0],
+				.map{row->[
+					row[0],
 					[
-						depth:it[1],
-						depthX:(it[2]==null?"":it[2]),
-						depthY:(it[3]==null?"":it[3])
+						depth:row[1],
+						depthX:(row[2]==null?"":row[2]),
+						depthY:(row[3]==null?"":row[3])
 					]]}
 
 
@@ -140,7 +149,7 @@ main:
 
 			ch1 = mosdepth_summary
 				.combine(treshold_ch)
-				.map{meta,summary,fold->[meta.id,meta.plus(treshold:fold),summary]}
+				.map{_meta,summary,fold->[meta.id,meta.plus(treshold:fold),summary]}
 				.join(bams.map{[it[0].id,it[0],it[1],it[2]]}, )
 				.combine(bed)
 				.map{sample,meta1,summary,meta2,bam,bai,meta3,bed->[meta1,summary,bam,bai,bed]}
@@ -160,10 +169,10 @@ main:
 					]})
 			bed_outliers = BEDTOOLS_SUBTRACT.out.bed.
 				collect(flat:false)
-				.filter{it.size()>0}
+				.filter{f->f.size()>0}
 				.view()
-				.map{
-					def L= it.sort{a,b-> a[0].treshold <=> b[0].treshold}
+				.map{row->
+					def L= row.sort{a,b-> a[0].treshold <=> b[0].treshold}
 					return L[0];
 					}
 			}

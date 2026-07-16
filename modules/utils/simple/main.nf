@@ -44,7 +44,7 @@ script:
 """
 hostname 1>&2
 
-${command} ${input} ${downstream} > '${meta.prefix?:""}concat${meta.suffix?:".txt"}'
+${command} ${input} ${downstream} > '${prefix}concat${meta.suffix?:".txt"}'
 
 
 # avoid timestamp problem

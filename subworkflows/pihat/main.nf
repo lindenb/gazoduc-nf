@@ -75,9 +75,9 @@ workflow PIHAT {
 
         /** check vcf meta.id are unique */
         all_kind_of_vcf
-            .map{meta,vcf,tbi->[meta.id,vcf]}
+            .map{meta,vcf,_tbi->[meta.id,vcf]}
             .groupTuple()
-            .filter{id,array->array.size()>1}
+            .filter{_id,array->array.size()>1}
             .map{id,array->
                 throw new IllegalArgumentException("Duplicate vcf id ${id} for :\n\t${array.join("\n\t")}");
                 return -1;
@@ -110,7 +110,7 @@ workflow PIHAT {
 
 
         user_ch.count()
-            .filter{it==0L}
+            .filter{c->c==0L}
             .map{log.warn("Warning. No chromosome looks like /(chr)?[0-9]+/");}
 
         dispatch_ch = user_ch.join(k1g_ch,remainder:true)
@@ -167,7 +167,7 @@ workflow PIHAT {
         
         meta_samples = meta_samples.mix(
             DOWNLOAD_1KG_SAMPLE2POP.out.tsv
-                .map{meta,f->f}
+                .map{_meta,f->f}
                 .splitCsv(header:true,sep:'\t')
                 .map{meta->[id:meta.Individual_ID, collection:meta.Population, population:meta.Population,  sex:meta.Gender]}
             )
@@ -242,7 +242,7 @@ workflow PIHAT {
 
         // header of MDS looks like ' FID IID SOL C1 C2 C3 ' . get number of components
         components0_ch = PLINK_MDS.out.mds.splitCsv(header:false,limit:1,sep:' ',strip:true)
-            .map{meta,array->array.join(" ")}
+            .map{_meta,array->array.join(" ")}
             .map{S->S.trim()}
             .map{S->java.util.Arrays.asList(S.split("[ ]+"))}
             .map{array->array.subList(3,array.size())}

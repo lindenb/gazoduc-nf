@@ -58,25 +58,26 @@ main:
     ch1 = channel.empty()
 
     if(metadata.path==null) {
-            throw new IllegalArgumentException("VCF_INPUT.meta.path is missing for ${metadata.arg_name?:"option"}");
+            exit(-1,"VCF_INPUT.meta.path is missing for ${metadata.arg_name?:"option"}");
             }
     else if((metadata.path.endsWith(".tbi")  ||  metadata.path.endsWith(".csi")) && htslibSplitIndex(metadata.path).size()==2) {
-            ch1 =  channel.of(metadata.path).
-                    map{htslibSplitIndex(it)}.
-                    map{[vcf:it[0],index:it[1]]}
+            ch1 =  channel.of(metadata.path)
+                    .map{f->htslibSplitIndex(f)}
+                    .map{row->[vcf:row[0],index:row[1]]}
             }
     else if(metadata.path.endsWith(".vcf") || 
             metadata.path.endsWith(".vcf.gz")  ||
             metadata.path.endsWith(".vcf.bgz")  || 
             metadata.path.endsWith(".bcf") ) {
-            ch1 = channel.of(metadata.path).map{[vcf:it]}
+            ch1 = channel.of(metadata.path)
+                .map{f->[vcf:f]}
             }
      else if(metadata.path.endsWith(".list") || metadata.path.endsWith(".txt")) {
             ch1 = channel.fromPath(metadata.path)
                 .splitText()
                 .map{line->line.trim()}
                 .filter{line->!isBlank(line) || line.startsWith("#")}
-		.map{line->[vcf:line]}
+		        .map{line->[vcf:line]}
             }
     else if(metadata.path.endsWith(".json")) {
             ch1 = channel.fromPath(metadata.path)
@@ -96,23 +97,23 @@ main:
             }
 
     ch1 = ch1
-            .map{assertKeyExistsAndNotEmpty(it,"vcf")}
-            .map{assertKeyMatchRegex(it,"vcf",".*\\.(vcf|vcf\\.gz|bcf)")}
+            .map{row->assertKeyExistsAndNotEmpty(row,"vcf")}
+            .map{row->assertKeyMatchRegex(row,"vcf",".*\\.(vcf|vcf\\.gz|bcf)")}
 
 
 
     if(metadata.require_index==null || parseBoolean(metadata.require_index)) {
         ch1 = ch1
-            .map{
-                if(it.vcf.endsWith(".vcf")) throw new IllegalArgumentException("vcf fmust have suffix .vcf.gz or .bcf: ${it}");
-                return it;
+            .map{row->
+                if(row.vcf.endsWith(".vcf")) exit(-1,"vcf fmust have suffix .vcf.gz or .bcf: ${row}");
+                return row;
                 }
-            .map{
-                if(isBlank(it.index)) {
-                    if(it.vcf.endsWith(".vcf.gz")) return it.plus(index: it.vcf+".tbi");
-                    return it.plus(index: it.vcf+".csi");
+            .map{row->
+                if(isBlank(row.index)) {
+                    if(row.vcf.endsWith(".vcf.gz")) return row.plus(index: row.vcf+".tbi");
+                    return row.plus(index: row.vcf+".csi");
                     }
-                return it;
+                return row;
                 }
         }
 
@@ -120,38 +121,38 @@ main:
 
     if(metadata.required==null || parseBoolean(metadata.required?:true)) {
         ch1.count()
-            .filter{it==0}
-            .map{
-                def msg = "Expected at least one VCF for ${metadata.arg_name} but got N=${it}.";
+            .filter{c->c==0}
+            .map{c->
+                def msg = "Expected at least one VCF for ${metadata.arg_name} but got N=${c}.";
                 log.error(msg);
-                throw new IllegalArgumentException(msg);
+                exit(-1,msg);
                 }
         }
 
 
     if(metadata.unique==null || parseBoolean(metadata.unique?:false)) {
         ch1.count()
-            .filter{it>1}
-            .map{
-                def msg = "Expected only one VCF for ${metadata.arg_name} but got N=${it}.";
+            .filter{c->c > 1}
+            .map{c->
+                def msg = "Expected only one VCF for ${metadata.arg_name} but got N=${c}.";
                 log.error(msg);
-                throw new IllegalArgumentException(msg);
+                exit(-1,msg);
                 }
         }
     
     if(metadata.require_index==null || parseBoolean(metadata.require_index)) {
-        ch1 = ch1.map{[
-            it.plus([id: removeCommonSuffixes(file(it.vcf).name)]).findAll{k,v->!k.matches("(vcf|index)")},
-            file(it.vcf),
-            file(it.index)
+        ch1 = ch1.map{row->[
+            row.plus([id: removeCommonSuffixes(file(row.vcf).name)]).findAll{k,_v->!k.matches("(vcf|index)")},
+            file(row.vcf),
+            file(row.index)
             ]}
         otherwise_ch = channel.of([[id:"no_vcf"],[],[]])
         }
     else
         {
-        ch1 = ch1.map{[
-            it.plus([id: removeCommonSuffixes(file(it.vcf).name)]).findAll{k,v->!k.matches("(vcf|index)")},
-            file(it.vcf)
+        ch1 = ch1.map{row->[
+            row.plus([id: removeCommonSuffixes(file(row.vcf).name)]).findAll{k,_v->!k.matches("(vcf|index)")},
+            file(row.vcf)
             ]}
         otherwise_ch = channel.of([[id:"no_vcf"],[]])
         }

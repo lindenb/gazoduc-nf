@@ -50,7 +50,7 @@ script:
     verify(!isBlank(norm_contig),"${task.process} norm_contig is blank")
     def optional_contig_1k = metaK.contig?:"${contig_user}"
     def optional_contig_gnomad = metaG.contig?:"${contig_user}"
-    def arg1 = ""
+    //def arg1 = ""
     def cpus3 = task.cpus>3?"--thread ${(task.cpus/3) as int}":""
     def plink_args  = "--const-fid 1 --allow-extra-chr --allow-no-sex --threads ${task.cpus}"
     def no_call_to_hom_ref= parseBoolean(task.ext.no_call_to_hom_ref?:true)

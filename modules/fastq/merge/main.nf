@@ -47,7 +47,7 @@ script:
 """
 mkdir -p TMP
 
-cat ${L0.collect{it.name}.sort().join(" ")} > TMP/${prefix}.fastq.gz
+cat ${L0.collect{f->f.name}.sort().join(" ")} > TMP/${prefix}.fastq.gz
 mv TMP/${prefix}.fastq.gz ./
 
 cat << EOF > versions.yml

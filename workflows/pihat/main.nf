@@ -49,7 +49,7 @@ workflow {
 
 	if( params.help ) {
 		log.info(paramsHelp())
-		exit 0
+		exit(0);
 		}  else {
 		// Print summary of supplied parameters
 		log.info paramsSummaryLog(workflow)
@@ -65,7 +65,8 @@ workflow {
 	
 	PREPARE_ONE_REFERENCE(
 		metadata.plus([skip_scatter:true]),
-		channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+		channel.fromPath(params.fasta)
+			.map{f->[[id:f.baseName],f]}
 		)
     versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -112,8 +113,7 @@ workflow {
 
 	/* load user's VCF */
 	if(params.vcf==null ) {
-		log.error("undefined option --vcf")
-		exit -1
+		exit(-1,"undefined option --vcf")
 		}
 	else  {
 		/***************************************************
@@ -203,9 +203,10 @@ workflow {
 			multiqc
 			)
 		}
+	runOnComplete(workflow);
 	}
 
-runOnComplete(workflow);
+
 
 
 /**

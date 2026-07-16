@@ -30,8 +30,8 @@ conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 input:
     tuple val(meta1), path(fasta) //optional
     tuple val(meta2), path(fai) // optional
-    tuple val(meta2), path(dict) // optional
-    tuple val(meta),path(bim),path(bed),path(fam)
+    tuple val(meta3), path(dict) // optional
+    tuple val(meta ),path(bim),path(bed),path(fam)
 output:
     tuple val(meta),path("*.vcf.gz"),path("*.tbi"),emit:vcf
     tuple val(meta),path("*.log"),emit:log
@@ -95,15 +95,16 @@ bcftools sort --max-mem '${task.memory.giga}G' -T TMP/tmp -O b -o TMP/jeter2.vcf
 bcftools index --threads ${task.cpus}  --force --tbi TMP/jeter2.vcf.gz
 
 
-mv -v TMP/jeter.log "${meta.id}.log"
-mv -v TMP/jeter2.vcf.gz ${meta.id}.vcf.gz
-mv -v TMP/jeter2.vcf.gz.tbi ${meta.id}.vcf.gz.tbi
+mv -v TMP/jeter.log "${prefix}.log"
+mv -v TMP/jeter2.vcf.gz ${prefix}.vcf.gz
+mv -v TMP/jeter2.vcf.gz.tbi ${prefix}.vcf.gz.tbi
 
 touch versions.yml
 """
 
 stub:
+    def prefix = task.ext.prefix?:"${meta.id}"
 """
-touch versions.yml "${meta.id}.vcf.gz" "${meta.id}.vcf.gz.tbi" "${meta.id}.log"
+touch versions.yml "${prefix}.vcf.gz" "${prefix}.vcf.gz.tbi" "${prefix}.log"
 """
 }

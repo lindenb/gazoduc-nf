@@ -36,7 +36,7 @@ process BED_STATS {
 		def args1 = task.ext.args1?:""
         def jvm =  task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP  -XX:-UsePerfData"
         def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"// TODO update when conda released
-		def prefix = task.ext.prefix?:"${meta.id}"
+	//def prefix = task.ext.prefix?:"${meta.id}"
  """
     hostname 1>&2
     mkdir -p TMP
@@ -56,7 +56,7 @@ EOF
 """
 
 stub: 
-    def prefix = task.ext.prefix?:"${meta.id}.dict2bed"
+    // def prefix = task.ext.prefix?:"${meta.id}.dict2bed"
 """
 touch versions.yml 
 """

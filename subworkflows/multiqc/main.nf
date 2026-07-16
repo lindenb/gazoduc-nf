@@ -36,15 +36,15 @@ take:
     multiqc_config
 	multiqc_ch
 main:
-	COMPILE_VERSIONS(versions.collect().map{it.sort()})
-    multiqc_ch = multiqc_ch.mix(COMPILE_VERSIONS.out.multiqc.map{[[id:"versions"],it]})
+	COMPILE_VERSIONS(versions.collect().map{t->t.sort()})
+    multiqc_ch = multiqc_ch.mix(COMPILE_VERSIONS.out.multiqc.map{t->[[id:"versions"],t]})
     // in case of problem multiqc_ch.filter{!(it instanceof List) || it.size()!=2}.view{"### FIX ME ${it} MULTIQC"}
     MQC1(
 	multiqc_config,
-	multiqc_ch.map{it[1]}.collect().map{[meta,it]}
+	multiqc_ch.map{t->t[1]}.collect().map{t->[meta,t]}
 	)
 	
-    JVARKIT_MULTIQCPOSTPROC(sample2collection.filter{meta,sample2pop->(sample2pop?true:false)}, 
+    JVARKIT_MULTIQCPOSTPROC(sample2collection.filter{_meta,sample2pop->(sample2pop?true:false)}, 
 	[[id:"nocustom"],[]],	
 	MQC1.out.datadir
 	)

@@ -40,9 +40,9 @@ workflow PLOT_COVERAGE_01 {
 		EXTEND_BED(fasta,fai,dict, bed)
 		versions = versions.mix(EXTEND_BED.out.versions)
 
-		c1_ch = EXTEND_BED.out.bed.
-			map{_meta,f->f}.
-			splitCsv(header: true,sep:'\t',strip:true)
+		c1_ch = EXTEND_BED.out.bed
+			.map{_meta,f->f}
+			.splitCsv(header: true,sep:'\t',strip:true)
 
 		DRAW_COVERAGE(fasta,fai,dict,gtf,c1_ch.combine(bams))
 		versions = versions.mix(DRAW_COVERAGE.out.versions)
@@ -55,7 +55,7 @@ workflow PLOT_COVERAGE_01 {
 		versions = versions.mix(GHOSTSCRIPT_MERGE.out.versions)
 
 
-		PDF_NAVIGATION(GHOSTSCRIPT_MERGE.out.pdf.map{_meta,pdf->pdf}.collect().map{[metadata,it]})
+		PDF_NAVIGATION(GHOSTSCRIPT_MERGE.out.pdf.map{_meta,pdf->pdf}.collect().map{t->[metadata,t]})
 		versions = versions.mix(PDF_NAVIGATION.out.versions)
 	emit:
 		zip =PDF_NAVIGATION.out.zip

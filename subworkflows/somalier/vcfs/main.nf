@@ -70,8 +70,8 @@ output:
 	path("somalier.vcf.zip"),emit:zip
 script:
 	def prefix = params.prefix?:""
-	def reference = genome.find{it.name.endsWith("a")}
-	def sites = vcf_sites.find{it.name.endsWith("vcf.gz")}
+	def reference = genome.find{f->f.name.endsWith("a")}
+	def sites = vcf_sites.find{f->f.name.endsWith("vcf.gz")}
 """
 hostname 1>&2
 set -o pipefail

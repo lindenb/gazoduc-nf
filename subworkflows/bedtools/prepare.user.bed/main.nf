@@ -80,7 +80,7 @@ process CHECK_BED {
 label "process_single"
 conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 afterScript "rm -rf TMP"
-tag "${meta.id?:bam.name}"
+tag "${meta.id}"
 input:
 	tuple val(meta1),path(fasta)
 	tuple val(meta2),path(fai)

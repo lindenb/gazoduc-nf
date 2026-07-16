@@ -27,7 +27,7 @@ process JVARKIT_MULTIQCPOSTPROC {
 	label "process_single"
 	conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 	afterScript "rm -rf TMP"
-	tag "${meta.id?:vcf.name}"
+	tag "${meta.id}"
 	input:
 		tuple val(meta1),path(sample2pop)
 		tuple val(meta2),path(custom)

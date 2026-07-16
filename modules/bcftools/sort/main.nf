@@ -33,13 +33,14 @@ output:
 	tuple val(meta),path("*.vcf.gz"),emit:vcf
 	path("versions.yml"),emit:versions
 script:
-    def cmd1  = task.ext.args1?:""
+    def args1  = task.ext.args1?:""
 	def prefix = task.ext.prefix?:"${meta.id}.sort"
 """
 mkdir -p TMP
 set -o pipefail
 
 bcftools sort \\
+    ${args1} \\
     --max-mem '${task.memory.giga}G' \\
     -T TMP/tmp \\
     -O z \\
@@ -54,7 +55,8 @@ END_VERSIONS
 """
 
 stub:
+def prefix = task.ext.prefix?:"${meta.id}.sort"
 """
-touch versions.yml "${meta.id}.vcf.gz"
+touch versions.yml "${prefix}.vcf.gz"
 """
 }

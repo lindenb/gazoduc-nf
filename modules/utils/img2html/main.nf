@@ -5,13 +5,13 @@ output:
 	tuple val(meta),path("*.html"),emit:html
 	path("versions.yml"),emit:versions
 script:
-	def type= meta?"png"
+	def type= meta?:"png"
 	def id= task.ext.id?:(meta.id?:pict.name.md5())
 	def caption= task.ext.caption?:(meta.caption?:pict.baseName)
 	def prefix = task.ext.prefix?:id
-	def section_name = tast.ext.section_name?:pict.basename
+	def section_name = task.ext.section_name?:pict.basename
 	def section_desc = task.ext.section_desc?:caption
-	def url = task.ext.url?(meta.url?:"")
+	def url = task.ext.url?:(meta.url?:"")
 """
 
 cat << EOF > jeter.html
@@ -23,7 +23,7 @@ description: '${section_desc}'
 <figure>
 EOF
 
-if ${!url.isEmpty())
+if ${!url.isEmpty()}
 then
    echo '<a href="${url}">' >> jeter.html
 fi
@@ -34,7 +34,7 @@ base64 "${pict}" | tr -d '\\n' >> jeter.html
 
 echo -n '"/>' >>  jeter.html
 
-if ${!url.isEmpty())
+if ${!url.isEmpty()}
 then
    echo '</a>' >> jeter.html
 fi

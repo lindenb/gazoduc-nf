@@ -39,6 +39,10 @@ include { PREPARE_ONE_REFERENCE           } from '../../../subworkflows/samtools
 include {READ_SAMPLESHEET as READ_BAMS    } from '../../../subworkflows/nf/read_samplesheet'
 include { META_TO_BAMS                    } from '../../../subworkflows/samtools/meta2bams1'
 include { PREPARE_USER_BED                } from '../../../subworkflows/bedtools/prepare.user.bed'
+include { SPLIT_N_VARIANTS                } from '../../../modules/jvarkit/splitnvariants'
+
+
+workflow {
 
 if(params.help) {
     dumpParams(params);
@@ -48,20 +52,18 @@ if(params.help) {
 }
 
 
-
-workflow {
 	versions = channel.empty()
 	multiqc = channel.empty()
 
 
     if(params.fasta==null) {
-        throw new IllegalArgumentException("undefined --fasta");
+        exit(-1,"undefined --fasta");
         }
 	if(params.samplesheet==null) {
-		throw new IllegalArgumentException("undefined --samplesheet");
+		exit(-1,"undefined --samplesheet");
 		}
     if(params.vcf==null) {
-		throw new IllegalArgumentException("undefined --vcf");
+		exit(-1,"undefined --vcf");
 		}
 	multiqc = channel.empty()
 	versions = channel.empty()
@@ -69,8 +71,9 @@ workflow {
 		
 
 	PREPARE_ONE_REFERENCE(
-		metadata,
-		channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
+		metadata.plus([skip_scatter:true]),
+		channel.fromPath(params.fasta)
+            .map{f->[[id:f.baseName],f]}
 		)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 	
@@ -87,7 +90,7 @@ workflow {
 	
 
 	META_TO_BAMS(
-		metadata.plus([skip_scatter:true]) ,
+		metadata,
 		PREPARE_ONE_REFERENCE.out.fasta,
 		PREPARE_ONE_REFERENCE.out.fai,
 		READ_BAMS.out.samplesheet
@@ -107,20 +110,22 @@ workflow {
 
 
 
-    if(isBlank(params.split_args)) {
+    if(isBlank(params.split_args) && isBlank(params.cluster_args)) {
         vcfs = vcf_ch
         }
-    else
-        {
+    else if(!isBlank(params.split_args) && !isBlank(params.cluster_args)) {
+        exit(1,-"both --split_args and --cluster_args defined")
+        }
+    else if(!isBlank(params.cluster_args)) {
      	JVARKIT_VCF_CLUSTER( vcf_ch.map{meta,f,_t->[meta,f]} )
 	    versions = versions.mix(JVARKIT_VCF_CLUSTER.out.versions)
 
        vcfs = JVARKIT_VCF_CLUSTER.out.vcf
-                .map{meta,f->(f instanceof List?f:[f])}
+                .map{_meta,f->((f instanceof List)?f:[f])}
                 .flatMap()
                 .map{f->[f.name+".tbi",f]}
         tbis = JVARKIT_VCF_CLUSTER.out.tbi
-                .map{meta,f->(f instanceof List?f:[f])}
+                .map{_meta,f->((f instanceof List)?f:[f])}
                 .flatMap()
                 .map{f->[f.name,f]}
         vcfs = vcfs.join(tbis)
@@ -130,7 +135,26 @@ workflow {
                 tbi
                 ]}
         }
+    else {
+     	SPLIT_N_VARIANTS(
+            [[id:"nobed"],[]],
+            vcf_ch
+            )
+	    versions = versions.mix(SPLIT_N_VARIANTS.out.versions)
 
+        vcfs = SPLIT_N_VARIANTS.out.vcf
+                .flatMap{_meta,f->f}
+                .map{f->[f.name+".tbi",f]}
+        tbis = SPLIT_N_VARIANTS.out.tbi
+                .flatMap{_meta,f->f}
+                .map{f->[f.name,f]}
+        vcfs = vcfs.join(tbis)
+            .map{_meta,f,tbi->[
+                [id:removeCommonSuffixes(f.name)],
+                f,
+                tbi
+                ]}
+        }
 
 
     grouped_bams = META_TO_BAMS.out.bams.map{_meta,bam,bai->[bam,bai]}
@@ -161,9 +185,9 @@ workflow {
 
 	BCFTOOLS_CONCAT(
        	GRAPHTYPER_GENOTYPE_SV.out.vcf
-            .map{[it[1],it[2]]}
+            .map{t->[t[1],t[2]]}
             .collect()
-            .map{[[id:"gtyper"],it]},
+            .map{t->[[id:"gtyper"],t.sort()]},
         [[id:"nobed"],[]]
         )
      versions =  versions.mix(BCFTOOLS_CONCAT.out.versions)
@@ -190,18 +214,19 @@ workflow {
         versions = versions.mix(EXTRACT_DENOVO.out.versions)
 
 
-	chcov = EXTRACT_DENOVO.out.bed.map{it[1]}.splitCsv(sep:'\t',header:true)
-		.map{[
-			contig:it.chrom,
-			start: it.start,
-			end: it.end,
-			title: it.title,
-			id : it.chrom+"_"+it.start+"_"+it.end+"."+ it.toString().md5().substring(0,7)
+	chcov = EXTRACT_DENOVO.out.bed.map{t->t[1]}
+		.splitCsv(sep:'\t',header:true)
+		.map{t->[
+			contig:t.chrom,
+			start: t.start,
+			end: t.end,
+			title: t.title,
+			id : t.chrom+"_"+t.start+"_"+t.end+"."+ t.toString().md5().substring(0,7)
 			]}
-		.combine(channel.of(fasta).map{it[1]})
-		.combine(channel.of(fai).map{it[1]})
-		.combine(channel.of(dict).map{it[1]})
-		.combine(grouped_bams.map{[it[1]]}) */ /* convert to array */
+		.combine(channel.of(fasta).map{t->t[1]})
+		.combine(channel.of(fai).map{t->t[1]})
+		.combine(channel.of(dict).map{t->t[1]})
+		.combine(grouped_bams.map{t->[t[1]]}) */ /* convert to array */
     /*
 	PLOT_COVERAGE_01(
         [id:"graphtyper"],
@@ -214,6 +239,7 @@ workflow {
         )
     versions = versions.mix(PLOT_COVERAGE_01.out.versions)
     */
+    runOnComplete(workflow);
     }
 	
 
@@ -227,7 +253,6 @@ workflow {
 	*/
 	
 
-runOnComplete(workflow);
 
 process GTYPER_DENOVO {
     label "process_single"

@@ -27,6 +27,13 @@
         <default>10,100,250,500,1000</default>
       </param>
 
+   
+
+    <param name="iter_10_n_bams" type="int">
+          <description>number of BAM file to be used for step10</description>
+          <default>10</default>
+    </param>
+
     <param name="iter_10_size" type="int">
           <description>number of variants per batch after step10</description>
           <default>100</default>

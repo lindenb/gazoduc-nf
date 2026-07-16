@@ -43,7 +43,7 @@ process JVARKIT_VCFCONCAT {
 	mkdir -p TMP
 
 cat << EOF | grep -v ' ^\$' | sort -T TMP -V > TMP/jeter.list
-${(vcfs instanceof List)?vcfs.join("\n"):${vcfs}}
+${(vcfs instanceof List)?vcfs.join("\n"):"${vcfs}"}
 EOF
 
 	${jvarkit} vcfconcat \\

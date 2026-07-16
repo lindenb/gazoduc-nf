@@ -28,7 +28,7 @@ include { INTERVAL_LIST_TO_BED }  from '../../../modules/gatk/interval.list2bed/
 
 workflow SCATTER_TO_BED {
 	take:
-		meta
+		_meta
 		fasta
 		fai
 		dict

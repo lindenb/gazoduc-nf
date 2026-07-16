@@ -36,15 +36,16 @@ process JVARKIT_VCF_GENE_SPLITTER {
 	script:
 		def prefix  = task.ext.prefix?:"${meta.id}.vcfgenesplit"
 		def jvm = task.ext.jvm?:" -XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
-        def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar " //TODO
-        def args1 = task.ext.args1?:""
-        def args2 = task.ext.args2?""
-        def extractors=task.ext.extractors?:'ANN/GeneId ANN/FeatureId VEP/GeneId VEP/Ensp VEP/Feature' 
+        	def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar " //TODO
+	        def args1 = task.ext.args1?:""
+	        def args2 = task.ext.args2?:""
+	        def extractors=task.ext.extractors?:'ANN/GeneId ANN/FeatureId VEP/GeneId VEP/Ensp VEP/Feature' 
 	"""
 	mkdir -p TMP
 
 	bcftools view  ${args1} "${vcf}" |\\
-	jvarkit ${jvm} vcfgenesplitter \\
+	${jvarkit} vcfgenesplitter \\
+		${args2} \\
 		--extractors "${extractors}" \\
 		--manifest TMP/manifest.mf \\
 		-o TMP

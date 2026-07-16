@@ -29,14 +29,14 @@ conda "${moduleDir}/../../conda/bioinfo.01.yml"
 input:
 	tuple val(meta1),path(fasta)
 	tuple val(meta2),path(fai)
-	tuple val(meta3),path(fai)
+	tuple val(meta3),path(dict)
 output:
-	tuple path("blacklist.*"),optional:true,emit:output
+	tuple val(meta1),path("blacklist.*"),optional:true,emit:output
 	path("versions.yml"),emit:versions
 script:
-	def url0 = meta.ucsc_name.equals("hg19")
+	def url0 = meta1.ucsc_name.equals("hg19")
 			? "https://gear-genomics.embl.de/data/delly/Homo_sapiens.GRCh37.dna.primary_assembly.fa.r101.s501.blacklist.gz"
-			: (meta.ucsc_name.equals("hg38")
+			: (meta1.ucsc_name.equals("hg38")
 			? "https://gear-genomics.embl.de/data/delly/Homo_sapiens.GRCh38.dna.primary_assembly.fa.r101.s501.blacklist.gz"
 			: "")
 	def url = task.ext.url?:url0
@@ -45,11 +45,11 @@ script:
 mkdir -p TMP
 
 
-if test ! -z "\${url}"
+if test ! -z "${url}"
 then
-	wget -O TMP/${prefix}.gz "\${URL}"
-	wget -O TMP/${prefix}.gz.fai "\${URL}.fai"
-	wget -O TMP/${prefix}.gz.gzi "\${URL}.gzi"
+	wget -O TMP/${prefix}.gz "${url}"
+	wget -O TMP/${prefix}.gz.fai "${url}.fai"
+	wget -O TMP/${prefix}.gz.gzi "${url}.gzi"
 	mv TMP  mappability
 fi
 

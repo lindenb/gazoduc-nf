@@ -28,7 +28,7 @@ include {SAMTOOLS_SAMPLES                    } from '../../../modules/samtools/s
 
 workflow META_TO_BAMS {
 take:
-	meta
+	metadata
 	fasta
 	fai
 	metas
@@ -36,58 +36,58 @@ main:
 	versions = channel.empty()
 
 	ch1 = metas
-		.map{assertKeyExistsAndNotEmpty(it,"bam")}
-		.branch{
-			no_sample: it.sample==null || it.sample.isEmpty() || it.sample.equals(".")
+		.map{t->assertKeyExistsAndNotEmpty(t,"bam")}
+		.branch{t->
+			no_sample: t.sample==null || t.sample.isEmpty() || t.sample.equals(".")
 			with_sample: true
 			}
 
-	ch2 = ch1.no_sample.map{[file(it.bam).toRealPath(),it]}
+	ch2 = ch1.no_sample.map{t->[file(t.bam).toRealPath(),t]}
 	
 	SAMTOOLS_SAMPLES(
 		fasta
 			.mix(fai)
-			.map{meta,f->f}
+			.map{_meta,f->f}
 			.collect()
-			.map{[[id:"ref"],it.sort()]},
+			.map{t->[[id:"ref"],t.sort()]},
 		ch2
-			.map{bam,meta->bam}
+			.map{bam,_meta->bam}
 			.collect()
-			.map{[[id:"bams"],it.sort()]}
+			.map{t->[[id:"bams"],t.sort()]}
 		)
 	versions = versions.mix(SAMTOOLS_SAMPLES.out.versions)
 
 	
 	ch3 = SAMTOOLS_SAMPLES.out.samplesheet
-		.map{it[1]}
+		.map{t->t[1]}
 		.splitCsv(sep:'\t',header:false)
-		.map{if(isBlank(it[0])) throw new IllegalArgumentException("No sample name for ${it}"); return it;}
-		.map{if(it.size()< 2 || isBlank(it[2])) throw new IllegalArgumentException("Not same reference for ${it}"); return it;}
+		.map{t->if(isBlank(t[0])) exit(-1,"No sample name for ${t}"); return t;}
+		.map{t->if(t.size()< 2 || isBlank(t[2])) exit(-1,"Not same reference for ${t}"); return t;}
 		.map{row->[file(row[1]).toRealPath().toString(),[sample:row[0]]]}
 	
 	
 	fixed_sample_ch= ch2
 		.map{bam,meta->[bam.toRealPath().toString(),meta]}
 		.join(ch3, failOnDuplicate:true, failOnMismatch:true)
-		.map{bam,meta1,meta2->meta2.plus(meta1)}
+		.map{_bam,meta1,meta2->meta2.plus(meta1)}
 	
 	bams_out = ch1.with_sample
 		.mix(fixed_sample_ch)
-        .map{if(!(it.bam.endsWith(".cram") || it.bam.endsWith(".bam"))) throw new IllegalArgumentException("${it}.bam should end with bam or cram"); return it;}
-		.map{it.bai?it: (it.bam.endsWith(".bam") ? it.plus(["bai":it.bam+".bai"]):  it.plus(["bai":it.bam+".crai"]))}
-		.map{it.id!=null?it:it.plus(id:it.sample)}
-		.map{assertKeyExistsAndNotEmpty(it,"id")}
-		.map{[
-            it.findAll{k,v->!k.matches("(bam|bai|fasta|fai|dict)") && !isBlank(v)},
-            file(it.bam),
-            file(it.bai)
+        .map{t->if(!(t.bam.endsWith(".cram") || t.bam.endsWith(".bam"))) exit(-1,"${t}.bam should end with bam or cram"); return t;}
+		.map{t->t.bai?t : (t.bam.endsWith(".bam") ? t.plus(["bai":t.bam+".bai"]):  t.plus(["bai":t.bam+".crai"]))}
+		.map{t->t.id!=null?t:t.plus(id:t.sample)}
+		.map{t->assertKeyExistsAndNotEmpty(t,"id")}
+		.map{t->[
+            t.findAll{k,v->!k.matches("(bam|bai|fasta|fai|dict)") && !isBlank(v)},
+            file(t.bam),
+            file(t.bai)
             ]};
 
-	if(meta.with_test_unique_id==null || meta.with_test_unique_id==true) {
-     	bams_out.map{it->it[0].id}.unique().count().
-     		combine(bams_out.map{it->it[0].id}.count())
+	if(metadata.with_test_unique_id==null || metadata.with_test_unique_id==true) {
+     	bams_out.map{t->t[0].id}.unique().count()
+     		.combine(bams_out.map{t->t[0].id}.count())
      		.filter{c1,c2->c1!=c2}
-     		.map{throw new IllegalArgumentException("input contains same duplicate samples");}
+     		.subscribe{_t->exit(-1,"input contains same duplicate samples");}
      	}
 
 emit:

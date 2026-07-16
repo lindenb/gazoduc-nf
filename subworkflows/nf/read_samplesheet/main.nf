@@ -49,12 +49,12 @@ main:
 	else if(filename.endsWith(".ped") || filename.endsWith(".pedigree")) {
 		ch1 = channel.fromPath(filename)
 			.splitText()
-			.filter{!(it.startsWith("#") || it.trim().isEmpty())}
-			.map{it.split("\\s+")}
-			.filter{it[0]!="FID"}
+			.filter{s->!(s.startsWith("#") || s.trim().isEmpty())}
+			.map{s->s.split("\\s+")}
+			.filter{t->t[0]!="FID"}
 			/*
-			.map{
-				if(it.size()< ) throw new IllegalArgumentException("Read pedigree not enough columnsin "${it}"  of --${meta.arg_name?:"sampleheet"} = ${filename}");
+			.map{t->
+				if(t.size()< 1) exit("Read pedigree not enough columns in "${it}"  of --${meta.arg_name?:"sampleheet"} = ${filename}");
 				def h=[
 					family : it[0],
 					sample : it[1],
@@ -74,8 +74,8 @@ main:
 	else if(filename.endsWith(".list")) {
 		ch1 = channel.fromPath(filename)
 			.splitText()
-			.map{it.trim()}
-			.filter{!(it.startsWith("#") || it.trim().isEmpty())}
+			.map{s->s.trim()}
+			.filter{s->!(s.startsWith("#") || s.trim().isEmpty())}
 			.toList()
 			.map{array->
 				def label="";
@@ -90,10 +90,10 @@ main:
 					}
 				else	
 					{
-					throw new IllegalArgumentException("Cannot infer the content of --${meta.arg_name?:"sampleheet"} = ${filename}");
+					exit(-1,"Cannot infer the content of --${meta.arg_name?:"sampleheet"} = ${filename}");
 					}
 				def L=[];
-				for(int i=0;i< array.size();i++) {
+				(0..< array.size()).each{i->
 					L.add([(label as String):array.get(i)]);
 					}
 				return L;
@@ -102,10 +102,10 @@ main:
 		}
 	else
 		{
-		throw new IllegalArgumentException("Cannot interprete file suffix of --${meta.arg_name?:"sampleheet"} = ${filename} . Valid are json,csv,tsv.");
+		exit(-1,"Cannot interprete file suffix of --${meta.arg_name?:"sampleheet"} = ${filename} . Valid are json,csv,tsv.");
 		}
 
-	ch1.count().filter{it==0}.map{log.warn("No data (N=$it) was found for --${meta.arg_name?:"sampleheet"} = ${filename}"); return it;}
+	ch1.count().filter{c->c==0}.subscribe{r->log.warn("No data (N=${r}) was found for --${meta.arg_name?:"sampleheet"} = ${filename}");}
 
 emit:
 	versions

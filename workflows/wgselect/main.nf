@@ -75,12 +75,10 @@ workflow {
 	metadata = [id:"wgselect"]
 	
 	if(params.vcf==null) {
-		log.warn("undefined --vcf")
-		exit -1
+		exit(-1,"undefined --vcf")
 		}
 	if(params.fasta==null) {
-		log.warn("undefined --fasta")
-		exit -1
+		exit(-1,"undefined --fasta")
 		}
 	
 
@@ -92,8 +90,8 @@ workflow {
 	PREPARE_ONE_REFERENCE(
 			metadata,
 			channel.of(params.fasta)
-				.map{f->file(f)}.
-				map{f->[[id:f.baseName],f]}
+				.map{f->file(f)}
+				.map{f->[[id:f.baseName],f]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -131,7 +129,7 @@ workflow {
 			 	.map{bed->file(bed)}
 				.map{bed->[[id:bed.baseName],bed]}
 				.combine(PREPARE_ONE_REFERENCE.out.scatter_bed)
-				.map{meta1,bed1,meta2,bed2->[meta1,bed1,bed2]}
+				.map{meta1,bed1,_meta2,bed2->[meta1,bed1,bed2]}
 			)
 		versions = versions.mix(BEDTOOLS_INTERSECT1.out.versions)
 		bed_input_ch = BEDTOOLS_INTERSECT1.out.bed
@@ -180,14 +178,6 @@ workflow {
 		bed_input_ch = BEDTOOLS_SUBTRACT1.out.bed.first()
 		}
 
-	if(parseBoolean(params.with_lcr)) {
-		
-		
-		BEDTOOLS_SUBTRACT2(bed_input_ch.combine(lcr_bed_ch).map{meta1,bed1,_meta2,bed2->[meta1,bed1,bed2]})
-		versions = versions.mix(BEDTOOLS_SUBTRACT2.out.versions)
-		bed_input_ch = BEDTOOLS_SUBTRACT2.out.bed.first()
-		}
-	
 	/***************************************************
 	*
 	* VCF input
@@ -244,7 +234,7 @@ workflow {
 			LINUX_SPLIT_FOR_BED.out.output
 				.flatMap{row->flatMapByIndex(row,1)}
 				.combine(bed_input_ch)
-				.map{meta1,bed1,meta2,bed2->[meta1,bed1,bed2]}
+				.map{meta1,bed1,_meta2,bed2->[meta1,bed1,bed2]}
 			)
 	versions = versions.mix(BEDTOOLS_INTERSECT2.out.versions)
 	bed_input_ch = BEDTOOLS_INTERSECT2.out.bed
@@ -333,7 +323,7 @@ workflow {
 
 	DIGEST_VARIANT_LIST(
 		WGSELECT.out.variants_list
-			.map{meta,f->f}
+			.map{_meta,f->f}
 			.collect()
 			.map{files->[[id:"wgselect"],files.sort()]}
 		)
@@ -342,17 +332,17 @@ workflow {
 	vcfs = WGSELECT.out.vcf
 	
 	if(parseBoolean(params.group_by_contig)) {
-		vcfs = vcfs.map{meta,vcf,tbi->[ [id:"${meta.contig}"],vcf,tbi]}
+		vcfs = vcfs.map{meta,vcf_file,tbi->[ [id:"${meta.contig}"],vcf_file,tbi]}
 		}
 	else
 		{
-		vcfs = vcfs.map{meta,vcf,tbi->[[id:"wgselect"],vcf,tbi]}
+		vcfs = vcfs.map{_meta,vcf_file,tbi->[[id:"wgselect"],vcf_file,tbi]}
 		}
 
 	
 	BCFTOOLS_CONCAT_NAIVE(
 		vcfs
-			.map{meta,vcf,tbi->[meta,[vcf,tbi]]}
+			.map{meta,vcf_file,tbi->[meta,[vcf_file,tbi]]}
 			.groupTuple()
 			.map{meta,array->[meta,array.flatten().sort()]}
 		)
@@ -364,7 +354,7 @@ workflow {
 	 * run BCFTOOLS_CONTRAST to get a quick burden
 	 */
 	if(params.cases!=null && params.controls!=null && parseBoolean(params.with_contrast)) {
-		JVARKIT_VCF_FLATTEN(vcfs.map{meta,vcf,_tbi->[meta,vcf]} )
+		JVARKIT_VCF_FLATTEN(vcfs.map{meta,vcf_file,_tbi->[meta,vcf_file]} )
 		versions = versions.mix(JVARKIT_VCF_FLATTEN.out.versions)
 
 		BCFTOOLS_CONTRAST(
@@ -381,12 +371,12 @@ workflow {
 		/** extract CHROM/POS/P_VALUE for each method */
 		EXTRACT_TO_QQMAN(
 			BCFTOOLS_GET_METHOD.out.output
-				.map{meta,file->file}
+				.map{_meta,file->file}
 				.splitText()
-				.map{it.trim()}
+				.map{s->s.trim()}
 				.filter{m->m!="FLATTEN_VARIANT"}
 				.combine(BCFTOOLS_CONTRAST.out.vcf)
-				.map{method_gene,meta,vcf->[meta.plus(title:method_gene, method:method_gene,id:meta.id+"."+method_gene.replaceAll("[^A-Za-z0-9_]+","_")),vcf]}
+				.map{method_gene,meta,vcf_file->[meta.plus(title:method_gene, method:method_gene,id:meta.id+"."+method_gene.replaceAll("[^A-Za-z0-9_]+","_")),vcf_file]}
 			)
 		versions = versions.mix(EXTRACT_TO_QQMAN.out.versions)
 
@@ -447,8 +437,10 @@ workflow {
 		[[id:"no_mqc_config"],[]],
 		JVARKIT_MULTIQCPOSTPROC.out.json.map{_meta,f->f}.collect().map{files->[metadata.plus(id:"perpop"),files.sort()]}
 		)
-	}
+	
 	runOnComplete(workflow)
+	}
+	
 
 process MAKE_PEDIGREE {
 label "process_single"

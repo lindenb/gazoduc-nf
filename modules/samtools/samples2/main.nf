@@ -35,7 +35,7 @@ output:
     path("versions.yml"),emit:versions
 script:
     def args1 = task.ext.args1?:""
-    def prefix = task.ext.prefix?"${meta.id}"
+    def prefix = task.ext.prefix?:"${meta.id}"
 """
 mkdir -p TMP
 

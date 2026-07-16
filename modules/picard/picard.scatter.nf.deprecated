@@ -36,7 +36,7 @@ input:
 output:
 	path("*.interval_list"), emit:output
 script:
-	def fasta = reference.find{it.name.endsWith("a")}.first()
+	def fasta = reference.find{f->f.name.endsWith("a")}.first()
 	if(!task.ext.containsKey("type")) throw new IllegalArgumentException("SCATTER_INTERVALS_BY_NS type missing")
 	if(!task.ext.containsKey("max_to_merge")) throw new IllegalArgumentException("SCATTER_INTERVALS_BY_NS type missing")
 	def type = task.ext.type

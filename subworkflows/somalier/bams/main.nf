@@ -30,7 +30,7 @@ include {RELATE                 } from '../../../modules/somalier/relate'
 
 workflow SOMALIER_BAMS {
 	take:
-		metadata
+		_metadata
 		fasta//MUST BE PROVIDED AS channel.of() [meta,fasta]
 		fai
 		dict
@@ -40,7 +40,7 @@ workflow SOMALIER_BAMS {
 	main:
 		version_ch = channel.empty()
 		user_sites = user_sites0
-			.filter{it!=null && it.size()>2 && (it[1] instanceof Path) && (it[2] instanceof Path)}
+			.filter{t->t!=null && t.size()>2 && (t[1] instanceof Path) && (t[2] instanceof Path)}
 			
 		bams_ch
 				.count()
@@ -90,7 +90,7 @@ workflow SOMALIER_BAMS {
 		ch2 = ch1.tuple3
 			.combine(fasta2)
 			.combine(fai)
-			.map{meta1,bam,bai,_meta2,fasta,meta3,fai-> [meta1,bam,bai,fasta,fai] }
+			.map{meta1,bam,bai,_meta2,fa,_meta3,faidx-> [meta1,bam,bai,fa,faidx] }
 			.mix( ch1.tuple5)
 
 

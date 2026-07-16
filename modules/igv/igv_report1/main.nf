@@ -83,7 +83,7 @@ set -x
 
 # create list of bams
 cat << EOF > TMP/jeter.list
-${bams.collect{it.name}.join("\n")}
+${bams.collect{f->f.name}.join("\n")}
 EOF
 
 test -s  TMP/jeter.list
@@ -217,7 +217,7 @@ fi
 mv  TMP/footer2.xml  TMP/footer.xml
 cat << EOF >>  TMP/footer.xml
 <div>
-BAMS: ${bams.collect{"<code>${it.name}</code>"}.join(" , ")}
+BAMS: ${bams.collect{f->"<code>${f.name}</code>"}.join(" , ")}
 Generated on \$(date) by \${USER:-unknown_user}.
 </div>
 EOF

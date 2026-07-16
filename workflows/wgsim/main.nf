@@ -39,15 +39,14 @@ workflow {
 
 	if( params.help ) {
     	dumpParams(params);
-    	exit 0
+    	exit(0);
 		} 
 	else {
 		dumpParams(params);
 		}
 
 	if(params.fasta==null) {
-		log.err("undefined --fasta");
-		exit -1
+		exit(-1,"undefined --fasta");
 	}
 
 
@@ -83,19 +82,22 @@ workflow {
 			meta.status?:"",
 			meta.collection?:""
 			]}
-		.map{it.join(",")}
+		.map{f->f.join(",")}
 		.collect()
 		)
 	versions = versions.mix(MAKE_SAMPLESHEET.out.versions)
 	
 	
-    COMPILE_VERSIONS(versions.collect().map{it.sort()})
-    multiqc_ch = multiqc_ch.mix(COMPILE_VERSIONS.out.multiqc.map{[[id:"versions"],it]})
+    COMPILE_VERSIONS(versions.collect().map{f->f.sort()})
+    multiqc_ch = multiqc_ch.mix(COMPILE_VERSIONS.out.multiqc.map{f->[[id:"versions"],f]})
     // in case of problem multiqc_ch.filter{!(it instanceof List) || it.size()!=2}.view{"### FIX ME ${it} MULTIQC"}
     MULTIQC(
 	[[id:"no_mqc_config"],[]],
-	multiqc_ch.map{it[1]}.collect().map{[[id:"wgsim"],it]}
-	)
+	multiqc_ch
+		.map{f->f[1]}
+		.collect()
+		.map{files->[[id:"wgsim"],files.sort()]}
+		)
 
 
 	runOnComplete(workflow);

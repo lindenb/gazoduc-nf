@@ -90,6 +90,6 @@ stub:
     def prefix = task.ext.prefix?:"${meta.id}.REMAP"
 
 """
-touch {prefix}.bed.gz {prefix}.bed.gz.tbi {prefix}.header versions.yml
+touch ${prefix}.bed.gz ${prefix}.bed.gz.tbi ${prefix}.header versions.yml
 """
 }

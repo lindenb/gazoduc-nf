@@ -56,6 +56,7 @@ ${task.process}:
 EOF
 """
 stub:
+def prefix = task.ext.prefix?:"${meta.id}.merge"
 """
 touch versions.yml ${prefix}.bim ${prefix}.bed ${prefix}.fam
 """

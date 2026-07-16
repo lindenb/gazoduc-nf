@@ -38,7 +38,7 @@ process JVARKIT_INDEXCOV2VCF {
 		tuple val(meta ),path("*.bcf"),path("*.bcf.csi"),emit:vcf
 		path("versions.yml"),emit:versions
 	script:
-		def size  = task.ext.size?:10
+		//def size  = task.ext.size?:10
 		def args1 = task.ext.args1?:""
 		def args2 = task.ext.args2?:""
 		def prefix  = task.ext.prefix?:bed.baseName+".indexcov2vcf"

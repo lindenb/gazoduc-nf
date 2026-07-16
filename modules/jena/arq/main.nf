@@ -70,7 +70,7 @@ export JVM_ARGS="${jvm}"
 
 ${arq_exe.toRealPath()} \\
     ${args1} \\
-    ${data_array.collect{"--data=${it}"}.join(" ")} \\
+    ${data_array.collect{f->"--data=${f}"}.join(" ")} \\
     --query=TMP/query.sparql | ${cmd2} > "TMP/jeter.tmp"
 
 if ${suffix.endsWith(".gz")}

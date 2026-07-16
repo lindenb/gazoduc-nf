@@ -28,7 +28,7 @@ tag "${meta.id?:""} "
 afterScript "rm -rf TMP"
 conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 input:
-    tuple val(meta ),path(dict)
+    tuple val(meta1),path(dict)
     tuple val(meta ),path(gtf),path(optional_tbi)
 output:
     tuple val(meta), path("*.xml"),emit:xml
@@ -53,7 +53,7 @@ ${task.process}:
 	jvarkit: "\$(${jvarkit} --version)"
 EOF
 """
-	
+
 stub: 
     def prefix = task.ext.prefix?:"${meta.id?:gtf.baseName}."
 """

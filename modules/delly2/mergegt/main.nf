@@ -57,6 +57,6 @@ END_VERSIONS
 stub:
  def prefix = task.ext.prefix?:(meta.id?:"merged")
 """
-touch versions.yml {prefix}.bcf {prefix}.bcf.csi
+touch versions.yml ${prefix}.bcf ${prefix}.bcf.csi
 """
 }

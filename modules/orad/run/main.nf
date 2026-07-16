@@ -65,8 +65,7 @@ script:
 """
 mkdir -p TMP
 
-
-${filenames.size()==1?"":" cat " + filenames.collect{it.name}.sort().join(" ")+" |\\"}
+${filenames.size()==1?"":" cat " + filenames.collect{f->f.name}.sort().join(" ")+" |\\"}
 ${oradir}/orad \\
         ${args1} \\
         --threads ${task.cpus} \\

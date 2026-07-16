@@ -7,6 +7,7 @@ def k1_signature() { return [
 	];
 	}
 
+/*
 def buildFromFai(fai) {
 	def k1 = k1_signature();
 	def hash = [:];
@@ -54,3 +55,4 @@ boolean isGRCh37(fai) {
 	def k1 = k1_signature();
 	return test_fai_chr1(fai,String.valueOf(k1.hg19));
 }
+*/

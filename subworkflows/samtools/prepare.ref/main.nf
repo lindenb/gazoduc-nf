@@ -41,8 +41,8 @@ main:
 	multiqc = channel.empty()
 
 	fai0_ch = fasta
-		.map{meta,fasta->[meta,fasta,file("${fasta}.fai")]}
-		.branch{meta,fasta,fai->
+		.map{meta,fa->[meta,fa,file("${fa}.fai")]}
+		.branch{_meta,_fa,fai->
 			exists : fai.exists()
 			must_build: true
 			}
@@ -60,9 +60,9 @@ main:
 	versions = versions.mix(FAI_TO_BUILD.out.versions)
 
 	build_ch  = FAI_TO_BUILD.out.csv
-		.map{meta,f->f}
+		.map{_meta,f->f}
 		.splitCsv(header:true,sep:',')
-		.map{[it.id,it]}
+		.map{row->[row.id,row]}
 
 	fasta = fasta
 		.map{meta1,fa->[meta1.id,meta1,fa]}
@@ -73,11 +73,11 @@ main:
 	fai =fai_ch
 		.map{meta1,fai->[meta1.id,meta1,fai]}
 		.join(build_ch)
-		.map{id,meta1,fai,meta2->[meta1.plus(meta2),fai]}
+		.map{_id,meta1,fai,meta2->[meta1.plus(meta2),fai]}
 
 	
 	dict0_ch = fasta
-		.map{meta,fasta->[meta,fasta,file("${fasta.toRealPath().toString().replaceAll("\\.(fasta|fa|fna)\$",".dict")}")]}
+		.map{meta,fa->[meta,fa,file("${fa.toRealPath().toString().replaceAll("\\.(fasta|fa|fna)\$",".dict")}")]}
 		.branch{_meta,_fasta,dict->
 			exists : dict.exists()
 			must_build: true
@@ -118,10 +118,10 @@ main:
 		scatter_bed = SCATTER_TO_BED.out.bed
 
 		if(workflow_meta.skip_complement==null || workflow_meta.skip_complement==false) {
-			ch1 = fai.map{meta,fai->[meta.id,meta,fai]}
+			ch1 = fai.map{meta,faidx->[meta.id,meta,faidx]}
 				.join(SCATTER_TO_BED.out.bed.map{meta,bed->[meta.id,meta,bed]})
-				.multiMap{id,meta1,fai,meta2,bed->
-					fai: [meta1,fai]
+				.multiMap{_id,meta1,faidx,meta2,bed->
+					fai: [meta1,faidx]
 					bed:  [meta2,bed]
 				}
 			BEDTOOLS_COMPLEMENT(
