@@ -55,7 +55,7 @@ script:
         url = ""
         }
     if(isBlank(prefix)) prefix="gnomadsv.sites";
-    def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP  -XX:-UsePerfData"
+
     if(isBlank(url)) {
         log.warn("Empty url for ${task.process}");
         }

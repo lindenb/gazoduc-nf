@@ -120,7 +120,7 @@ input:
     tuple val(meta2) ,path(controls)
     tuple val(meta ),path("VCFS/*")
 output:
-    tuple val(meta),path("*.vcf.gz"),emit:vcf
+    tuple val(meta),path("*.vcf.gz"),path("*.tbi"),emit:vcf
     tuple val(meta),path("*.md5"),emit:md5
     path("versions.yml"),emit:versions
 script:

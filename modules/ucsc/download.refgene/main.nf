@@ -41,13 +41,14 @@ script:
 		url = "https://hgdownload.cse.ucsc.edu/goldenPath/${ucsc_name}/database/refGene.txt.gz"	
 		}
 	def prefix = task.ext.prefix?:"${meta.id}"
+	def curl = (task.attempt==1?"curl -L":"wget --no-check-certificate -O -")
 """
 hostname 1>&2
 mkdir -p TMP
 if ${!url.isEmpty()}
 then
 
-curl -L "${url}" |\\
+${curl} "${url}" |\\
 		gunzip -c |\\
 		jvarkit bedrenamechr -f "${dict}" --column 3 --convert SKIP |\\
 		LC_ALL=C sort -S ${task.memory.kilo}  -T TMP -t '\t' -k3,3 -k5,5n |\\

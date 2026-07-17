@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema>
+    <description>Merge SV VCF with truvari</description>
+<params>
+
+    <param name="bed" type="file">
+        <description>limit to that bed</description>
+    </param>
+    <param name="min_size" type="int">
+        <description>min SV size</description>
+    </param>
+    <param name="max_size" type="int">
+        <description>max SV size</description>
+    </param>
+   <param name="max_af" type="int">
+        <description>max AF in gnomad SV</description>
+    </param>
+    <param name="with_annotation" type="boolean">
+     <description>apply simple annotations</description>
+    </param>
+    <param name="with_vcf_set_dict" type="boolean">
+        <description>change dictionary: useful if the input vcf files come from different REFerences.</description>
+    </param>
+    <param name="truvari_other_params" type="string">
+         <description>other params for truvari.</description>
+    </param>
+
+</params>
+</schema>

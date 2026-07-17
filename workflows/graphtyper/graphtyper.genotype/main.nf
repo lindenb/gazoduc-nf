@@ -28,12 +28,12 @@ include { validateParameters                       } from 'plugin/nf-schema'
 include { paramsHelp                               } from 'plugin/nf-schema'
 include { paramsSummaryLog                         } from 'plugin/nf-schema'
 include { samplesheetToList                        } from 'plugin/nf-schema'
-include {DIVIDE_AND_CONQUER as DIVIDE_AND_CONQUER1} from "./sub.nf"
-include {DIVIDE_AND_CONQUER as DIVIDE_AND_CONQUER2} from "./sub.nf"
-include {DIVIDE_AND_CONQUER as DIVIDE_AND_CONQUER3} from "./sub.nf"
-include {DIVIDE_AND_CONQUER as DIVIDE_AND_CONQUER4} from "./sub.nf"
-include {DIVIDE_AND_CONQUER as DIVIDE_AND_CONQUER5} from "./sub.nf"
-include {DIVIDE_AND_CONQUER as DIVIDE_AND_CONQUER6} from "./sub.nf"
+//include {DIVIDE_AND_CONQUER as DIVIDE_AND_CONQUER1} from "./sub.nf"
+//include {DIVIDE_AND_CONQUER as DIVIDE_AND_CONQUER2} from "./sub.nf"
+//include {DIVIDE_AND_CONQUER as DIVIDE_AND_CONQUER3} from "./sub.nf"
+//include {DIVIDE_AND_CONQUER as DIVIDE_AND_CONQUER4} from "./sub.nf"
+//include {DIVIDE_AND_CONQUER as DIVIDE_AND_CONQUER5} from "./sub.nf"
+//include {DIVIDE_AND_CONQUER as DIVIDE_AND_CONQUER6} from "./sub.nf"
 include { JVARKIT_BAM_RENAME_CONTIGS               } from '../../../modules/jvarkit/bamrenamechr'
 include { PREPARE_ONE_REFERENCE                    } from '../../../subworkflows/samtools/prepare.one.ref'
 include { META_TO_BAMS                             } from '../../../subworkflows/samtools/meta2bams2'
@@ -69,7 +69,7 @@ workflow {
 
 	PREPARE_ONE_REFERENCE(
 		metadata,
-		channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+		channel.fromPath(params.fasta).map{t->[[id:t.baseName],t]}
 		)
     versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -133,7 +133,7 @@ workflow {
 	versions = versions.mix(BED_CLUSTER.out.versions)
 	beds_ch = BED_CLUSTER.out.bed
 			.map{_meta,beds->beds}
-			.map{beds->beds instanceof List?beds:[beds]}
+			.map{beds->(beds instanceof List)?beds:[beds]}
 			.flatMap()
 			.map{bed->[[id:bed.baseName],bed]}
 
@@ -228,10 +228,11 @@ x
 
         level6.failed.view{"${it} cannot be called"}
 	*/
+	runOnComplete(workflow);
 	}
 
 
-runOnComplete(workflow);
+
 
 
 process __MOSDEPTH {

@@ -42,6 +42,7 @@ script:
 		}
 	def prefix = task.ext.prefix?:"${meta.id}"
 	def cmd = task.ext.cmd?:"cat"
+	def curl = (task.attempt==1?"curl -L":"wget --no-check-certificate -O -")
 """
 hostname 1>&2
 mkdir -p TMP
@@ -55,7 +56,7 @@ then
 
 else
 
-	curl -L  "${url}" |\\
+	${curl}  "${url}" |\\
 			gunzip -c |\\
 			jvarkit bedrenamechr -f "${dict}" --column 1 --convert SKIP |\\
 			${cmd} |\\

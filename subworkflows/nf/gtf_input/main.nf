@@ -62,7 +62,7 @@ main:
 
         if(!parseBoolean(metadata.require_index))
             {
-            gtf_out = gtf_out.map{meta,gtf,tbi->[meta,gtf]}
+            gtf_out = gtf_out.map{meta,gtf,_tbi->[meta,gtf]}
             }
 
         }
@@ -76,13 +76,13 @@ main:
                 metadata.path.endsWith(".gtf.gz") ||
                 ( metadata.path.endsWith(".tbi") &&  htslibSplitIndex(metadata.path).size()==2) 
                 ) {
-                ch1 = channel.of(metadata.path).map{[gtf:it]}
+                ch1 = channel.of(metadata.path).map{t->[gtf:t]}
                 }
         else if(metadata.path.endsWith(".list") || metadata.path.endsWith(".txt")) {
                 ch1 = channel.fromPath(metadata.path)
                     .splitText()
-                    .map{it.trim()}
-                    .filter{!isBlank(it)}
+                    .map{t->t.trim()}
+                    .filter{t->!isBlank(t)}
                 }
         else if(metadata.path.endsWith(".json")) {
                 ch1 = channel.fromPath(metadata.path)
@@ -98,64 +98,62 @@ main:
                 }
         else
                 {
-                throw new IllegalArgumentException("Undefined suffix for GTF: ${metadata.path}");
+                exit(-1,"Undefined suffix for GTF: ${metadata.path}");
                 }
 
 
 
         // use samtools ##idx## system to split gtf and index 
-        ch1 = ch1.map{
-             if(!isBlank(it.tbi)) return it;
-            def a =  htslibSplitIndex(it.gtf);
+        ch1 = ch1.map{t->
+             if(!isBlank(t.tbi)) return t;
+            def a =  htslibSplitIndex(t.gtf);
             if(a.size()==2) {
-                 return it.plus([gtf:a[0],tbi:a[1]]);
+                 return t.plus([gtf:a[0],tbi:a[1]]);
                 }
-            return it;
+            return t;
             }
 
 
-        ch1 = ch1.map{assertKeyExistsAndNotEmpty(it,"gtf")}
-                .map{assertKeyMatchRegex(it,"gtf",".*\\.(gtf|gtf\\.gz)")}
+        ch1 = ch1.map{t->assertKeyExistsAndNotEmpty(t,"gtf")}
+                .map{t->assertKeyMatchRegex(t,"gtf",".*\\.(gtf|gtf\\.gz)")}
 
        
   
 
         if(parseBoolean(metadata.require_index)) {
             ch1 = ch1
-                .map{
-                    if(!it.gtf.endsWith(".gz")) throw new IllegalArgumentException("gtf fmust have suffix .gz: ${it}");
-                    return it;
+                .map{t->
+                    if(!t.gtf.endsWith(".gz")) exit(-1,"gtf fmust have suffix .gz: ${t}");
+                    return t;
                     }
-                .map{
-                    if(isBlank(it.tbi)) {
-                        return it.plus(tbi: it.gtf+".tbi");
+                .map{t->
+                    if(isBlank(t.tbi)) {
+                        return t.plus(tbi: t.gtf+".tbi");
                         }
-                    return it;
+                    return t;
                     }
             }    
         
         ch1.count()
-            .filter{it!=1}
-            .map{
-                def msg = "Expected only one GTF for --${metadata.arg_name?:"gtf"} but got N=${it}.";
-                log.error(msg);
-                throw new IllegalArgumentException(msg);
+            .filter{c->c!=1}
+            .subscribe{t->
+                exit(-1,"Expected only one GTF for --${metadata.arg_name?:"gtf"} but got N=${t}.");
                 }
       
 
         if(parseBoolean(metadata.require_index)) {
-            gtf_out = ch1.map{[
-                it.plus([id: removeCommonSuffixes(file(it.gtf).name)]).findAll{k,v->!k.matches("(gtf|tbi)")},
-                file(it.gtf),
-                file(it.tbi)
+            gtf_out = ch1.map{t->[
+                t.plus([id: removeCommonSuffixes(file(t.gtf).name)]).findAll{k,_v->!k.matches("(gtf|tbi)")},
+                file(t.gtf),
+                file(t.tbi)
                 ]}
             otherwise_ch = channel.of([[id:"no_gtf"],[],[]])
             }
         else
             {
-            gtf_out = ch1.map{[
-                it.plus([id: removeCommonSuffixes(file(it.gtf).name)]).findAll{k,v->!k.matches("(gtf|tbi)")},
-                file(it.gtf)
+            gtf_out = ch1.map{t->[
+                t.plus([id: removeCommonSuffixes(file(t.gtf).name)]).findAll{k,_v->!k.matches("(gtf|tbi)")},
+                file(t.gtf)
                 ]}
             otherwise_ch = channel.of([[id:"no_gtf"],[]])
             }

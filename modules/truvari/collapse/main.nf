@@ -51,7 +51,6 @@ process TRUVARI_COLLAPSE {
     script:
 		def args1 = task.ext.args1?:""
 		def prefix= task.ext.prefix?:meta.id
-		def merge_mode = task.ext.merge_mod?:"id"
     """
 	hostname 1>&2
 	mkdir -p TMP

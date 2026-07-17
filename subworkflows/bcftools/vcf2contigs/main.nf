@@ -26,7 +26,7 @@ include { VCF_TO_BED            } from '../../../modules/bcftools/vcf2bed'
 
 workflow VCF_TO_CONTIGS {
 take:
-    metadata
+    _metadata
     vcfs //[meta,vcf,tbi]
 main:
     versions = channel.empty()

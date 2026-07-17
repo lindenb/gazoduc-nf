@@ -50,10 +50,10 @@ workflow {
 
 
 	if(params.fasta==null) {
-		throw new IllegalArgumentException("undefined --fasta");
+		exit(-1,"undefined --fasta");
 		}
 	if(params.samplesheet==null) {
-		throw new IllegalArgumentException("undefined --samplesheet");
+		exit(-1,"undefined --samplesheet");
 		}
 
 	def metadata = [id:"truvari"]
@@ -91,9 +91,7 @@ workflow {
 		.groupTuple()
 		.filter{_sn,array->array.size()>1}
 		.subscribe{sn,array->
-			def msg = "duplicate sample ${sn} in ${array}";
-			log.error(msg);
-			throw new IllegalArgumentException(msg);
+			exit(-1,"duplicate sample ${sn} in ${array}");
 			}
 	}
 	/**
@@ -106,7 +104,7 @@ workflow {
 			vcf_ch.map{meta,f->[meta,f,[]]}
 			)
 		versions = versions.mix(JVARKIT_VCF_SET_DICTIONARY.out.versions)
-		vcf_ch = JVARKIT_VCF_SET_DICTIONARY.out.vcf.map{meta,f,tbi->[meta,f]}
+		vcf_ch = JVARKIT_VCF_SET_DICTIONARY.out.vcf.map{meta,f,_tbi->[meta,f]}
 		}
 
 	if(params.bed!=null) {
@@ -151,7 +149,7 @@ workflow {
 			PREPARE_ONE_REFERENCE.out.fai,
 			GTF_INPUT.out.gtf,
 			[[id:"nogeneofinterest"],[]],
-			vcf_ch.map{meta,vcf,tbi->[meta,vcf]}
+			vcf_ch.map{meta,vcf,_tbi->[meta,vcf]}
 			)
 		versions = versions.mix(GTF_ANNOTATION.out.versions)
 		vcf_ch = GTF_ANNOTATION.out.vcf
@@ -172,13 +170,15 @@ workflow {
 		}
 
 
-	/*run statistics over the vcf */
+	/* run statistics over the vcf */
 	JVARKIT_VCFSTATS(
 		[[id:"nosample2pop"],[]],
 		vcf_ch
 		)
 	versions = versions.mix(JVARKIT_VCFSTATS.out.versions)
     multiqc = multiqc.mix(JVARKIT_VCFSTATS.out.json)
+
+	
 
 	if(parseBoolean(params.with_multiqc)) {
 		/**
@@ -195,6 +195,36 @@ workflow {
 				.map{files->[metadata,files.sort()]}
 			)
 		}
+	README()
+	runOnComplete(workflow)
 	}
 
-runOnComplete(workflow)
+
+process README {
+executor "local"
+output:
+	path("*.md")
+script:
+"""
+cat << '__EOF__' > README.md
+
+Individual VCF files are split by type ( symbolic, bnd, atgc ). Each VCF is normalized (`bcftools norm`).
+
+Regions with a high density of SV are discarded ( https://github.com/ACEnglish/truvari/blob/9b450d923ad2603ac4cab263bf6f6cd20cec8ef5/docs/Collapse-on-Regions-with-a-High%E2%80%90Density-of-SVs.md )
+
+`truvari collapse` is called and the sub VCFs are concatenated.
+
+## Parameters :
+
+- fasta : `${params.fasta}`
+- samplesheet : `${params.samplesheet}`
+- restrict to the following bed: `${params.bed}`
+- min SV size: `${params.min_size}`
+- max SV size: `${params.max_size}`
+- other params for `truvari`: `${params.truvari_other_params}`
+- annotations: `${params.with_annotation}` . If true the parameters below are used:
+  - max AF in GnomadSV : `${params.max_af}`
+
+__EOF__
+"""
+}
