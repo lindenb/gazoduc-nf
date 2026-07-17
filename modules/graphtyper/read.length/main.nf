@@ -29,14 +29,14 @@ afterScript "rm -rf TMP"
 conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 input:
 	tuple val(meta1),path(fasta)
-    tuple val(meta2),path(fai)
+        tuple val(meta2),path(fai)
 	tuple val(meta),path(bam)
 output:
-	tuple val(meta),path("${sample}.len.txt"),emit:length
+	tuple val(meta),path("*.len.txt"),emit:length
     path("versions.yml"),emit:versions
 script:
 	def n_reads = task.ext.n_reads?:1000
-    def prefix = task.ext.prefix?:"${meta.id}"
+        def prefix = task.ext.prefix?:"${meta.id}"
 """
 samtools view -F 3844 -T "${fasta}" "${bam}" |\\
 	cut -f 10 |\\

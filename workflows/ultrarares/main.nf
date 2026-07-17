@@ -689,8 +689,8 @@ cat << '__EOF__' >> README.md
 
   - <code>*.list_all.genes.bed</code> contient la liste des genes trouves.
   - <code>*.list_all.sort.vcf.gz</code> les variants trouves, sous forme de fichier VCF
-  - <code>*.list_all.table.html</code> les variants trouvés, sous forme de table html à ouvrir dans un navigateur web
-  - <code>*.list_all.table.txt</code> les variants trouvés, sous forme de table en texte.
+  - <code>*.list_all.table.html</code> les variants trouves, sous forme de table html a ouvrir dans un navigateur web
+  - <code>*.list_all.table.txt</code> les variants trouves, sous forme de table en texte.
   - <code>pipeline_info</code> meta data about the pipeline
   - <code>IGV/*</code> context of the variants viewed as web-IGV
 

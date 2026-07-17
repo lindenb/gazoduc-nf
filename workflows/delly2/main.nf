@@ -257,17 +257,17 @@ cat << '__EOF__' >> README.md
 
 ## Output
 
-Le fichier *.filterjdk.vcf.gz contient les variants selectionnés.
+Le fichier *.filterjdk.vcf.gz contient les variants selectionnes.
 
-Le fichier *.annotSV.tsv est annoté avec AnnotSV ( https://lbgi.fr/AnnotSV/ ).
+Le fichier *.annotSV.tsv est annote avec AnnotSV ( https://lbgi.fr/AnnotSV/ ).
 
 Pour chaque variant DUP/DEL/CNV dans le fichier *.filterjdk.vcf.gz je fais un plot de couverture (dossier 'PDFS').
-Les autres variants (INV, BND) ne sont pas affichés
-Plus le SV est petit moins la variation de couverture va être précise. Donc, il se mefier des petits SV et aller voir directement dans IFV.
+Les autres variants (INV, BND) ne sont pas affiches
+Plus le SV est petit moins la variation de couverture va etre precise. Donc, il se mefier des petits SV et aller voir directement dans IFV.
 
-Les variants sont affichés sous forme de table en texte ( "*.table.txt" ) ou en html ( "*.table.html") à ouvrir dans un navigateur web
+Les variants sont affiches sous forme de table en texte ( "*.table.txt" ) ou en html ( "*.table.html") a ouvrir dans un navigateur web
 
-Le dossier pipeline info contient les métadonnées du pipeline d'analyse
+Le dossier pipeline info contient les metadonnees du pipeline d'analyse
 
 ```
 .

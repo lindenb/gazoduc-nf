@@ -30,7 +30,7 @@ include { validateParameters                          } from 'plugin/nf-schema'
 include { paramsHelp                                  } from 'plugin/nf-schema'
 include { paramsSummaryLog                            } from 'plugin/nf-schema'
 include { samplesheetToList                           } from 'plugin/nf-schema'
-include { runOnComplete;dumpParams                    } from '../../../modules/utils/functions.nf'
+include { runOnComplete                               } from '../../../modules/utils/functions.nf'
 include { parseBoolean                                } from '../../../modules/utils/functions.nf'
 include { PREPARE_ONE_REFERENCE                       } from '../../../subworkflows/samtools/prepare.one.ref'
 include { VCF_INPUT                                   } from '../../../subworkflows/nf/vcf_input'
@@ -62,12 +62,12 @@ include { VCF_FOR_IGV                                 } from '../../../modules/j
 include { DOSAGE_SENSIVITY_DOWNLOAD                   } from '../../../modules/clinicalgenome/download'
 include { BCFTOOLS_ANNOTATE_TABIX as DOSAGE_ANNOT_HI  } from '../../../modules/bcftools/annotate.tabix'
 include { BCFTOOLS_ANNOTATE_TABIX as DOSAGE_ANNOT_TI  } from '../../../modules/bcftools/annotate.tabix'
-include { BCFTOOLS_ANNOTATE_TABIX as ANNOT_GTEX } from '../../../modules/bcftools/annotate.tabix'
+include { BCFTOOLS_ANNOTATE_TABIX as ANNOT_GTEX       } from '../../../modules/bcftools/annotate.tabix'
 include { GTEX_GENE_MEDIAN                            } from '../../../modules/gtex/gene_median'
-include { ECHO as ECHO_GTEX_COLUMNS                    } from '../../../modules/utils/echo'
-include { ECHO as ECHO_GTEX_HEADERS                    } from '../../../modules/utils/echo'
+include { ECHO as ECHO_GTEX_COLUMNS                   } from '../../../modules/utils/echo'
+include { ECHO as ECHO_GTEX_HEADERS                   } from '../../../modules/utils/echo'
 include { VCF_BIOALCIDAEJDK                           } from '../../../modules/jvarkit/vcf.bioalcidaejdk'
-
+include { GTF_RETROCOPY                               } from '../../../modules/jvarkit/gtfretrocopy'
 
 
 workflow {
@@ -75,19 +75,17 @@ workflow {
 
 		if( params.help ) {
 			log.info(paramsHelp())
-			exit 0
+			exit(0);
 		}  else {
 		// Print summary of supplied parameters
-		log.info paramsSummaryLog(workflow)
+		log.info(paramsSummaryLog(workflow));
 		}
 
-
-
 	if(params.fasta==null) {
-			throw new IllegalArgumentException("undefined --fasta");
-			}
+		exit(-1,"undefined --fasta");
+		}
 	if(params.samplesheet==null) {
-		throw new IllegalArgumentException("undefined --samplesheet");
+		exit(-1,"undefined --samplesheet");
 		}
 	multiqc = channel.empty()
 	versions = channel.empty()
@@ -266,11 +264,18 @@ workflow {
 	BCFTOOLS_INDEX1(vcf)
 	versions = versions.mix(BCFTOOLS_INDEX1.out.versions)
 	vcf = BCFTOOLS_INDEX1.out.vcf
-		
-
+	
+	/* search retrocopies, before filtering out some variants */
+	if(parseBoolean(params.with_retrocopy)) {
+		GTF_RETROCOPY(
+			DOWNLOAD_GTF.out.gtf.map{meta,gtf,tbi->[meta,gtf]},
+			[[id:"noknown"],[]],
+			vcf
+			)
+		versions = versions.mix(GTF_RETROCOPY.out.versions)
+		}
 
 	if(parseBoolean(params.with_annotsv)) {
-
 		ANNOTSV(
 			metadata,
 			PREPARE_ONE_REFERENCE.out.fasta,
@@ -280,8 +285,6 @@ workflow {
 			)
 		versions = versions.mix(ANNOTSV.out.versions)
 		}
-
-
 
 	/** syntheses INDEL */
 	VCF_BIOALCIDAEJDK(
@@ -321,6 +324,8 @@ workflow {
 				)
 			versions = versions.mix(VCF_FOR_IGV.out.versions)
 			}
+
+	
 
 
 	if(parseBoolean(params.with_plot_coverage)) {
@@ -406,13 +411,26 @@ cat << 'EOF' >> README.md
 
 input was : ${params.input}
 
+limit to BED: ${params.bed}
+
 SV with a SVLEN   between  `${params.min_svlen} < SVLEN < ${params.max_svlen}` were kept. The othere were discarded.
+annotation with DGV: ${params.with_dgv}.
+
+annotation with Gnomad SV: ${params.with_gnomad}.
+
+  - local gnomad sv : `${params.gnomad_sv}`
+  - max frequency in gnomad : `${params.max_af}`
+
+annotation with GTF: ${params.with_gtf}
+  - filtration after GTF annotation: `${params.gtf_annot_filter}`
+
+scan for retrocopies (experimental) : ${params.with_retrocopy}
 
 EOF
 
 
 """
-}	
+}
 
 
 process MAKE_SAMPLESHEET2 {
@@ -489,4 +507,3 @@ stub:
 touch versions.yml "${prefix}.synthese.bed"
 """
 }
-

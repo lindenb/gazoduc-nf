@@ -23,20 +23,24 @@ SOFTWARE.
 
 */
 process GHOSTSCRIPT_MERGE {
-tag "${meta.id?:""}"
-label "process_single"
-conda "${moduleDir}/../../../conda/ghostscript.yml"
-afterScript "rm -rf TMP"
-input:
-        tuple val(meta),path("PDF/*")
-output:
-        tuple val(meta),path("*.pdf"),emit:pdf
-        path("versions.yml"),emit:versions
-script:
-        def cmd = task.ext.cmd?:"| sort -V -T TMP"
-        def prefix  = task.ext.prefix?:meta.id
-	def args1 = task.ext.args1?:"" // e.g: -dDEVICEWIDTHPOINTS=w -dDEVICEHEIGHTPOINTS=h -dPDFFitPage
-"""
+    tag "${meta.id ?: ""}"
+    label "process_single"
+    conda "${moduleDir}/../../../conda/ghostscript.yml"
+    afterScript "rm -rf TMP"
+
+    input:
+    tuple val(meta), path("PDF/*")
+
+    output:
+    tuple val(meta), path("*.pdf"), emit: pdf
+    path ("versions.yml"), emit: versions
+
+    script:
+    def cmd = task.ext.cmd ?: "| sort -V -T TMP"
+    def prefix = task.ext.prefix ?: "${meta.id}"
+    def args1 = task.ext.args1 ?: ""
+    // e.g: -dDEVICEWIDTHPOINTS=w -dDEVICEHEIGHTPOINTS=h -dPDFFitPage
+    """
 hostname 1>&2
 mkdir -p TMP
 
@@ -60,8 +64,9 @@ cat << END_VERSIONS > versions.yml
 END_VERSIONS
 """
 
-stub:
-"""
-touch "${meta.id}.pdf" versions.yml
+    stub:
+    def prefix = task.ext.prefix ?: "${meta.id}"
+    """
+touch "${prefix}.pdf" versions.yml
 """
 }

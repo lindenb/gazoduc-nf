@@ -40,16 +40,16 @@ include {READ_SAMPLESHEET as READ_BAMS    } from '../../../subworkflows/nf/read_
 include { META_TO_BAMS                    } from '../../../subworkflows/samtools/meta2bams1'
 include { PREPARE_USER_BED                } from '../../../subworkflows/bedtools/prepare.user.bed'
 include { SPLIT_N_VARIANTS                } from '../../../modules/jvarkit/splitnvariants'
-
+include { BCFTOOLS_VIEW as AGGREGATED     } from '../../../modules/bcftools/view'
 
 workflow {
 
-if(params.help) {
-    dumpParams(params);
-    exit 0
-}  else {
-    dumpParams(params);
-}
+    if(params.help) {
+        dumpParams(params);
+        exit 0
+    }  else {
+        dumpParams(params);
+    }
 
 
 	versions = channel.empty()
@@ -123,7 +123,7 @@ if(params.help) {
        vcfs = JVARKIT_VCF_CLUSTER.out.vcf
                 .map{_meta,f->((f instanceof List)?f:[f])}
                 .flatMap()
-                .map{f->[f.name+".tbi",f]}
+                .map{f->["${f.name}.tbi",f]}
         tbis = JVARKIT_VCF_CLUSTER.out.tbi
                 .map{_meta,f->((f instanceof List)?f:[f])}
                 .flatMap()
@@ -144,7 +144,7 @@ if(params.help) {
 
         vcfs = SPLIT_N_VARIANTS.out.vcf
                 .flatMap{_meta,f->f}
-                .map{f->[f.name+".tbi",f]}
+                .map{f->["${f.name}.tbi",f]}
         tbis = SPLIT_N_VARIANTS.out.tbi
                 .flatMap{_meta,f->f}
                 .map{f->[f.name,f]}
@@ -181,221 +181,44 @@ if(params.help) {
     versions = versions.mix(BCFTOOLS_CONCAT.out.versions)
 
     
-	/*
-
-	BCFTOOLS_CONCAT(
-       	GRAPHTYPER_GENOTYPE_SV.out.vcf
-            .map{t->[t[1],t[2]]}
-            .collect()
-            .map{t->[[id:"gtyper"],t.sort()]},
-        [[id:"nobed"],[]]
-        )
-     versions =  versions.mix(BCFTOOLS_CONCAT.out.versions)
-
-
-	JVARKIT_VCF_SET_DICTIONARY(
-        dict,
+    AGGREGATED(
+        [[id:"nobed"],[]],
+        [[id:"nosamples"],[]],
         BCFTOOLS_CONCAT.out.vcf
         )
-    versions = versions.mix(JVARKIT_VCF_SET_DICTIONARY.out.versions)
+    versions = versions.mix(AGGREGATED.out.versions)
 
-
-    if(params.pedigree!=null) {
-        GTYPER_DENOVO(
-            fasta,
-            fai,
-            dict,
-            pedigree,
-            JVARKIT_VCF_SET_DICTIONARY.out.vcf
-            )
-        versions = versions.mix(GTYPER_DENOVO.out.versions)
-
-        EXTRACT_DENOVO( GTYPER_DENOVO.out.vcf);
-        versions = versions.mix(EXTRACT_DENOVO.out.versions)
-
-
-	chcov = EXTRACT_DENOVO.out.bed.map{t->t[1]}
-		.splitCsv(sep:'\t',header:true)
-		.map{t->[
-			contig:t.chrom,
-			start: t.start,
-			end: t.end,
-			title: t.title,
-			id : t.chrom+"_"+t.start+"_"+t.end+"."+ t.toString().md5().substring(0,7)
-			]}
-		.combine(channel.of(fasta).map{t->t[1]})
-		.combine(channel.of(fai).map{t->t[1]})
-		.combine(channel.of(dict).map{t->t[1]})
-		.combine(grouped_bams.map{t->[t[1]]}) */ /* convert to array */
-    /*
-	PLOT_COVERAGE_01(
-        [id:"graphtyper"],
-        fasta,
-        fai,
-        dict,
-        gtf,
-        EXTRACT_DENOVO.out.bed,
-        bams2_ch
-        )
-    versions = versions.mix(PLOT_COVERAGE_01.out.versions)
-    */
+    README()
+	
     runOnComplete(workflow);
     }
 	
 
     
-
-    /*
-	COMPILE_VERSIONS(versions.collect())
-       multiqc = multiqc.mix(COMPILE_VERSIONS.out.multiqc)
-
-    MULTIQC(multiqc.collect().map{[[id:"gtyper_sv"],it]})
-	*/
-	
-
-
-process GTYPER_DENOVO {
-    label "process_single"
-    tag "${meta.id?:""} ${vcf.name}"
-    afterScript "rm -rf TMP"
-    conda "${moduleDir}/../../../conda/bioinfo.01.yml"
-    input:
-		tuple val(meta1),path(fasta)
-		tuple val(meta2),path(fai)
-		tuple val(meta3),path(dict)
-        tuple val(meta4),path(pedigree)
-        tuple val(meta),path(vcf),path(vcfidx)
-    output:
-        tuple val(meta),path("*.vcf.gz"),path("*.vcf.gz.tbi"),emit:vcf
-    	path("versions.yml"),emit:versions
-  
-    script:
-        def prefix = task.ext.prefix?:meta.id + ".denovo"
-	"""
-	hostname 1>&2
-	mkdir -p TMP
-
-cat << __EOF__ > TMP/jeter.code
-
-private boolean isFiltered(final Genotype g) {
-	if(!g.isFiltered()) return false;
-	if(g.getFilters().equals("PASS")) return false;
-	return true;
- 	}
-
-private boolean acceptControl(final VariantContext vc,String sm) {
-        final Genotype g = vc.getGenotype(sm);
-        if(g!=null && g.hasAltAllele() ) return false;
-        return true;
-        }
-
-private boolean acceptTrio(final VariantContext vc,String cm,String fm,String mm) {
-    final Genotype c = vc.getGenotype(cm);
-    if(c==null) return false;
-    if(isFiltered(c)) return false;
-    final Genotype m = vc.getGenotype(mm);
-    final Genotype f = vc.getGenotype(fm);
-    // child must be HET
-    if(!c.hasAltAllele()) return false;
-    // keep de novo
-    if(f.hasAltAllele() || m.hasAltAllele()) return false;
-    if(isFiltered(f)) return false;
-    if(isFiltered(m)) return false;
-    return true;
-    }
-
-public Object apply(final VariantContext variant) {
-if(variant.isFiltered()) return false;
-final String svType = variant.getAttributeAsString("SVTYPE","");
-if(svType.equals("BND")) return false;
-__EOF__
-
-
-
-    # convert pedigree if no 6th column
-    awk '{S=\$6 ; if(NF==5 || S=="") { if(\$3!="0" && \$4!="0") {S="case";} else {S="control"} }  printf("%s\t%s\t%s\t%s\t%s\t%s\\n",\$1,\$2,\$3,\$4,\$5,S);}' "${pedigree}" > TMP/pedigree.tsv
-    
-
-    ## all other samples are controls
-	comm -13 \\
-			<(cut -f 2 TMP/pedigree.tsv  | sort | uniq) \\
-			<(bcftools query -l '${vcf}'| sort | uniq) |\\
-			awk '{printf("if(!acceptControl(variant,\\"%s\\")) return false;\\n",\$1);}' >> TMP/jeter.code
-
-awk -F '\t' '(\$6=="control" || \$6=="unaffected") {printf("if(!acceptControl(variant,\\"%s\\")) return false;\\n",\$2);}'  TMP/pedigree.tsv >> TMP/jeter.code
-
-awk -F '\t' '(\$6=="case" || \$6=="affected") {printf("if(acceptTrio(variant,\\"%s\\",\\"%s\\",\\"%s\\")) return true;\\n",\$2,\$3,\$4);}' TMP/pedigree.tsv  >> TMP/jeter.code
-
-cat << EOF >> TMP/jeter.code
-return false;
-}
-EOF
-
-    bcftools view "${vcf}"  |\\
-            jvarkit -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP vcffilterjdk --body -f TMP/jeter.code |\\
-            bcftools view -o TMP/jeter.vcf.gz -O z
-
-    bcftools index --threads ${task.cpus} -f -t TMP/jeter.vcf.gz
-
-
-    # GATK possibledenovo
-    awk -f "${moduleDir}/../../../modules/gatk/possibledenovo/pedigree4gatk.awk" "${pedigree}" > TMP/jeter.ped
-
-    gatk --java-options "-XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP" VariantAnnotator \\
-        -R "${fasta}" \\
-        --annotation PossibleDeNovo \\
-        --pedigree  TMP/jeter.ped \\
-        -V TMP/jeter.vcf.gz \\
-        -O TMP/jeter2.vcf.gz
-
-
-
-
-    mv  TMP/jeter2.vcf.gz "${prefix}.vcf.gz"
-    mv  TMP/jeter2.vcf.gz.tbi "${prefix}.vcf.gz.tbi"
-
-
-cat << EOF > versions.yml
-"${task.process}":
-	jvarkit: "\$(jvarkit --version)"
-	gatk: "\$((gatk --version 2> /dev/null  | paste -s -d ' ' ) || true)"
-EOF
-"""
-}
-
-
-
-
-
-
-process EXTRACT_DENOVO {
-    label "process_single"
-    tag "${meta.id?:""}"
-    afterScript "rm -rf TMP"
-    conda "${moduleDir}/../../../conda/bioinfo.01.yml"
-    input:
-	    tuple val(meta),path(vcf),path(vcfidx)
-    output:
-        tuple val(meta),path("*.bed"),emit:bed
-        path("versions.yml"),emit:versions
+process README {
+executor "local"
+output:
+    path("*.md")
 script:
-	def prefix = task.ext.prefix?:"\${MD5}.denovo"
 """
-mkdir -p TMP
+cat << '__EOF__' > README.md
 
-echo -e 'chrom\tstart\tend\ttitle' >> TMP/jeter.bed
+# graphtyper
 
-bcftools query -f '%CHROM\t%POS0\t%END\t%SVTYPE %hiConfDeNovo %loConfDeNovo\\n' "${vcf}" |\\
-    tr "," " " | tr -s " " |\\
-   sort -t '\t' -k1,1 -k2,2n  -k3,3n -T TMP --unique   >> TMP/jeter.bed
+variants of the initial vcf file are  re-genotyped using `graphtyper`.
 
-MD5=`cat TMP/jeter.bed | md5sum | cut -d ' ' -f1`
+graphtyper produces 3 variants with different model for one original variant (`AGGREGATED,COVERAGE,BREAKEND`).
 
-mv TMP/jeter.bed "${prefix}.bed"
+in the output directory, a VCF 'aggregated.vcf.gz' contains only the variants having `SVMODEL='AGGREGATED'`.
 
-cat << EOF > versions.yml
-"${task.process}":
-        gatk: "\$((gatk --version 2> /dev/null  | paste -s -d ' ' ) || true)"
-EOF
+- samplesheet `${params.samplesheet}`
+- vcf `${params.vcf}`
+- fasta `${params.fasta}`
+- initial variants can be split for parallelization using either:
+  - jvarkit vcfsplitnvariants: `${params.split_args}`
+  - jvarkit vcfcluster: `${params.cluster_args}`
+
+__EOF__
 """
 }
+

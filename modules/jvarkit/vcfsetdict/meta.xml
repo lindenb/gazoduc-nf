@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="JVARKIT_VCF_SET_DICTIONARY">
+<description>change the dictionary of a vcf file, rename or discard the contigs in the variants if needed.</description>
 <input>
 </input>
 <output>

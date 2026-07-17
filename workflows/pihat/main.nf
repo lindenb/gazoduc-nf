@@ -230,7 +230,7 @@ script:
 	def distance = task.ext.distance?:100
 	def contig = "${meta.contig}"
 	def prefix = task.ext.prefix?:"${meta.id}.${contig}"
-	def delta_AF = (task.ext.delta_AF?:0.4) as double // floriane fait à AF=0.01
+	def delta_AF = (task.ext.delta_AF?:0.4) as double // floriane fait avec AF=0.01
 	def min_af = task.ext.min_af?:(0.5 - delta_AF)
 	def max_af = task.ext.max_af?:(0.5 + delta_AF)
 	def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"

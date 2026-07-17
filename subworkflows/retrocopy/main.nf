@@ -32,10 +32,13 @@ include {SAMTOOLS_SAMPLES_01} from '../samtools/samtools.samples.01.nf'
 include {SAMTOOLS_DEPTH_PLOT_COVERAGE_01} from '../../modules/samtools/samtools.depth.plot.coverage.01.nf'
 include {GS_SIMPLE_01} from '../../modules/gs/gs.simple.01.nf'
 
-workflow VCF_RETROCOPY_01 {
+workflow VCF_RETROCOPY {
 	take:
-		meta	
-		genomeId
+		metadata	
+		fasta
+		fai
+		dict
+		gtf
 		vcf
 		bams
 	main:
@@ -188,53 +191,6 @@ touch "known.txt"
 """
 }
 
-process SCAN_RETROCOPY {
-tag "${contig} ${vcf}"
-afterScript "rm -rf TMP"
-memory "5g"
-input:
-	val(meta)
-	val(genomeId)
-	val(known)
-	tuple val(contig),val(vcf)
-output:
-	path("${contig}.bcf"),emit:vcf
-	path("version.xml"),emit:version
-script:
-	def genome = params.genomes[genomeId]
-	def reference = genome.fasta
-	def gtf = genome.gtf
-"""
-hostname 1>&2
-set -o pipefail
-${moduleLoad("bcftools jvarkit htslib")}
-
-mkdir TMP
-tabix "${gtf}" "${contig}" > TMP/jeter.gtf
-
-bcftools view -O z -o TMP/jeter.vcf.gz "${vcf}" "${contig}"
-bcftools index --tbi TMP/jeter.vcf.gz
-
-java  -Xmx${task.memory.giga}g  -Djava.io.tmpdir=TMP  -jar ${JVARKIT_DIST}/jvarkit.jar gtfretrocopy \
-		--gtf "TMP/jeter.gtf" \
-		--known "${known}" \
-		TMP/jeter.vcf.gz > TMP/jeter.vcf
-
-bcftools sort --max-mem "${task.memory.giga}G" -T tmp -o "${contig}.bcf" -O b TMP/jeter.vcf
-bcftools index "${contig}.bcf"
-
-###
-cat << EOF > version.xml
-<properties id="${task.process}">
-	<entry key="name">${task.process}</entry>
-	<entry key="description">scan vcf for retrogenes</entry>
-	<entry key="contig">${contig}</entry>
-	<entry key="versions">${getVersionCmd("jvarkit/jvarkit.jar bcftools tabix")}</entry>
-</properties>
-EOF
-
-"""
-}
 
 process JOIN_SAMPLE_BAM {
 executor "local"

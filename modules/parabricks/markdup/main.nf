@@ -51,8 +51,8 @@ pbrun markdup \\
     --ref ${fasta} \\
     --in-bam "${bam}" \\
     --out-bam  "TMP/${prefix}.bam" \\
-    ‑‑num‑worker‑threads ${task.cpus} \\
-    ‑‑out‑duplicate‑metrics ${prefix}.metrics \\
+    --num-worker-threads ${task.cpus} \\
+    --out-duplicate-metrics ${prefix}.metrics \\
     --tmp-dir TMP \\
     --logfile ${prefix}.hc.log \\
 

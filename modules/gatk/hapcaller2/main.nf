@@ -24,7 +24,7 @@ SOFTWARE.
 */
 /**
 
-inspired by Thimothée Chaumier's snakemake
+inspired by Thimothee Chaumier's snakemake
 
 */
 process HAPLOTYPECALLER {

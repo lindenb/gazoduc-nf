@@ -34,6 +34,10 @@
             <description>extra parameters for jvarkit/vcf4igv. eg: <code>--count '1,5,1,0,1,5,1,0'</code></description>
         </param>
 
+        <param name="with_retrocopy" type="boolean">
+            <description>try to find the retrocopies using a GTF file (experimental).</description>
+        </param>
+
 
         
 

@@ -277,12 +277,6 @@ touch TMP/variant_list.txt
 	rm TMP/jeter1.bcf
 	mv TMP/jeter2.vcf TMP/jeter1.vcf
 
-	## update VCF ID. Useful for plink stuff #########################################################
-	if ${with_setid} ; then
-		bcftools annotate --set-id ${id_format}  -O v -o TMP/jeter2.vcf TMP/jeter1.vcf
-		mv TMP/jeter2.vcf TMP/jeter1.vcf
-	fi
-
 	# force recalculation of AF/AC/AN #########################################################
 	bcftools  +fill-tags -O v -o TMP/jeter2.vcf TMP/jeter1.vcf -- -t  AN,AC,AF,AC_Hom,AC_Het,AC_Hemi,NS
 	countIt "filltags" TMP/jeter1.vcf TMP/jeter2.vcf
@@ -562,7 +556,6 @@ __EOF__
 			-a PASSOC,FASSOC,NASSOC,NOVELAL,NOVELGT -O v -o TMP/jeter2.vcf TMP/jeter1.vcf
 		mv TMP/jeter2.vcf TMP/jeter1.vcf
 
-
 	fi	
 
 	if ${rename_contigs}
@@ -573,14 +566,15 @@ __EOF__
 		mv TMP/jeter2.vcf TMP/jeter1.vcf
 	fi
 
-
+	## update VCF ID. Useful for plink stuff, AFTER rename contig if chromosome was renamed #########################################################
+	if ${with_setid} ; then
+		bcftools annotate --set-id ${id_format}  -O v -o TMP/jeter2.vcf TMP/jeter1.vcf
+		mv TMP/jeter2.vcf TMP/jeter1.vcf
+	fi
 
 
 bcftools sort -T TMP/sort --max-mem "${task.memory.giga}G" -O b -o "${prefix}.contig.bcf" TMP/jeter1.vcf
 bcftools index  "${prefix}.contig.bcf"
-
-
-
 
 countIt "final" TMP/jeter1.vcf "${prefix}.contig.bcf"
 gzip --best TMP/variant_list.txt

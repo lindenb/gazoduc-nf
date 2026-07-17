@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="GTF_RETROCOPY">
+<description>Scan for retrocopies in a SV VCF from the introns a GTF file</description>
+<input>
+    <tuple>
+        <val name="meta1"/>
+        <path name="gtf"/>
+    </tuple>
+    <tuple>
+        <val name="meta2"/>
+        <path name="known"/>
+    </tuple>
+    <tuple>
+        <val name="meta"/>
+        <path name="vcf"/>
+        <path name="tbi"/>
+    </tuple>
+</input>
+<output>
+    <tuple name="vcf">
+        <val name="meta"/>
+        <path pattern="*.vcf.gz"/>
+        <path pattern="*.vcf.gz.tbi"/>
+    </tuple>
+     <path name="versions" pattern="versions.yml"/>
+</output>
+<tools>
+    <tool name="jvarkit"/>
+    <tool name="bcftools"/>
+</tools>
+</process>

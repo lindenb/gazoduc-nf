@@ -75,7 +75,7 @@ script:
 	
 	if(		!args1.contains("--by-length") && 
 			!args1.contains("--by-part") &&
-			!args1.contains("--by-size")) throw new IllegalArgumentException("${task.process} base task.args1  requires by-xxx ùmethod ");
+			!args1.contains("--by-size")) exit(-1,"${task.process} base task.args1  requires by-xxx method ");
 	
 	def need_prefix = (R2?true:false) && 
 			!args1.contains("--by-length-prefix") && 

@@ -6,5 +6,11 @@
         <param name="split_args" type="string">
             <description>argument for jvarkit vcfsplitnvariants or use --cluster_args</description>
         </param>
+
+        <param name="gtyper_cpus" type="int">
+            <description>number of cpus for graphtyper</description>
+        </param>
+
+
     </params>
 </schema>
