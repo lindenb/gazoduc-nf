@@ -1,10 +1,15 @@
 BASH=/bin/bash
-.PHONY:test tests clean doc schema readme_proc schema2
+.PHONY:test tests clean doc schema readme_proc schema2 lint all
 %.md: %.xml
+
+all: lint
 
 tests: test
 test:
 	cd tests && $(MAKE)
+
+lint:
+	nextflow lint .
 
 schema: src/xsl/metadata2json.xslt
 	find ./workflows -type f -name "nextflow_schema.xml" |\
