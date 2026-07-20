@@ -46,7 +46,7 @@ mkdir -p TMP
 
 bcftools query ${args1} -f '%CHROM\t%POS0\t%END\\n' "${vcf}" |\\
 	LC_ALL=C sort --buffer-size=${task.memory.mega}M -T TMP -t '\t' -k1,1 -k2,2n |\\
-    bedtools merge > TMP/jeter.bed
+    bedtools merge ${args2} > TMP/jeter.bed
 
 
 if test -s TMP/jeter.bed

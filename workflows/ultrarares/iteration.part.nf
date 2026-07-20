@@ -57,8 +57,8 @@ take:
 	bed_in
 	bam_files
 main:
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
 
 	ANY_ITER_GATK_BAM2VCF_MAKE(
 		fasta,
@@ -71,7 +71,7 @@ main:
 			.map{meta1,hts_files,_meta2,bed->[meta1.plus(id:bed.baseName),hts_files,bed]}
 		)
 	versions = versions.mix(ANY_ITER_GATK_BAM2VCF_MAKE.out.versions)
-	vcfs = ANY_ITER_GATK_BAM2VCF_MAKE.out.vcf.map{meta,vcf,tbi,bed->[meta,vcf]}
+	vcfs = ANY_ITER_GATK_BAM2VCF_MAKE.out.vcf.map{meta,vcf,_tbi,_bed->[meta,vcf]}
 
         if(metadata.with_norm==null || parseBoolean(metadata.with_norm)) {
 		BCFTOOLS_NORM(
@@ -155,6 +155,8 @@ main:
 		)
 	versions = versions.mix(BCFTOOLS_CONCAT.out.versions)
 
+	/** LAST iteration doesnt need this */
+	if(metadata.with_bed==true) {
 	VCF_TO_BED(
 		BCFTOOLS_CONCAT.out.vcf.map{meta,vcf,_tbi->[meta,vcf]}
 		)
@@ -173,7 +175,7 @@ main:
 
 	cluster_ch = BED_CLUSTER.out.bed
 		.map{_meta,bed->bed}
-		.map{v->v instanceof List?v:[v]}
+		.map{v->(v instanceof List)?v:[v]}
 		.flatMap()
 		.map{bed->[[id:bed.baseName],bed]}
 	
@@ -187,11 +189,16 @@ main:
 		BEDTOOLS_SLOP.out.bed
 		)
 	versions = versions.mix(BEDTOOLS_MERGE2.out.versions)
-
+	bed_out =  BEDTOOLS_MERGE2.out.bed
+	}
+	else
+	{
+	bed_out  = channel.empty()
+	}
 emit:
     versions
 	multiqc
-	bed = BEDTOOLS_MERGE2.out.bed
+	bed = bed_out
 	vcf = BCFTOOLS_CONCAT.out.vcf
 }
 
@@ -206,7 +213,6 @@ output:
 	path("version.xml"),emit:version
 script:
 """
-${moduleLoad("openjdk/11.0.8")}
 mkdir -p TMP
 
 cat << __EOF__ > Minikit.java
@@ -624,7 +630,6 @@ script:
 	def reference = params.genomes[genomeId].fasta
 """
 hostname 1>&2
-${moduleLoad("openjdk/11.0.8 bcftools")}
 
 mkdir -p TMP
 bcftools view -O z -o TMP/input.vcf.gz "${vcf.toRealPath()}" 

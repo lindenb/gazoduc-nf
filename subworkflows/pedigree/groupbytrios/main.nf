@@ -24,14 +24,14 @@ SOFTWARE.
 */
 include { isBlank     } from '../../../modules/utils/functions.nf'
 
-List mapper(String id,List row){
+def mapper(def id,def row){
     def L2=[];
     L2.add(row[0].plus(batch:id));
     L2.addAll(row.subList(1,row.size()));
     return L2;
     }
 
-List groupBy(List L0) {
+def groupBy(def L0) {
     def id2data = [:];
     def used = [:];
     L0.each{item->{
@@ -98,21 +98,21 @@ List groupBy(List L0) {
         L.add(item);
         }}
 
-    if(L.size()!=L0.size()) throw new IllegalStateException("GROUP_BY_TRIOS L.size()=${L.size()}!=L0.size()=${L0.size()}");
+    if(L.size()!=L0.size()) exit(-1,"GROUP_BY_TRIOS L.size()=${L.size()}!=L0.size()=${L0.size()}");
     return L;
     }
 
 /** append meta.batch if it doesn't exists to trios */
 workflow GROUP_BY_TRIOS {
     take:
-        workflow_meta
+        _workflow_meta
         rows //[meta,any...] , first element must be a meta containing sample id/father/mother
     main:
         versions = channel.empty()
         ch1 =  rows
-                .map{
-                        if(!(it instanceof List)) throw new IllegalStateException("GROUP_BY_TRIOS: input should be a list");
-                        return it;
+                .map{t->
+                        if(!(t instanceof List)) throw new IllegalStateException("GROUP_BY_TRIOS: input should be a list");
+                        return t;
                 }
 		.branch{v->
 	            	sporadic : isBlank(v[0].id) || !isBlank(v[0].batch)
@@ -121,7 +121,7 @@ workflow GROUP_BY_TRIOS {
 
         ch2 = ch1.family
             .collect(flat:false)
-            .flatMap{groupBy(it)}
+            .flatMap{t->groupBy(t)}
 
     emit:
         versions

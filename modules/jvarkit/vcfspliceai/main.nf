@@ -36,7 +36,6 @@ process JVARKIT_VCFSPLICEAI {
 		tuple val(meta ),path("*.vcf.gz"),emit:vcf
 		path("versions.yml"),emit:versions
 	script:
-		def size  = task.ext.size?:10
 		def args1 = task.ext.args1?:""
 		def args2 = task.ext.args2?:""
 		def args3 = task.ext.args3?:""

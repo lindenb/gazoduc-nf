@@ -63,7 +63,7 @@ main:
 
         if(!parseBoolean(metadata.require_index))
             {
-            gff3_out = gff3_out.map{meta,gff3,tbi->[meta,gff3]}
+            gff3_out = gff3_out.map{meta,gff3,_tbi->[meta,gff3]}
             }
         }
     else
@@ -78,13 +78,13 @@ main:
                 metadata.path.endsWith(".gff3.gz") ||
                 ( metadata.path.endsWith(".tbi")  &&  htslibSplitIndex(metadata.path).size()==2) 
                 ) {
-                ch1 = channel.of(metadata.path).map{[gff3:it]}
+                ch1 = channel.of(metadata.path).map{t->[gff3:t]}
                 }
         else if(metadata.path.endsWith(".list") || metadata.path.endsWith(".txt")) {
                 ch1 = channel.fromPath(metadata.path)
                     .splitText()
-                    .map{it.trim()}
-                    .filter{!isBlank(it)}
+                    .map{t->t.trim()}
+                    .filter{t->!isBlank(t)}
                 }
         else if(metadata.path.endsWith(".json")) {
                 ch1 = channel.fromPath(metadata.path)
@@ -106,58 +106,54 @@ main:
 
 
         // use samtools ##idx## system to split gff3 and index 
-        ch1 = ch1.map{
-            if(!isBlank(it.tbi)) return it;
-            def a =  htslibSplitIndex(it.gff3);
+        ch1 = ch1.map{t->
+            if(!isBlank(t.tbi)) return t;
+            def a =  htslibSplitIndex(t.gff3);
             if(a.size()==2) {
-                 return it.plus([gff3:a[0],tbi:a[1]]);
+                 return t.plus([gff3:a[0],tbi:a[1]]);
                 }
-            return it;
+            return t;
             }
 
 
-        ch1 = ch1.map{assertKeyExistsAndNotEmpty(it,"gff3")}
-                .map{assertKeyMatchRegex(it,"gff3",".*\\.(gff|gff3|gff\\.gz|gff3\\.gz)")}
+        ch1 = ch1.map{t->assertKeyExistsAndNotEmpty(t,"gff3")}
+                .map{t->assertKeyMatchRegex(t,"gff3",".*\\.(gff|gff3|gff\\.gz|gff3\\.gz)")}
 
        
   
 
         if(parseBoolean(metadata.require_index?:true)) {
             ch1 = ch1
-                .map{
-                    if(!it.gff3.endsWith(".gz")) throw new IllegalArgumentException("gff3 fmust have suffix .gz: ${it}");
-                    return it;
+                .map{t->
+                    if(!t.gff3.endsWith(".gz")) throw new IllegalArgumentException("gff3 fmust have suffix .gz: ${t}");
+                    return t;
                     }
-                .map{
-                    if(isBlank(it.tbi)) {
-                        return it.plus(tbi: it.gff3+".tbi");
+                .map{t->
+                    if(isBlank(t.tbi)) {
+                        return t.plus(tbi: t.gff3+".tbi");
                         }
-                    return it;
+                    return t;
                     }
             }    
         
         ch1.count()
-            .filter{it!=1}
-            .map{
-                def msg = "Expected only one GFF for --${metadata.arg_name?:"gff3"} but got N=${it}.";
-                log.error(msg);
-                throw new IllegalArgumentException(msg);
-                }
+            .filter{t->t!=1}
+            .subscribe{t->exit(-1,"Expected only one GFF for --${metadata.arg_name?:"gff3"} but got N=${t}.")}
       
 
         if(parseBoolean(metadata.require_index?:true)) {
-            gff3_out = ch1.map{[
-                it.plus([id: removeCommonSuffixes(file(it.gff3).name)]).findAll{k,v->!k.matches("(gff3|tbi)")},
-                file(it.gff3),
-                file(it.tbi)
+            gff3_out = ch1.map{t->[
+                t.plus([id: removeCommonSuffixes(file(t.gff3).name)]).findAll{k,_v->!k.matches("(gff3|tbi)")},
+                file(t.gff3),
+                file(t.tbi)
                 ]}
             otherwise_ch = channel.of([[id:"no_gff3"],[],[]])
             }
         else
             {
-            gff3_out = ch1.map{[
-                it.plus([id: removeCommonSuffixes(file(it.gff3).name)]).findAll{k,v->!k.matches("(gff3|tbi)")},
-                file(it.gff3)
+            gff3_out = ch1.map{t->[
+                t.plus([id: removeCommonSuffixes(file(t.gff3).name)]).findAll{k,_v->!k.matches("(gff3|tbi)")},
+                file(t.gff3)
                 ]}
             otherwise_ch = channel.of([[id:"no_gff3"],[]])
             }

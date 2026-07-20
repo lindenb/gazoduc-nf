@@ -44,7 +44,7 @@ script:
 	def jvm = "-Xmx${task.memory.giga}g -XX:-UsePerfData  -DGATK_STACKTRACE_ON_USER_EXCEPTION=true"
     def n_parallel_jobs = task.cpus
     def memory_giga_per_hc =  java.lang.Math.max((1 as int),((task.memory.giga/n_parallel_jobs) as int))
-	def batch_size = task.ext.batch_size?:100
+	// def batch_size = task.ext.batch_size?:100
 	def args2 = task.ext.args2?:""
 """
 hostname 1>&2

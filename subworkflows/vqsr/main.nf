@@ -34,7 +34,7 @@ include { BCFTOOLS_INDEX                     } from '../../modules/bcftools/inde
 include { JVARKIT_VCF_TO_INTERVALS           } from '../../modules/jvarkit/vcf2intervals'
 include { LINUX_SPLIT as LINUX_SPLIT_FOR_BED } from '../../modules/utils/linuxsplit'
 include { BCFTOOLS_VIEW as  BCF_TO_VCF       } from '../../modules/bcftools/view'
-include { BCFTOOLS_CONCAT_NAIVE              } from '../../modules/bcftools/concat.naive'
+include { BCFTOOLS_CONCAT_NAIVE  as  CONCAT_NAIVE} from '../../modules/bcftools/concat.naive'
 workflow VQSR {
     take:
         metadata
@@ -56,23 +56,23 @@ workflow VQSR {
 		versions = versions.mix(BCF_TO_VCF.out.versions)
 
 		/** if multiple vcf in input, concat all */
-		BCFTOOLS_CONCAT_NAIVE(
+		CONCAT_NAIVE(
        			 BCF_TO_VCF.out.vcf
 				 	.mix(BCF_TO_VCF.out.tbi)
 					.map{_meta,f->f}
 					.collect()
 					.map{files->[metadata,files.sort()]}
             	)
-        versions = versions.mix(BCFTOOLS_CONCAT_NAIVE.out.versions)
+        versions = versions.mix(CONCAT_NAIVE.out.versions)
 
         GUESS_PARAMETERS(
-			BCFTOOLS_CONCAT_NAIVE.out.vcf.combine(channel.of("snps","indels"))
+			CONCAT_NAIVE.out.vcf.combine(channel.of("snps","indels"))
 				.map{meta,vcf,idx,t->[meta.plus(type:t),vcf,idx]}
 			)
 		versions = versions.mix(GUESS_PARAMETERS.out.versions)
 
 		/** transfert meta2.type to meta */
-		ch1 = BCFTOOLS_CONCAT_NAIVE.out.vcf
+		ch1 = CONCAT_NAIVE.out.vcf
 			.combine(GUESS_PARAMETERS.out.arguments)
 			.filter{meta,_vcf,_tbi,meta2,_args->meta.id==meta2.id} //paranoid
 			.multiMap{meta,vcf,tbi,meta2,args->

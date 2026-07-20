@@ -36,7 +36,6 @@ include {ULTRA_RARES_ITERATION as ITER_1000        } from './iteration.part.nf'
 include {ULTRA_RARES_ITERATION as ITER_ALL         } from './iteration.part.nf'
 /*include {ULTRA_RARES_ITERATION as ITER_SECOND      } from './iteration.part.nf'
 include {ULTRA_RARES_ITERATION as ITER_THIRD       } from './iteration.part.nf'*/
-include { UNMAPPED                                 } from '../../subworkflows/unmapped'
 include { runOnComplete;dumpParams                 } from '../../modules/utils/functions.nf'
 include { isBlank                                  } from '../../modules/utils/functions.nf'
 include { parseBoolean                             } from '../../modules/utils/functions.nf'
@@ -87,7 +86,7 @@ List fractionate(List Lsrc,int count) {
 				}
 			}
 		// sort using biggest files first, exomes at the end
-		Collections.sort(L0,(A,B)->Long.compare(B[1].size(),A[1].size()))
+		L0 = L0.sort{A,B->B[1].size() <=> A[1].size()}
 		while((L.size()< count || count< 0) && !L0.isEmpty()) {
 			L.add(L0.remove(0));
 			}
@@ -167,7 +166,7 @@ workflow {
 		.flatMap{_meta,_bam,_bai,fasta,fai,dict->[fasta,fai,dict]}
 		.map{f->[f.name,f]}
 		.groupTuple()
-		.map{name,files->files.sort()[0]}
+		.map{_name,files->files.sort()[0]}
 		.collect()
 		.map{htsfiles->[[id:"all_references"],htsfiles.sort()]}
 
@@ -211,7 +210,7 @@ workflow {
 
 		GTF_TO_EXOME(
 			PREPARE_ONE_REFERENCE.out.fai,
-			GTF_INPUT.out.gtf.map{meta,gtf,tbi->[meta,gtf]}
+			GTF_INPUT.out.gtf.map{meta,gtf,_tbi->[meta,gtf]}
 			)
 		versions = versions.mix(GTF_TO_EXOME.out.versions)
 
@@ -223,10 +222,10 @@ workflow {
 		BEDTOOLS_INTERSECT(
 			PREPARE_ONE_REFERENCE.out.fai,
 			 channel.of(params.bed)
-			 	.map{bed->file(bed)}
-				.map{bed->[[id:bed.baseName],bed]}
+			 	.map{bedf->file(bedf)}
+				.map{bedf->[[id:bedf.baseName],bedf]}
 				.combine(PREPARE_ONE_REFERENCE.out.scatter_bed)
-				.map{meta1,bed1,meta2,bed2->[meta1,bed1,bed2]}
+				.map{meta1,bed1,_meta2,bed2->[meta1,bed1,bed2]}
 			)
 		versions = versions.mix(BEDTOOLS_INTERSECT.out.versions)
 		bed = BEDTOOLS_INTERSECT.out.bed
@@ -282,10 +281,10 @@ workflow {
 		)
 	versions = versions.mix(BED_CLUSTER.out.versions)
 	bed = BED_CLUSTER.out.bed
-		.map{_meta,bed->bed}
+		.map{_meta,bedf->bedf}
 		.map{f->(f instanceof List)?f:[f]}
 		.flatMap()
-		.map{bed->[[id:bed.baseName],bed]}
+		.map{bedf->[[id:bedf.baseName],bedf]}
 	
 
 	bams_list10   = META_TO_BAMS.out.bams
@@ -385,7 +384,8 @@ workflow {
 				params.local_alphamissense!=null && 
 				(params.alphamissense_treshold as double) > 0.0
 				),
-		with_phyloPBigWig : (parseBoolean(params.with_phyloPBigWig) &&  params.local_phyloPBigWig!=null )
+		with_phyloPBigWig : (parseBoolean(params.with_phyloPBigWig) &&  params.local_phyloPBigWig!=null ),
+		with_bed: true
 		]
 	
 	pedigree_ch = META_TO_PED.out.pedigree_gatk.first()
@@ -516,7 +516,7 @@ workflow {
 		}
 
 	ITER_ALL(
-		metadata.plus([id:"list_all"]).plus(other_params),
+		metadata.plus([id:"list_all"]).plus(other_params).plus([with_bed:false]),
 		PREPARE_ONE_REFERENCE.out.fasta,
 		PREPARE_ONE_REFERENCE.out.fai,
 		PREPARE_ONE_REFERENCE.out.dict,
@@ -550,6 +550,7 @@ workflow {
 		versions = versions.mix(VCF_FOR_IGV.out.versions)
 		}
 
+	if(parseBoolean(params.with_vcf2table)) {
 	VCF_TO_HTML(
 		META_TO_PED.out.pedigree,
 		JVARKIT_FILTER_LOWQUAL.out.vcf
@@ -560,8 +561,9 @@ workflow {
 		JVARKIT_FILTER_LOWQUAL.out.vcf
 		)
 	versions = versions.mix(VCF_TO_TXT.out.versions)
+	}
 
-
+	
 	DOWNLOAD_CYTOBAND(PREPARE_ONE_REFERENCE.out.dict)
 	versions = versions.mix(DOWNLOAD_CYTOBAND.out.versions)
 	DOWNLOAD_REFGENE(PREPARE_ONE_REFERENCE.out.dict)
@@ -581,11 +583,13 @@ workflow {
 		)
 	versions = versions.mix(GROUP_BY_GENE.out.versions)
 
+	/** igv report is broken for now */
+	if(parseBoolean(params.with_igv_report)) {
 	BCFTOOLS_QUERY(BCFTOOLS_INDEX2.out.vcf.map{meta,vcf,_tbi->[meta,vcf]})
 	versions = versions.mix(BCFTOOLS_QUERY.out.versions)
 
 	ch1 = BCFTOOLS_QUERY.out.output
-		.map{meta,f->f}
+		.map{_meta,f->f}
 		.splitCsv(header:false,sep:'\t')
 		.map{v->[
 			id : String.join("_",v[0],v[1],v[2],v[3]),
@@ -611,7 +615,7 @@ workflow {
 		ch1
 		)
 	versions = versions.mix(IGV_REPORT.out.versions)
-
+	}
 
 	README(
 		metadata,

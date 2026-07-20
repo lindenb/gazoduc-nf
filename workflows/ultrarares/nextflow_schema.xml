@@ -6,6 +6,13 @@
       <param name="fasta" type="path">
       </param>
 
+	<param name="with_vcf2table" type="boolean">
+		<description>apply jvarkit/vcf2table</description>
+	</param>
+	<param name="with_igv_report" type="boolean">
+		<description>make igv report</description>
+	</param>
+
      <param name="gnomad_af_population" type="string">
         <description>AF population observed for jvarkit vcfgnomad</description>
         <default>AF_nfe</default>

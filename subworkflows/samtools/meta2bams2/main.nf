@@ -34,26 +34,26 @@ include {GROUP_BY_TRIOS                      } from '../../../subworkflows/pedig
 workflow META_TO_BAMS {
 take:
 	metadata
-    fasta // [meta,fasta] MAIN REFERENCE FASTA
-    fai   // [meta,fai  ] MAIN REFERENCE FAI
-    dict  // [meta,dict  ] MAIN REFERENCE DICT
+    fasta_ch // [meta,fasta] MAIN REFERENCE FASTA
+    fai_ch   // [meta,fai  ] MAIN REFERENCE FAI
+    dict_ch  // [meta,dict  ] MAIN REFERENCE DICT
 	metas
 main:
 	versions = channel.empty()
 
     //first create a [META,BAM,BAI]
     bams = metas
-        .map{assertKeyMatchRegex(it,"bam","^\\S+\\.(bam|cram)\$")}
-        .map{
-            if(!isBlank(it.bai)) return it;
-            if(it.bam.endsWith(".cram")) return it.plus(bai : it.bam+".crai");
-            return it.plus(bai:it.bam+".bai");
+        .map{t->assertKeyMatchRegex(t,"bam","^\\S+\\.(bam|cram)\$")}
+        .map{t->
+            if(!isBlank(t.bai)) return t;
+            if(t.bam.endsWith(".cram")) return t.plus(bai : t.bam+".crai");
+            return t.plus(bai:t.bam+".bai");
         	}
-		.map{assertKeyMatchRegex(it,"bai","^\\S+\\.(bai|crai)\$")}
-    	.map{[
-            it.findAll{k,v->!k.matches("(bam|bai)")},
-            file(it.bam),
-            file(it.bai)
+		.map{t->assertKeyMatchRegex(t,"bai","^\\S+\\.(bai|crai)\$")}
+    	.map{t->[
+            t.findAll{k,_v->!k.matches("(bam|bai)")},
+            file(t.bam),
+            file(t.bai)
             ]}
 
     // find those having a defined FASTA
@@ -63,9 +63,9 @@ main:
         }
 
     // main ref linearized
-    main_ref_ch = fasta
-        .combine(fai)
-        .combine(dict)
+    main_ref_ch = fasta_ch
+        .combine(fai_ch)
+        .combine(dict_ch)
         .map{meta1,fasta,_meta2,fai,_meta3,dict->[meta1,fasta,fai,dict]}
         .first()
 
@@ -88,7 +88,7 @@ main:
             if(parent==null) exit(-1,"cannot get parent of fasta ${fasta}");
             def dict= fasta.getParent().resolve(fasta.getBaseName()+".dict");
             return [
-                meta.findAll{k,v->!k.matches("(fasta|fai|dict)")},
+                meta.findAll{k,_v->!k.matches("(fasta|fai|dict)")},
                 bam,
                 bai,
                 fasta,
@@ -109,29 +109,29 @@ main:
     
     SAMTOOLS_SAMPLES(
         main_ref_ch
-            .flatMap{meta,fasta,fai,dict->[fasta,fai]}
+            .flatMap{_meta,fasta,fai,_dict->[fasta,fai]}
             .collect()
-            .map{[[id:"ref"],it.sort()]},
+            .map{t->[[id:"ref"],t.sort()]},
         ch2.no_sample
-            .map{meta,bam,bai,fasta,fai,dict->bam}
+            .map{_meta,bam,_bai,_fasta,_fai,_dict->bam}
             .collect()
-            .map{[[id:"bams"],it.sort()]}
+            .map{t->[[id:"bams"],t.sort()]}
         )
     
     versions = versions.mix(SAMTOOLS_SAMPLES.out.versions)
 
         
     ch3 = SAMTOOLS_SAMPLES.out.samplesheet
-        .map{it[1]}
+        .map{t->t[1]}
         .splitCsv(sep:'\t',header:false)
-        .map{if(isBlank(it[0])) exit(-1,"No sample name for ${it}"); return it;}
+        .map{t->if(isBlank(t[0])) exit(-1,"No sample name for ${t}"); return t;}
         .map{row->[file(row[1]).toRealPath().toString(),[sample:row[0]]]}
     
 
     fixed_sample_ch= ch2.no_sample
         .map{meta,bam,bai,fasta,fai,dict->[bam.toRealPath().toString(),meta,bam,bai,fasta,fai,dict]}
         .join(ch3, failOnDuplicate:true, failOnMismatch:true)
-        .map{bam_path,meta1,bam,bai,fasta,fai,dict,meta2->[meta2.plus(meta1),bam,bai,fasta,fai,dict]}
+        .map{_bam_path,meta1,bam,bai,fasta,fai,dict,meta2->[meta2.plus(meta1),bam,bai,fasta,fai,dict]}
         
         
     // merge fixed sample, append meta.id and fasta_id
@@ -156,8 +156,8 @@ main:
 
 
     if(metadata.with_test_unique_id==null || metadata.with_test_unique_id==true) {
-        bams_out.map{it->it[0].id}.unique().count().
-            combine(bams_out.map{it->it[0].id}.count())
+        bams_out.map{t->t[0].id}.unique().count()
+            .combine(bams_out.map{t->t[0].id}.count())
             .filter{c1,c2->c1!=c2}
             .subscribe{_r->exit(-1,"input contains same duplicate samples");}
         }
@@ -169,22 +169,22 @@ main:
         }
 
     all_references =  bams_out
-        .flatMap{meta,bam,bai,fasta,fai,dict->[fasta,fai,dict]}
-        .mix(fasta.map{it[1]})
-        .mix(fai.map{it[1]})
-        .mix(dict.map{it[1]})
+        .flatMap{_meta,_bam,_bai,fasta,fai,dict->[fasta,fai,dict]}
+        .mix(fasta_ch.map{t->t[1]})
+        .mix(fai_ch.map{t->t[1]})
+        .mix(dict_ch.map{t->t[1]})
         .filter{fn->fn.exists()} // when running in stub mode...
         .map{fn->[fn.name,fn.toRealPath()]} // group files by names. prevent file collisiton; FAI might have same name because PREPARE_ONE_REFERENCE.out.fai
 	.groupTuple()
-	.map{
-		def L0 = it[1].collect{f->f.toRealPath().toString()}.unique()
+	.map{t->
+		def L0 = t[1].collect{f->f.toRealPath().toString()}.unique()
 		if(L0.size()!=1) exit(-1,"META2BAMS2: your using several FASTA/FAI/DICT sequences with the same name: ${L0.join(" ")}.");
-		return it;
+		return t;
 		}
-        .map{name,fns->fns.sort()[0]}
+        .map{_name,fns->fns.sort()[0]}
         .unique()
         .collect()
-        .map{[metadata,it]} 
+        .map{t->[metadata,t.sort()]} 
 
 emit:
 	versions
