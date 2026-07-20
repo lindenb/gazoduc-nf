@@ -44,7 +44,7 @@ script:
     verify(!isBlank(ucsc_name),"ucsc_name is blank")
     
     def assembly = task.ext.assembly?:"";
-    def accessions  = task.ext.accessions?:""
+    //def accessions  = task.ext.accessions?:""
 
     if(isBlank(assembly)) {
      if(ucsc_name=="hg19") {
@@ -116,6 +116,6 @@ END_VERSIONS
 stub:
     def prefix = task.ext.prefix?:"${meta.id}.vep"
 """
-touch versions.yml ${meta.id}.vcf.gz
+touch versions.yml ${prefix}.vcf.gz
 """
 }

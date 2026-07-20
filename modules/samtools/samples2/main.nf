@@ -35,7 +35,7 @@ output:
     path("versions.yml"),emit:versions
 script:
     def args1 = task.ext.args1?:""
-    def prefix = task.ext.prefix?:"${meta.id}"
+    def prefix = task.ext.prefix?:"${meta.id}.samples"
 """
 mkdir -p TMP
 
@@ -107,7 +107,7 @@ write.csv(final, "merged_output.csv", row.names = FALSE)
 EOF
 
 
-mv TMP/samplesheet2.tsv ./
+mv TMP/samplesheet2.tsv "${prefix}.samplesheet.tsv"
 
 cat << END_VERSIONS > versions.yml
 "${task.process}":
@@ -116,8 +116,9 @@ END_VERSIONS
 """
 
 stub:
+    def prefix = task.ext.prefix?:"${meta.id}.samples"
 """
-find \${PWD}/BAMS/ -name "*am" | sort -V | awk '{printf("S%d\t%s\t%s\\n",NR,\$0,"${params.fasta?:"."}");}'  > samplesheet.tsv
+find \${PWD}/BAMS/ -name "*am" | sort -V | awk '{printf("S%d\t%s\t%s\\n",NR,\$0,"${params.fasta?:"."}");}'  > "${prefix}.samplesheet.tsv"
 touch versions.yml
 """
 }

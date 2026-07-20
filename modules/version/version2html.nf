@@ -144,6 +144,7 @@ rm jeter.xsl
 """
 
 stub:
+	def prefix =params.prefix?:""
 """
 touch "${prefix}version.html"
 """
