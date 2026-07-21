@@ -4,7 +4,7 @@ before_script:
   - env | grep -i PROXY
   - apt-get update -y
   - apt-get install -y make wget git curl samtools bcftools tabix bedtools python3 bzip2 unzip zip bwa file xsltproc libxml2-dev m4
-  - (mkdir -p bin && cd bin && curl -s https://get.nextflow.io | bash && chmod +x nextflow)
+  - (mkdir -p bin && cd bin && ( (curl -s https://get.nextflow.io | bash) || (wget --no-check-certificate -O - https://get.nextflow.io | bash) ) && chmod +x nextflow)
   - export PATH="${PWD}/bin:${PATH}"
   - nextflow info
   - (mkdir -p bin && cd bin && curl -fsSL https://get.nf-test.com | bash && chmod +x nf-test)
