@@ -22,6 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
+
 process BED_STATS {
 	label "process_single"
 	tag "${meta.id?:""} "
@@ -35,7 +37,7 @@ process BED_STATS {
 	script:
 		def args1 = task.ext.args1?:""
         def jvm =  task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP  -XX:-UsePerfData"
-        def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"// TODO update when conda released
+        def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()}"
 	//def prefix = task.ext.prefix?:"${meta.id}"
  """
     hostname 1>&2

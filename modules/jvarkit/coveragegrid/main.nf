@@ -23,6 +23,7 @@ SOFTWARE.
 
 */
 
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process COVERAGE_GRID {
 	label "process_single"
@@ -49,7 +50,7 @@ process COVERAGE_GRID {
 		def dimension = task.ext.dimension?:"1618x1000"
 		def prefix = task.ext.prefix?:"${meta.id}.covgrid"
         def jvm =  task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP  -XX:-UsePerfData"
-        def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"// TODO update when conda released
+        def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()}"// TODO update when conda released
 	"""
 	mkdir -p TMP
 	if ${samplesheet?true:false}

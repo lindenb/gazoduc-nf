@@ -31,6 +31,8 @@ SOFTWARE.
  * @param vcf the VCF
  *
  */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
+
 process JVARKIT_VCF_FLATTEN {
 	label "process_single"
 	conda "${moduleDir}/../../../conda/bioinfo.01.yml"
@@ -47,7 +49,7 @@ process JVARKIT_VCF_FLATTEN {
         def args3 = task.ext.args3?:""
         def prefix = task.ext.prefix?:"${meta.id}.flatten"
         def jvm = task.ext.jvm?:" -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP "
-        def jvarkit = task.ext.jvarkit?:"java ${jvm}-jar \${HOME}/jvarkit.jar"
+        def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()}"
 	"""
 	hostname 1>&2
 	set -o pipefail

@@ -23,6 +23,7 @@ SOFTWARE.
 
 */
 
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process SPLIT_N_VARIANTS {
 label "process_single"
@@ -45,7 +46,7 @@ script:
 	def prefix = task.ext.prefix?:"${meta.id}.split${optional_bed?".${meta1.id}":""}"
 	def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g  -XX:-UsePerfData  -Djava.io.tmpdir=TMP"
 	def awk_expr = task.ext.awk_expr?:"(1==1)"
-	def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"
+	def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()}"
 """
 hostname 1>&2
 mkdir -p TMP/OUT

@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process JVARKIT_BAM_RENAME_CONTIGS{
 label "process_short"
@@ -52,7 +53,7 @@ script:
 
 	if ${has_bed} 
 	then
-		jvarkit ${jvm} bedrenamechr \\
+		java ${jvm} -jar ${jvarkitJar()} bedrenamechr \\
 					-R ${fasta} -c 1 --convert SKIP  ${optional_bed}  |\\
 				cut -f1,2,3 |\\
 				bedtools slop -i -  -g "${fai}" -b ${slop} |\\

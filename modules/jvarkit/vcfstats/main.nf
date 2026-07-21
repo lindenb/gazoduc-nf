@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process JVARKIT_VCFSTATS {
 	label "process_single"
@@ -41,7 +42,7 @@ process JVARKIT_VCFSTATS {
         def args3 = task.ext.args3?:""
         //def prefix  = task.ext.prefix?:"${meta.id}.stats"
 		def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
-		def jvarkit = "java  ${jvm} -jar \${HOME}/jvarkit.jar" //todo fix me conda
+		def jvarkit = "java  ${jvm} -jar ${jvarkitJar()}" //todo fix me conda
 	"""
 	hostname 1>&2
     mkdir -p TMP/OUT

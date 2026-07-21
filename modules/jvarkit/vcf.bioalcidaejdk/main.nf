@@ -22,8 +22,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include {isBlank          } from '../../../modules/utils/functions.nf'
-include {verify           } from '../../../modules/utils/functions.nf'
+include { isBlank          } from '../../../modules/utils/functions.nf'
+include { verify           } from '../../../modules/utils/functions.nf'
+include { jvarkitJar       } from '../../../modules/utils/functions.nf'
 
 process VCF_BIOALCIDAEJDK{
 label "process_single"
@@ -49,7 +50,7 @@ script:
     def args2 = task.ext.args2?:""
     def cmd = task.ext.cmd?:"cat"
 	def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
-    def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"
+    def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()}"
 """
 
 mkdir -p TMP

@@ -22,6 +22,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
+
 process FIND_GVCF_BLOCKS {
 	label "process_single"
 	label "array100"
@@ -52,7 +55,7 @@ process FIND_GVCF_BLOCKS {
 	cat TMP/chroms.txt | sort -T TMP -V | uniq | while read C
 	do
 
-		jvarkit  -XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP findgvcfsblocks \\
+		java  -XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP -jar ${jvarkitJar()} findgvcfsblocks \\
 			${args1} \\
 			${optional_bed?"--bed ${optional_bed}":""} \\
 			--chromosome "\${C}" \\

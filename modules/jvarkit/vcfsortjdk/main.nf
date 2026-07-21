@@ -22,8 +22,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include {isBlank          } from '../../../modules/utils/functions.nf'
-include {verify           } from '../../../modules/utils/functions.nf'
+include { isBlank          } from '../../../modules/utils/functions.nf'
+include { verify           } from '../../../modules/utils/functions.nf'
+include { jvarkitJar       } from '../../../modules/utils/functions.nf'
 
 process JVARKIT_VCFSORTJDK {
 	label "process_single"
@@ -44,7 +45,7 @@ process JVARKIT_VCFSORTJDK {
 		(!has_script_file && !isBlank(expression)),
 		"${task.process}: script file=${has_script_file} XOR expression=${expression} must be defined")
 	def jvm = task.ext.jvm?:" -XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
-	def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar "
+	def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()} "
         def args1 = task.ext.args1?:""
         def args2 = task.ext.args2?:""
         def args3 = task.ext.args3?:""

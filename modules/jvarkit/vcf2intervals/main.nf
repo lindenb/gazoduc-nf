@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process JVARKIT_VCF_TO_INTERVALS {
 	label "process_single"
@@ -39,7 +40,7 @@ process JVARKIT_VCF_TO_INTERVALS {
 		def prefix = task.ext.prefix?:"${meta.id}${optional_bed?".${meta1.id}":""}.intervals"
 		def awk_expr = task.ext.awk_expr?:"(1==1)"
 		def jvm = task.ext.jvm?:"-Djava.io.tmpdir=TMP -Xmx${task.memory.giga}G"
-		def jvarkit = "java ${jvm} -jar \${HOME}/jvarkit.jar"
+		def jvarkit = "java ${jvm} -jar ${jvarkitJar()}"
 		def args1 = task.ext.args1?:""
 		def args2 = task.ext.args2?:""
 		

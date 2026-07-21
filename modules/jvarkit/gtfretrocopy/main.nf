@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process GTF_RETROCOPY {
 label "process_single"
@@ -37,7 +38,7 @@ output:
 	path("versions.yml"),emit:versions
 script:
 	def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g  -Djava.io.tmpdir=TMP"
-	def jvarkit = "java ${jvm} -jar \${HOME}/jvarkit.jar"
+	def jvarkit = "java ${jvm} -jar ${jvarkitJar()}"
 	def prefix  = task.ext.prefix?:"${meta.id}.retrocopy"
 	def args1 = task.ext.args1?:""
 """

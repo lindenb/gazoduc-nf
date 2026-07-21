@@ -23,6 +23,8 @@ SOFTWARE.
 
 */
 
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
+
 process REGENIE_MAKE_ANNOT {
 tag "${meta1.id} ${meta.id}"
 label "process_single"
@@ -39,7 +41,7 @@ output:
 	path("versions.yml"),emit:versions
 script:
 	def jvm = task.ext.jvm?:"-Djava.io.tmpdir=TMP "
-	def jvarkit = task.ext.jvarkit?:"java -jar  ${jvm} \${HOME}/jvarkit.jar"
+	def jvarkit = task.ext.jvarkit?:"java  ${jvm} -jar ${jvarkitJar()}"
     def prefix = task.ext.prefix?:"${meta.id}"
 	def args1 = task.ext.args1?:""
 """

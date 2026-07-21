@@ -30,6 +30,7 @@ include { paramsSummaryLog                         } from 'plugin/nf-schema'
 include { samplesheetToList                        } from 'plugin/nf-schema'
 include { runOnComplete                            } from '../../modules/utils/functions'
 include { parseBoolean                             } from '../../modules/utils/functions'
+include { jvarkitJar                               } from '../../modules/utils/functions'
 include { PIHAT                                    } from '../../subworkflows/pihat'
 include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref'
 include { MULTIQC                                  } from '../../subworkflows/multiqc'
@@ -246,7 +247,7 @@ bcftools view -m 2 -M 2 -G --regions-file TMP/jeter.bed --types snps --apply-fil
 	bcftools norm --multiallelics +any -O u |\\
 	bcftools view -m 2 -M 2 -O v |\\
 	awk -F '\t' '/^#/{print;PREV=-1;C="";next;} {if(length(\$4)!=1 || length(\$5)!=1) next; if(\$1!=C || int(\$2)-PREV>${distance} ) {print;PREV=int(\$2);C=\$1;} }' |\\
-	java ${jvm} -jar \${HOME}/jvarkit.jar vcfsetdict -R ${dict}  -n SKIP  |\\
+	java ${jvm} -jar ${jvarkitJar()} vcfsetdict -R ${dict}  -n SKIP  |\\
 	bcftools sort --max-mem '${task.memory.giga}G' -T TMP/tmp -O z -o TMP/jeter.vcf.gz
 
 
@@ -282,12 +283,12 @@ script:
 """
 mkdir -p TMP
 set -x
-if java ${jvm} -jar \${HOME}/jvarkit.jar samedict ${dict} ${vcf}
+if java ${jvm} -jar ${jvarkitJar()} samedict ${dict} ${vcf}
 then
 	cp -v "${vcf}" TMP/genotypes.vcf.gz
 	cp -v "${tbi}" TMP/genotypes.vcf.gz.tbi
 else
-	java ${jvm} -jar \${HOME}/jvarkit.jar vcfsetdict -R "${fasta}"  -n SKIP ${vcf} |\\
+	java ${jvm} -jar ${jvarkitJar()} vcfsetdict -R "${fasta}"  -n SKIP ${vcf} |\\
 	 	bcftools sort --max-mem '${task.memory.giga}G' -T TMP/tmp -O z -o TMP/genotypes.vcf.gz
 	
 	bcftools index  --threads ${task.cpus} -f -t TMP/genotypes.vcf.gz
@@ -302,11 +303,11 @@ gatk --java-options "${jvm}" HaplotypeCaller \\
         -O "TMP/jeter2.vcf.gz"
 
 
-if java ${jvm} -jar \${HOME}/jvarkit.jar samedict _ref.dict TMP/jeter2.vcf.gz
+if java ${jvm} -jar ${jvarkitJar()} samedict _ref.dict TMP/jeter2.vcf.gz
 then
 	mv TMP/jeter2.vcf.gz TMP/jeter3.vcf.gz
 else
-	java ${jvm} -jar \${HOME}/jvarkit.jar vcfsetdict -R _ref.dict  -n SKIP TMP/jeter2.vcf.gz |\\
+	java ${jvm} -jar ${jvarkitJar()} vcfsetdict -R _ref.dict  -n SKIP TMP/jeter2.vcf.gz |\\
 	 	bcftools sort --max-mem '${task.memory.giga}G' -T TMP/tmp -O z -o TMP/jeter3.vcf.gz
 fi
 

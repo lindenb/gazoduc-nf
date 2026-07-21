@@ -24,6 +24,7 @@ SOFTWARE.
 */
 include {isBlank          } from '../../../modules/utils/functions.nf'
 include {verify           } from '../../../modules/utils/functions.nf'
+include { jvarkitJar      } from '../../../modules/utils/functions.nf'
 
 process JVARKIT_VCFFILTERSO {
 	label "process_single"
@@ -47,7 +48,7 @@ process JVARKIT_VCFFILTERSO {
 	mkdir -p TMP
 
 	bcftools view  ${args1} "${vcf}" |\\
-	jvarkit ${jvm} vcffilterso \\
+	java ${jvm} -jar ${jvarkitJar()} vcffilterso \\
         ${args2} \\
         --accession ${accessions} |\\
 	    bcftools view ${args3} -O z -o TMP/jeter.vcf.gz

@@ -22,6 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
+
 process GTF_TO_BED {
 	label "process_single"
 	tag "${meta.id?:""} "
@@ -49,7 +51,7 @@ process GTF_TO_BED {
     ${gtf.name.endsWith(".gz")?"gunzip -c ":"cat"} ${gtf} |\\
 	${cmd1} |\\
         awk -F '\t' '${awk_expr}' |\\
-	jvarkit  ${jvm}  gtf2bed -R "${dict}" ${args} |\\
+	java  ${jvm} -jar ${jvarkitJar()}  gtf2bed -R "${dict}" ${args} |\\
 	${cmd2} |\\
 	sort -S ${task.memory.kilo} -T TMP -t '\t' -k1,1 -k2,2n |\\
 	${cmd3} > TMP/jeter.bed

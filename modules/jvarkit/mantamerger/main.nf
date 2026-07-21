@@ -22,6 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
+
 process MANTA_MERGER {
 	label "process_single"
 	tag "${meta.id?:""} "
@@ -38,7 +40,7 @@ process MANTA_MERGER {
 		def args2 = task.ext.args2?:""
                 def prefix = task.ext.prefix?:"${meta.id?:"mantamerger"}."
                 def jvm =  task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP  -XX:-UsePerfData"
-                def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"// TODO update when conda released
+                def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()}"// TODO update when conda released
  """
 	hostname 1>&2
     mkdir -p TMP

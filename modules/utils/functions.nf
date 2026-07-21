@@ -27,6 +27,10 @@ SOFTWARE.
 
 //static java.util.Set<String> __warnings = new java.util.HashSet<>();
 
+def jvarkitJar() {
+	return  "\${HOME}/jvarkit.jar";
+	}
+
 
 /** return boolean from hasmap */
 def getBoolean(meta,key) {

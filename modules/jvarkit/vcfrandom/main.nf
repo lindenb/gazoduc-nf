@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 /**
  * shuffle and peek N random variants
  *
@@ -43,7 +43,7 @@ process JVARKIT_VCF_RANDOM {
         def args3 = task.ext.args3?:""
 		def seed = task.ext.seed?:"0"
 		def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
-		def jvarkit = "java  ${jvm} -jar \${HOME}/jvarkit.jar" //todo fix me conda
+		def jvarkit = "java  ${jvm} -jar ${jvarkitJar()}" //todo fix me conda
 		def count = task.ext.count?:10
         def prefix  = task.ext.prefix?:"${meta.id}.rnd${count}"
 """

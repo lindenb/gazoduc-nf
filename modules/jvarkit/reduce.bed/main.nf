@@ -1,3 +1,4 @@
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process REDUCE_BED {
 tag "${bed.name}"
@@ -24,7 +25,7 @@ test -s "${bed}"
 if [[ \$(wc -l < "${bed}") -gt 1  ]]
 then
 
-    jvarkit  -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP  -XX:-UsePerfData bedcluster \\
+    java  -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP  -XX:-UsePerfData -jar ${jvarkitJar()} bedcluster \\
         -R ${fasta} \\
         --jobs ${njobs} \\
         -o BEDS

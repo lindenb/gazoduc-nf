@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process JVARKIT_INDEXCOV2VCF {
 	label "process_single"
@@ -58,7 +59,7 @@ process JVARKIT_INDEXCOV2VCF {
 	fi
 
 
-	jvarkit -Xmx${task.memory.giga}g ${jvm} indexcov2vcf \\
+	java -Xmx${task.memory.giga}g ${jvm} -jar ${jvarkitJar()} indexcov2vcf \\
 			${args1} \\
 			--cases TMP/cases.txt \\
 			--controls TMP/controls.txt \\

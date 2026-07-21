@@ -25,6 +25,7 @@ SOFTWARE.
 include { isBlank       } from '../../modules/utils/functions.nf'
 include { verify        } from '../../modules/utils/functions.nf'
 include { parseBoolean  } from '../../modules/utils/functions.nf'
+include { jvarkitJar    } from '../../../modules/utils/functions.nf'
 
 process WGSELECT {
 label "process_single"
@@ -81,7 +82,7 @@ script:
 	def prefix = task.ext.prefix?:"${meta.id}${bed?".${bed.name}":""}.wgselect"
 	def with_gnomad_filtered_out = parseBoolean(task.ext.with_gnomad_filtered_out?:true)
 	def rename_contigs = parseBoolean(task.ext.rename_contigs?:false)
-	def jvarkit = "java ${jvm} -jar \${HOME}/jvarkit.jar"
+	def jvarkit = "java ${jvm} -jar ${jvarkitJar()}"
 	def id_format = task.ext.id_format?:"+'%VKX'"
 	def with_setid = parseBoolean(task.ext.with_setid?:!isBlank(id_format))
 	def filterjdk_args = task.ext.filterjdk_args?:""

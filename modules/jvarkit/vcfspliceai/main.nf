@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process JVARKIT_VCFSPLICEAI {
 	label "process_single"
@@ -41,7 +42,7 @@ process JVARKIT_VCFSPLICEAI {
 		def args3 = task.ext.args3?:""
 		def prefix  = task.ext.prefix?:"${meta.id}.spliceai"
 		def jvm = task.ext.jvm?:" -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
-		def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"
+		def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()}"
 	"""
 	hostname 1>&2
 	set -o pipefail

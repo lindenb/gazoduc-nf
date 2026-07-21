@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process JVARKIT_SVLEN {
 	label "process_single"
@@ -63,7 +64,7 @@ process JVARKIT_SVLEN {
             {
             print;
             }' |\
-	jvarkit ${jvm} vcffilterjdk \\
+	java ${jvm} -jar ${jvarkitJar()} vcffilterjdk \\
         ${args2} \\
         --script  TMP/jeter.code | \\
 	bcftools view ${args3} -O z -o TMP/jeter.vcf.gz

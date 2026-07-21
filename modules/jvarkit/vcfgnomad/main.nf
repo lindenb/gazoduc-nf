@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process JVARKIT_VCFGNOMAD {
 	label "process_single"
@@ -44,11 +45,12 @@ process JVARKIT_VCFGNOMAD {
 		def args3 = task.ext.args3?:""
 		def prefix  = task.ext.prefix?:"${meta.id}.gnomad"
 		def jvm = " -XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
+		def jvarkit = "java ${jvm} -jar ${jvarkitJar()}"
 	"""
 	mkdir -p TMP
 
 	bcftools view  ${args1} "${vcf}" |\\
-	jvarkit ${jvm} vcfgnomad \\
+	${jvarkit} vcfgnomad \\
 		${args3} \\
 		--bufferSize ${buffer_size} \\
 		--min-af ${min_af} \\

@@ -22,6 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
+
 process JVARKIT_BAM_WITHOUT_BAI {
 	label "process_single"
 	conda "${moduleDir}/../../../conda/bioinfo.01.yml"
@@ -40,7 +42,7 @@ process JVARKIT_BAM_WITHOUT_BAI {
 		if(!(meta.end)) throw new IllegalArgumentException("meta.end missing");
 		def prefix =  task.ext.prefix?:"${meta.id?:""}.${meta.contig}_${meta.start}_${meta.end}"
 		def jvm = task.ext.jvm?:" -XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
-		def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"
+		def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()}"
 	"""
 	hostname 1>&2
 	mkdir -p TMP

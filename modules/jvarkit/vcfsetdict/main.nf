@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process JVARKIT_VCF_SET_DICTIONARY {
 	label "process_single"
@@ -42,7 +43,7 @@ process JVARKIT_VCF_SET_DICTIONARY {
 		def prefix  = task.ext.prefix?:vcf.baseName+".setdict"
 		def sort = (task.ext.sort?:false).toBoolean()
 		def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
-		def jvarkit = "jvarkit ${jvm} "
+		def jvarkit = "java ${jvm} -jar ${jvarkitJar()}"
 	"""
 	hostname 1>&2
 

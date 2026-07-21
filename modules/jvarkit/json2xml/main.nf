@@ -22,6 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
+
 process JSON_TO_XML {
 	label "process_single"
 	tag "${meta.id?:""} "
@@ -37,7 +39,7 @@ process JSON_TO_XML {
         def prefix = task.ext.prefix?:"${meta.id?:json.baseName}."
         def jvm =  task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP  -XX:-UsePerfData"
         def with_validation = (task.ext.with_validation?:true).toBoolean()
-        def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"// TODO update when conda released
+        def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()}"// TODO update when conda released
 
  """
 	hostname 1>&2

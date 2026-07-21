@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process JVARKIT_VCFCONCAT {
 	label "process_single"
@@ -35,7 +36,7 @@ process JVARKIT_VCFCONCAT {
 		path("versions.yml"),emit:versions
 	script:
         def jvm = " -XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
-        def jvarkit = "java ${jvm} -jar \${HOME}/jvarkit.jar"
+        def jvarkit = "java ${jvm} -jar ${jvarkitJar()}"
         def args1 = task.ext.args1?:""
         def args2 = task.ext.args2?:""
         def prefix =  task.ext.prefix?:"${meta.id}.vcfconcat"

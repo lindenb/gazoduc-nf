@@ -28,6 +28,7 @@ nextflow.enable.dsl=2
 include { runOnComplete                            } from '../../modules/utils/functions.nf'
 include { parseBoolean                             } from '../../modules/utils/functions.nf'
 include { isBlank                                  } from '../../modules/utils/functions.nf'
+include { jvarkitJar                               } from '../../modules/utils/functions.nf'
 include { removeCommonSuffixes                     } from '../../modules/utils/functions.nf'
 include { DOWNLOAD_CYTOBAND                        } from '../../modules/ucsc/download.cytobands'
 include { DOWNLOAD_REFGENE                         } from '../../modules/ucsc/download.refgene'
@@ -460,7 +461,7 @@ output:
 script:
 	def prefix = task.ext.prefix?:"${meta.id}"
 	def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g  -XX:-UsePerfData -Djava.io.tmpdir=TMP"
-	def jvarkit =  task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar "
+	def jvarkit =  task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()} "
 	def info_columns = task.ext.info_columns?:"${meta.info_columns}"
 	def showSoftClips = parseBoolean(task.ext.showSoftClips?:true)
     def showInsertions = parseBoolean(task.ext.showInsertions?:true)    

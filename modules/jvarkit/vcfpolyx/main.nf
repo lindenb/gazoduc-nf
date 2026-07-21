@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process JVARKIT_VCF_POLYX {
 	label "process_single"
@@ -49,7 +50,7 @@ process JVARKIT_VCF_POLYX {
 	mkdir -p TMP
 
 	bcftools view  ${args1} "${vcf}" |\\
-	jvarkit -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP vcfpolyx \\
+	java -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP -jar ${jvarkitJar()} vcfpolyx \\
 			-n '${size}' \\
 			--reference '${fasta}' \\
 			--tag "${tag}"   |\\

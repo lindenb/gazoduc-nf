@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process JVARKIT_VCFGNOMADSV {
 	label "process_single"
@@ -44,7 +45,7 @@ process JVARKIT_VCFGNOMADSV {
 		def with_manifest = task.ext.with_manifest?:true
 		def prefix  = task.ext.prefix?:"${meta.id}.gnomadsv"
 		def jvm = " -XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
-		def jvarkit = "java ${jvm} -jar \${HOME}/jvarkit.jar" //TODO fix me
+		def jvarkit = "java ${jvm} -jar ${jvarkitJar()}" //TODO fix me
 	"""
 	hostname 1>&2
 	mkdir -p TMP

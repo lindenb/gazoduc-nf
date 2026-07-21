@@ -23,6 +23,8 @@ SOFTWARE.
 
 */
 /* the horror... the horror.. i was asked to write this */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
+
 process JVARKIT_VCF_TO_XLS {
 	label "process_single"
 	conda "${moduleDir}/../../../conda/bioinfo.01.yml"
@@ -36,7 +38,7 @@ process JVARKIT_VCF_TO_XLS {
 	script:
 		def args1 = task.ext.args1?:""
 		def jvm = task.ext.jvm?:"-Djava.io.tmpdir=TMP -Xmx${task.memory.giga}G"
-        def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"
+        def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()}"
         def prefix = task.ext.prefix?:"${meta.id}.tabular"
 """
 mkdir -p TMP

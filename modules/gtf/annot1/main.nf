@@ -23,7 +23,7 @@ SOFTWARE.
 */
 //include { parseBoolean } from '../../utils/functions.nf'
 //include { isBlank      } from '../../utils/functions.nf'
-
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 /*
 Basic annotation of a VCF with a GTF (in_cds, in intron, etc...)
@@ -125,7 +125,7 @@ echo '##INFO=<ID=in_downstream,Number=0,Type=Flag,Description="Downstream ${xstr
 
 ${gtf.name.endsWith(".gz")?"gunzip -c":"cat"} "${gtf}" |\\
 		awk -F '\t' '(\$3=="gene")' |\\
-		java ${jvm} -jar \${HOME}/jvarkit.jar gtf2bed -c 'gene_name,gene_id' |\\
+		java ${jvm} -jar ${jvarkitJar()} gtf2bed -c 'gene_name,gene_id' |\\
 		awk -F '\t' '{OFS="\t";if(\$4==".") \$4=\$5;print;}' |\\
 		bedtools slop  -g TMP/genome.size -b "${xstream}" |\\
 		sort -S ${task.memory.kilo} -t '\t' -k1,1 -k2,2n -T TMP |\\
@@ -148,7 +148,7 @@ then
 
 	${gtf.name.endsWith(".gz")?"gunzip -c":"cat"} "${gtf}" |\\
 		awk -F '\t' '(\$3=="gene")' |\\
-		java ${jvm} -jar \${HOME}/jvarkit.jar gtf2bed -c 'gene_name,gtf.strand' |\\
+		java ${jvm} -jar ${jvarkitJar()} gtf2bed -c 'gene_name,gtf.strand' |\\
 		sort -S ${task.memory.kilo} -t '\t' -k4,4 -T TMP > TMP/jeter.b
 	
 

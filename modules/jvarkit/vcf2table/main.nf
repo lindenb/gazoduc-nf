@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process JVARKIT_VCF_TO_TABLE {
 	label "process_single"
@@ -44,7 +45,7 @@ process JVARKIT_VCF_TO_TABLE {
 mkdir -p TMP
 
 bcftools view ${args1} "${vcf}" |\\
-jvarkit ${jvm} vcf2table  \\
+java ${jvm} -jar ${jvarkitJar()} vcf2table  \\
     ${opt_pedigree?"--pedigree ${opt_pedigree}":""} \\
     ${args2} > TMP/jeter.table
     

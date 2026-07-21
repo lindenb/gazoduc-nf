@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process JVARKIT_VCF_GENE_SPLITTER {
 	label "process_single"
@@ -36,7 +37,7 @@ process JVARKIT_VCF_GENE_SPLITTER {
 	script:
 		def prefix  = task.ext.prefix?:"${meta.id}.vcfgenesplit"
 		def jvm = task.ext.jvm?:" -XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
-        	def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar " //TODO
+        	def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()} " //TODO
 	        def args1 = task.ext.args1?:""
 	        def args2 = task.ext.args2?:""
 	        def extractors=task.ext.extractors?:'ANN/GeneId ANN/FeatureId VEP/GeneId VEP/Ensp VEP/Feature' 

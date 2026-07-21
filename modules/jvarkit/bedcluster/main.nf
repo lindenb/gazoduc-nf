@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process BED_CLUSTER {
 	label "process_single"
@@ -40,7 +40,7 @@ process BED_CLUSTER {
 		if(args.trim().isEmpty()) throw new IllegalArgumentException("args for bedcluter must be defined in ${task.process}")
 		def prefix = task.ext.prefix?:"${meta.id}_"
 		def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP  -XX:-UsePerfData"
-		def jvarkit  = "java ${jvm} -jar \${HOME}/jvarkit.jar" //todo , use conda version
+		def jvarkit  = "java ${jvm} -jar ${jvarkitJar()}" //todo , use conda version
 	"""
 	mkdir -p TMP/TMP2
 	${jvarkit} bedcluster \\

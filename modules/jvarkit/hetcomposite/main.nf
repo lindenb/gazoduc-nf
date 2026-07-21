@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process HET_COMPOSITE {
 tag "${meta.id?:""}"
@@ -44,6 +45,8 @@ script:
 	def extractors = task.ext.extractors?:"ANN/GeneId"
 	def max_variants = task.ext.max_variants?:30
 	def accession= task.ext.accession?:"SO:0001818,SO:0001629"
+	def jvm=task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP "
+	def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()}"
 	def suffix = task.ext.suffix?:".bcf"
 """
 hostname 1>&2
@@ -68,14 +71,14 @@ awk -F '\t' '(\$6=="case" || \$6=="affected") {printf("if(acceptTrio(variant,\\"
 m4 -P -I TMP < "${moduleDir}/select.m4"  > TMP/jeter.code
 
 bcftools view "${vcf}"  |\\
-	jvarkit -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP vcffilterjdk --body -f TMP/jeter.code > TMP/jeter2.vcf
+	${jvarkit} vcffilterjdk --body -f TMP/jeter.code > TMP/jeter2.vcf
 mv TMP/jeter2.vcf TMP/jeter1.vcf
 
-java -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP -jar \${HOME}/jvarkit.jar vcffilterso  -A '${accession}' -r -R <  TMP/jeter1.vcf  > TMP/jeter2.vcf
+${jvarkit} vcffilterso  -A '${accession}' -r -R <  TMP/jeter1.vcf  > TMP/jeter2.vcf
 mv TMP/jeter2.vcf TMP/jeter1.vcf
 
 
-jvarkit -Xmx${task.memory.giga}G  -Djava.io.tmpdir=TMP vcfcomposite \\
+${jvarkit} vcfcomposite \\
 	--extractors "${extractors}" \\
 	--filter "" \\
 	--genes ${prefix}.genes.report.bed \\

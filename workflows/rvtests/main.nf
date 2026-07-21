@@ -32,6 +32,7 @@ include { samplesheetToList                        } from 'plugin/nf-schema'
 include { BCFTOOLS_CONCAT_CONTIGS                  } from '../../subworkflows/bcftools/concat.contigs'
 include { runOnComplete                            } from '../../modules/utils/functions.nf'
 include { parseBoolean                             } from '../../modules/utils/functions.nf'
+include { jvarkitJar                               } from '../../modules/utils/functions.nf'
 include { makeKey                                  } from '../../modules/utils/functions.nf'
 include { isBlank                                  } from '../../modules/utils/functions.nf'
 include { flatMapByIndex                           } from '../../modules/utils/functions.nf'
@@ -391,7 +392,7 @@ script:
 	def prefix = task.ext.prefix?:"${meta.id}.func"
 	def args1 = task.ext.args1?:""
 	def jvm = "-XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
-	def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"
+	def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()}"
 	def soacn = task.ext.soacn?:"SO:0001818,SO:0001629"
 	def extractors = task.ext.extractors?:"ANN/GeneId,ANN/FeatureId"
 	def lines = task.ext.lines?:1000

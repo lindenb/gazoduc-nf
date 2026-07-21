@@ -22,7 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include {verify } from '../../../modules/utils/functions.nf'
+include { verify      } from '../../../modules/utils/functions.nf'
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process VCF_STRECH_TO_SVG  {
     tag "${meta.id}"
@@ -45,6 +46,7 @@ process VCF_STRECH_TO_SVG  {
 		def args2 = task.ext.args2?:"--hom-ref"
         //def prefix = task.ext.prefix?:"${meta.id}"
 		def jvm = "-XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
+		def jvarkit= "java ${jvm} -jar ${jvarkitJar()}"
 """
 hostname 1>&2
 set -o pipefail
@@ -52,7 +54,7 @@ set -o pipefail
 mkdir -p TMP/OUT BAMS
 find BAMS/ -\\( -name "*.bam" -o -name "*.cram" \\) | sort -V -T TMP > TMP/bams.list
 
-jvarkit ${jvm} vcfstrech2svg \\
+${jvarkit} vcfstrech2svg \\
     ${args1} \\
 	${args2} \\
 	--bed "${bed}" \\

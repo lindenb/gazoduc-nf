@@ -22,6 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
+
 process GROUP_BY_GENE {
 	label "process_single"
 	tag "${meta.id?:""} "
@@ -45,7 +47,7 @@ process GROUP_BY_GENE {
     mkdir -p TMP
 	
     bcftools view ${args1} "${vcf}" |\\
-		jvarkit  ${jvm}  groupbygene  \\
+		java ${jvm} -jar ${jvarkitJar()} groupbygene  \\
             ${cases?"--cases ${cases}":""} \\
             ${controls?"--controls ${controls}":""} \\
             ${args2} |\\

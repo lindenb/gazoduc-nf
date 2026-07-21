@@ -23,9 +23,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include { verify   } from '../../../modules/utils/functions.nf'
-include { isBlank  } from '../../../modules/utils/functions.nf'
-
+include { verify      } from '../../../modules/utils/functions.nf'
+include { isBlank     } from '../../../modules/utils/functions.nf'
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process REGENIE_BED_ANNOT {
 tag "${meta.id}"
@@ -43,7 +43,7 @@ script:
     def args3 = task.ext.args3?:""
     def awk_expr = task.ext.awk_expr?:"(1==1)"
 	def jvm = task.ext.jvm?:"-Djava.io.tmpdir=TMP "
-	def jvarkit = task.ext.jvarkit?:"java -jar  ${jvm} \${HOME}/jvarkit.jar"
+	def jvarkit = task.ext.jvarkit?:"java  ${jvm} -jar ${jvarkitJar()}"
 	def freq = task.ext.freq?:""
     verify(!isBlank("${freq}"),"${task.process} freq is blank ?")
     def prefix = task.ext.prefix?:"${meta.id}.${meta1.id}"

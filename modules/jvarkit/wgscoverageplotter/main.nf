@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process WGS_COVERAGE_PLOTTER  {
     tag "${meta.id}"
@@ -40,12 +41,14 @@ process WGS_COVERAGE_PLOTTER  {
 		def args = task.ext.args?:""
         def prefix = task.ext.prefix?:"${meta.id}"
 		def jvm = " -XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
+		def jvarkit = "java -jar ${jvm} -jar ${jvarkitJar()}"
 """
 hostname 1>&2
 set -o pipefail
 
 mkdir -p TMP
-jvarkit ${jvm} wgscoverageplotter \\
+
+${jvarkit} wgscoverageplotter \\
     ${args} \\
     -R "${fasta}" "${bam}" > TMP/jeter.svg
     

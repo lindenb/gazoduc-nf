@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process JVARKIT_FILTER_LOWQUAL {
 	label "process_single"
@@ -122,7 +123,7 @@ return vcb.make();
 EOF
 
 bcftools view  ${args1} "${vcf}" |\\
-	jvarkit -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP vcffilterjdk \\
+	java -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP ${jvarkitJar()} vcffilterjdk \\
             --extra-filters 'LOW_MQRankSum,LOW_MQ,LOW_ReadPosRankSum,HIGH_FS,HIGH_SOR,LOW_QD,LOW_GQ,LOW_DEPTH,HIGH_DEPTH,HET_BAD_AD_RATIO' \\
             -f TMP/jeter.code |\\
 	bcftools view ${args2}  -O z -o TMP/${prefix}.vcf.gz

@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process JVARKIT_BED_RENAME_CONTIGS{
 label "process_single"
@@ -41,6 +42,7 @@ script:
     def args1 = task.ext.args1?:""
     def convert = task.ext.convert?:"SKIP"
 	def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
+	def jvarkit = "java ${jvm} -jar ${jvarkitJar()}"
     def columns = task.ext.columns?:"1"
 """
 
@@ -48,7 +50,7 @@ mkdir -p TMP
 
 ${bed.name.endsWith(".gz")?"gunzip -c":"cat"} "${bed}" |\\
     ${cmd1} |\\
-	jvarkit ${jvm} bedrenamechr \\
+	${jvarkit} bedrenamechr \\
             --column ${columns} \\
 			${args1} \\
             --convert ${convert} \\

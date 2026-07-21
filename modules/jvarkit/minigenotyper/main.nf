@@ -22,7 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include {verify           } from '../../../modules/utils/functions.nf'
+include { verify      } from '../../../modules/utils/functions.nf'
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
 
 process MINIGENOTYPER {
 tag "${meta.id}"
@@ -41,7 +42,7 @@ output:
 script:
     def prefix = task.ext.prefix?:"${meta.id}.${meta4.id}"
     def jvm= task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
-	def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"
+	def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()}"
     def args1 = task.ext.args1?:"--skip-illegal-variant --maxRecordsInRam 100000 "
     def args2 = task.ext.args2?:""
 """

@@ -22,6 +22,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+
+include { jvarkitJar  } from '../../../modules/utils/functions.nf'
+
 process CADD_APPLY {
 tag "${meta.id}"
 label "process_single"
@@ -42,7 +45,7 @@ script:
     def args1 = task.ext.args1?:""
     def TAG = task.ext.tag?:"CADD"
     def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g  -XX:-UsePerfData -Djava.io.tmpdir=TMP"
-    def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"
+    def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()}"
 """
 mkdir -p TMP OUTPUT
 

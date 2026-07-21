@@ -22,8 +22,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include {isBlank          } from '../../../modules/utils/functions.nf'
-include {verify           } from '../../../modules/utils/functions.nf'
+include { isBlank          } from '../../../modules/utils/functions.nf'
+include { verify           } from '../../../modules/utils/functions.nf'
+include { jvarkitJar       } from '../../../modules/utils/functions.nf'
 
 process JVARKIT_VCF_BIGWIG {
 	label "process_single"
@@ -38,7 +39,7 @@ process JVARKIT_VCF_BIGWIG {
 		path("versions.yml"),emit:versions
 	script:
 		def jvm = " -XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
-		def jvarkit = "java ${jvm} -jar \${HOME}/jvarkit.jar" //TODO fix for conda
+		def jvarkit = "java ${jvm} -jar ${jvarkitJar()}" //TODO fix for conda
 		def args1 = task.ext.args1?:""
 		def args2 = task.ext.args2?:""
 		def args3 = task.ext.args3?:""

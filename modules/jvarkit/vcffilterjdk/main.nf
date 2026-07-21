@@ -22,8 +22,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include {isBlank          } from '../../../modules/utils/functions.nf'
-include {verify           } from '../../../modules/utils/functions.nf'
+include { isBlank          } from '../../../modules/utils/functions.nf'
+include { verify           } from '../../../modules/utils/functions.nf'
+include { jvarkitJar       } from '../../../modules/utils/functions.nf'
 
 process JVARKIT_VCFFILTERJDK {
 	label "process_single"
@@ -53,7 +54,7 @@ process JVARKIT_VCFFILTERJDK {
 	mkdir -p TMP
 
 	bcftools view  ${args1} "${vcf}" |\\
-	jvarkit ${jvm} vcffilterjdk \\
+	java ${jvm} -jar ${jvarkitJar()} vcffilterjdk \\
         ${args2} \\
         ${opt_pedigree?"--pedigree \"${opt_pedigree}\"":""} \\
         ${has_script_file?"--script \"${script_file}\"":""} \\

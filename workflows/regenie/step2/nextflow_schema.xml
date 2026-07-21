@@ -39,7 +39,11 @@
   </param>
 
   <param name="vcf" type="path">
-    <description>Input VCF processed by the <code>wgselect</code> workflow.</description>
+    <description>Input VCF processed by the <code>wgselect</code> workflow. Multiple VCF (one file per contig) can be provided using the paths in a file with the suffix '.list'</description>
+  </param>
+
+  <param name="gtf" type="path">
+    <description>GTF tabix indexed</description>
   </param>
   
 
