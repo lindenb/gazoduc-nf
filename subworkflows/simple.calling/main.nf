@@ -28,6 +28,7 @@ include {BCFTOOLS_MERGE          } from '../../modules/bcftools/merge3'
 include {BCFTOOLS_CONCAT         } from '../../modules/bcftools/concat3'
 include {CALL_FREEBAYES          } from '../../modules/freebayes/call'
 include {isBlank                 } from '../../modules/utils/functions'
+include {parseBoolean            } from '../../modules/utils/functions'
 
 /** universal calling */
 workflow SIMPLE_CALLING {

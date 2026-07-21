@@ -35,29 +35,20 @@ include { BEDTOOLS_MAKEWINDOWS                 }  from '../../../modules/bedtool
 include { BED_CLUSTER                          }  from '../../../modules/jvarkit/bedcluster'
 
 
-List groupByBatch(List Lsrc,int batch_size) {
-        try {
-			def L0 = Lsrc.collect() //clone
-			L0 = L0.sort{A,B-> A[0].toRealPath().toString() <=> B[0].toRealPath().toString()) }
-			def L = [];
-			int i = 0;
-			while(i< L0.size()) {
-				def L2 = [];
-				while(i< L0.size() && L2.size() < batch_size*2 /* multiply 2 because bam and bai */ ) {
-					L2.add(L0[i][0]);//bam
-					L2.add(L0[i][1]);//bai
-					i++;
-					}
-				if(L2.size()>0) L.add(L2);
-				}
-			return L;
-			}
-        catch(Throwable err) {
-                log.warn(String.valueOf(err.getMessage()));
-                err.printStackTrace();
-                throw err;
-                }
+def groupByBatch(Lsrc, batch_size) {
+    try {
+        def sorted = Lsrc.sort { A, B -> A[0].toRealPath().toString() <=> B[0].toRealPath().toString() }
+        return sorted.collate(batch_size).collect { chunk ->
+            chunk.collectMany { item -> [item[0], item[1]] }
         }
+    }
+    catch (Throwable err) {
+        log.warn(String.valueOf(err.getMessage()))
+        err.printStackTrace()
+        throw err
+    }
+}
+
 
 
 workflow HAPLOTYPECALLER_MAKE {

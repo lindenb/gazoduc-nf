@@ -24,7 +24,7 @@ SOFTWARE.
 */
 
 process GENCC_DOWNLOAD {
-	tag "${meta.id?:fasta.name}"
+	tag "${meta.id}"
 	afterScript "rm -rf TMP"
 	label "process_single"
 	conda "${moduleDir}/../../../conda/bioinfo.01.yml"

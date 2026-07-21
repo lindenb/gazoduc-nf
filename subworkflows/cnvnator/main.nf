@@ -60,10 +60,10 @@ main:
     versions = versions.mix(CNVNATOR_CONCAT_VCFS.out.versions)
 
     CNVNATOR_CONCAT_BEDS(
-        CALL_CNV.out.bed.
-            map{it[1]}.
-            collect().
-            map{[[id:"cnvnator"],it]}
+        CALL_CNV.out.bed
+            .map{it[1]}
+            .collect()
+            .map{[[id:"cnvnator"],it.sort()]}
         )
     versions = versions.mix(CNVNATOR_CONCAT_BEDS.out.versions)
 emit:

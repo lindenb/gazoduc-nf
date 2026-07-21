@@ -32,9 +32,9 @@ include { JVARKIT_VCF_SET_DICTIONARY    } from '../../../modules/jvarkit/vcfsetd
 workflow DELLY_CALL {
 take:
 	metadata
-	fasta
-	fai
-	dict
+	fasta_ch
+	fai_ch
+	dict_ch
     exclude_bed_ch //meta,bed
 	bams_ch //
 main:
@@ -97,7 +97,7 @@ main:
     raw_calls_ch = CALL_DELLY.out.vcf
 
     JVARKIT_VCF_SET_DICTIONARY(
-        dict,
+        dict_ch,
         raw_calls_ch
         )
     versions = versions.mix(JVARKIT_VCF_SET_DICTIONARY.out.versions)
@@ -107,13 +107,13 @@ main:
     vcf  = channel.empty()
     if(metadata.with_merge==null || parseBoolean(metadata.with_merge)) {
         MERGE_DELLY(
-            fasta,
-            fai,
-            calls_ch.
-                map{meta,bcf,csi->[bcf,csi]}.
-                flatten().
-                collect().
-                map{files->[[id:"${metadata.id?:""}merge"],files.sort()]}
+            fasta_ch,
+            fai_ch,
+            calls_ch
+                .map{meta,bcf,csi->[bcf,csi]}
+                .flatten()
+                .collect()
+                .map{files->[[id:"${metadata.id?:""}merge"],files.sort()]}
             )
         versions = versions.mix(MERGE_DELLY.out.versions)
         vcf = MERGE_DELLY.out.vcf

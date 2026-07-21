@@ -36,7 +36,7 @@ include { GTF_INPUT                                } from '../../subworkflows/nf
 include { META_TO_BAMS                             } from '../../subworkflows/samtools/meta2bams1'
 include { READ_SAMPLESHEET                         } from '../../subworkflows/nf/read_samplesheet'
 include { DOWNLOAD_GNOMAD_SV_01                    } from '../../subworkflows/gnomad/download_gnomad_sv.01.nf'
-include { DOWNLOAD_DGV_0                            1} from '../../modules/dgv/download.dgv.01.nf'
+include { DOWNLOAD_DGV_0                           } from '../../modules/dgv/download.dgv.01.nf'
 
 
 workflow {

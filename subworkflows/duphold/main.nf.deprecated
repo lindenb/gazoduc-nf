@@ -29,7 +29,7 @@ include { BCFTOOLS_QUERY_SAMPLES as BCFTOOLS_QUERY_SAMPLES1    }from '../../modu
 /*
 include {SAMTOOLS_SAMPLES_01} from '../samtools/samtools.samples.01.nf'
 include {VERSION_TO_HTML} from '../../modules/version/version2html.nf'
-include {moduleLoad;isHg19;isHg38;runOnComplete;parseBoolean} from '../../modules/utils/functions.nf'
+include {runOnComplete;parseBoolean} from '../../modules/utils/functions.nf'
 include {MERGE_VERSION} from '../../modules/version/version.merge.nf'
 include {VCF_TO_BED} from '../../modules/bcftools/vcf2bed.01.nf'
 include {COLLECT_TO_FILE_01} from '../../modules/utils/collect2file.01.nf'
@@ -56,7 +56,7 @@ workflow DUPHOLD {
 		
 		ch1.others.view{"BOUM CHECK DUPHOLD: ${it}."}
 
-		ch2 = ch1.without_fasta.combine(fasta).combine(fai) // meta,bam,bai,meta,fasta,meta,fai,meta,dict
+		ch2 = ch1.without_fasta.combine(fasta_ch).combine(fai_ch) // meta,bam,bai,meta,fasta,meta,fai,meta,dict
 			.map{meta1,bam,bai,meta2,fasta,meta3,fai,meta4,dict->[meta2.plus(meta1),bam,bai,fai,dict]}
 		
 		BCFTOOLS_QUERY_SAMPLES1(vcf.map{meta,vcf,tbi->[meta,vcf]})
@@ -114,7 +114,6 @@ script:
 	def method = meta.duphold_split_method?:"--variants-count 100"
 """
 hostname 1>&2
-${moduleLoad("bcftools jvarkit")}
 set -o pipefail
 mkdir -p OUT
 

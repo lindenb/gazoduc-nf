@@ -48,6 +48,11 @@ include { BEDTOOLS_SLOP                            } from '../../modules/bedtool
 include { BEDTOOLS_MERGE                           } from '../../modules/bedtools/merge'
 include { BIM_TO_VCF                               } from '../../modules/plink/bim2vcf'
 
+
+def makeArray(meta, array0, n) {
+    return array0.collate(n).collect { chunk -> [meta, chunk] }
+}
+/*
 List makeArray(meta, List array0,int n) {
 	def L = [];
 	def i=0;
@@ -61,6 +66,7 @@ List makeArray(meta, List array0,int n) {
 		}
 	return L;
 	}
+*/
 
 workflow {
 		versions =channel.empty()

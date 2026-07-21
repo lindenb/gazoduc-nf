@@ -76,7 +76,7 @@ main:
                 dict,
                 optional_bed,
                 group_by_batch.multi
-                        .map{batch_id,metas,bams,bais->[[id:batch_id],bams.plus(bais).flatten().sort()]}.view()
+                        .map{batch_id,metas,bam_files,bais->[[id:batch_id],bam_files.plus(bais).flatten().sort()]}.view()
                 )
         versions = versions.mix(MANTA_MULTI.out.versions)
         diploidSV_ch = diploidSV_ch.mix( MANTA_MULTI.out.diploidSV)
@@ -115,7 +115,7 @@ main:
                         .count()
                         .filter{it>1}
                         .combine(fasta)
-                        .map{_count,meta,fasta->[meta,fasta]}
+                        .map{_count,meta,fa->[meta,fa]}
                         .first()
                         
 	        TRUVARI_COLLAPSE(

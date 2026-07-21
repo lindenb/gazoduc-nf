@@ -62,7 +62,7 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 		metadata,
-		channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+		channel.fromPath(params.fasta).map{t->[[id:t.baseName],t]}
 		)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -115,7 +115,7 @@ workflow {
     
     bed_ch = BED_CLUSTER.out.bed
             .map{_meta,bed->bed}
-            .map{it instanceof List?it:[it]}
+            .map{t->(t instanceof List)?t:[t]}
             .flatMap()
             .map{bed->[[id:bed.baseName],bed]}
 

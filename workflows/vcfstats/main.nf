@@ -35,6 +35,13 @@ include { MULTIQC as MQC2                          } from '../../modules/multiqc
 include { JVARKIT_MULTIQCPOSTPROC                  } from '../../modules/jvarkit/multiqcpostproc'
 
 
+
+workflow {
+		versions = channel.empty()
+		multiqc = channel.empty()
+
+		def metadata = [id:"vcfstats"]
+
 if( params.help ) {
     dumpParams(params);
     exit 0
@@ -42,11 +49,7 @@ if( params.help ) {
     dumpParams(params);
 }
 
-workflow {
-		versions = channel.empty()
-		multiqc = channel.empty()
 
-		def metadata = [id:"vcfstats"]
           
     if(params.vcf==null) {
 		log.warn("undefined --vcf")
@@ -174,6 +177,6 @@ workflow {
 		JVARKIT_MULTIQCPOSTPROC.out.json.map{_meta,f->f}.collect().map{files->[metadata.plus(id:"perpop"),files.sort()]}
 		)
 
+	runOnComplete(workflow)
 	}
-runOnComplete(workflow)
 

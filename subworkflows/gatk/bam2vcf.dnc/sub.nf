@@ -42,7 +42,7 @@ take:
     bams // [meta, [bams and bai] ]
 main:
     versions = Channel.empty()
-    bed_todo = bed.map{meta,bed->[meta.plus("level":level),bed]}
+    bed_todo = bed.map{meta,bed_file->[meta.plus("level":level),bed_file]}
 
     GATK_BAM2VCF(
         fasta,
@@ -52,16 +52,16 @@ main:
         pedigree,
         references,
         bams.combine(bed_todo)
-            .map{_meta1,bam_files,meta2,bed->[
+            .map{_meta1,bam_files,meta2,bed_file->[
                 meta2/* bed.meta */,
                 bam_files/*bam and bai */,
-                bed/*bed */
+                bed_file /*bed */
                 ]}
         )
     versions = versions.mix(GATK_BAM2VCF.out.versions)
 
     bed_todo 
-        .mix(GATK_BAM2VCF.out.vcf.map{meta,_vcf,_tbi,bed->[meta,bed]})
+        .mix(GATK_BAM2VCF.out.vcf.map{meta,_vcf,_tbi,bed_file->[meta,bed_file]})
         .groupTuple()
         .branch{_meta,beds->
             success: beds.size()==2
@@ -80,7 +80,7 @@ main:
         .map{_meta,beds->beds}
         .map{beds->(beds instanceof List?beds:[beds])}
         .flatMap()
-        .map{bed->[[id:makeKey(bed)],bed]}
+        .map{bed_file->[[id:makeKey(bed_file)],bed_file]}
        
     vcf_out = GATK_BAM2VCF.out.vcf
 

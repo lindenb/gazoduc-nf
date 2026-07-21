@@ -34,7 +34,7 @@ include { DICT_TO_BED           } from '../../../modules/jvarkit/dict2bed'
 workflow INDEXCOV_TO_SVG {
 	take:
 		metadata
-		fasta
+		_fasta
 		fai
 		dict
 		scatter_N_bed
@@ -43,16 +43,15 @@ workflow INDEXCOV_TO_SVG {
 		versions  = channel.empty()
 		
 		ch1 = bed
-			.map{meta,bed->[meta,bed,bed]}//duplicate bed
+			.map{meta,bedf->[meta,bedf,bedf]}//duplicate bed
 			.splitCsv(header:false,sep:'\t',limit:1)
-			.flatMap{meta,header,bed->{
+			.flatMap{meta,header,bedf->{
 				def L=[];
 				def r_max = ((metadata.radius?:1000)*1.0)-50;
 				def r_min  = r_max*0.1;
 				def dr = java.lang.Math.min(50.0,(r_max-r_min)/(header.size()-3));
 				def r = r_max;
-
-				for(int i=3;i< header.size();i++) {
+				(3..< header.size()).each{i->
 					def hash=[
 						id: header[i],
 						index : i-3,
@@ -62,7 +61,7 @@ workflow INDEXCOV_TO_SVG {
 						outer_radius: r,
                         inner_radius: r - dr *0.95
 						]
-					L.add([hash,bed]);
+					L.add([hash,bedf]);
 					r -= dr;
 					}
 				return L;
@@ -97,7 +96,7 @@ workflow INDEXCOV_TO_SVG {
 				FAI_TO_SVG.out.svg,
 				CYTOBAND_TO_SVG.out.svg,
 				XSLTPROC.out.xml
-						.map{meta,svg->svg}
+						.map{_meta,svg->svg}
 						.collect()
 						.map{files->[[id:"svgs"],files.sort()]}
 				)

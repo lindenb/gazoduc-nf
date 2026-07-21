@@ -32,7 +32,7 @@ include {IF_EMPTY as IF_EMPTY1                  } from '../../subworkflows/nf/if
 workflow CIRCOS {
     take:
         workflow_metadata
-        fasta
+        fasta_ch
         fai
         dict
         cytobands //or empty channel
@@ -45,11 +45,9 @@ workflow CIRCOS {
         DOWNLOAD_CYTOBAND(
             cytobands
                 .count()
-                .combine(fasta)
+                .combine(fasta_ch)
                 .filter{count,_meta,_fasta->count==0}
-                .map{_count,meta,fasta->[meta,fasta]},
-            fai,
-            dict
+                .map{_count,meta,fasta->[meta,fasta]}
             )
         versions = versions.mix(DOWNLOAD_CYTOBAND.out.versions)
         cytobands = IF_EMPTY1(cytobands, DOWNLOAD_CYTOBAND.out.bed)
@@ -86,7 +84,7 @@ workflow CIRCOS {
                 def L=[];
                 def n= v.size();
                 def sum_weight=0.0;
-                for(x=0;x< n;x++) {
+                (0..<n).each{x->
                     def vx = v[x];
                     def weight = ((vx.weight?:1.0) as double)
                     sum_weight += weight;
@@ -94,7 +92,7 @@ workflow CIRCOS {
                 def r_max= 0.9;
                 def r_min= 0.4;
                 def r=r_max;
-                for(x=0;x< n;x++) {
+                (0..<n).each{x->
                     def vx = v[x];
                     def weight = ((vx.weight?:1.0) as double)
                     def dr = (weight/sum_weight)*(r_max-r_min);
@@ -158,7 +156,7 @@ label "process_single"
 input:
     tuple val(meta),path(fai)
     tuple val(meta2),path(karyotype)
-    tuple val(meta2),val(plot_str)
+    tuple val(meta3),val(plot_str)
 output:
     tuple val(meta),path("*.conf"),emit:config
 script:
