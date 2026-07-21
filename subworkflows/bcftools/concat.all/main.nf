@@ -27,24 +27,12 @@ include {BCFTOOLS_CONCAT as BCFTOOLS_CONCAT_LEVEL2    } from '../../../modules/b
 include { makeKey                                     } from '../../../modules/utils/functions.nf'
 include { parseBoolean                                } from '../../../modules/utils/functions.nf'
 
-List makeSQRT(def meta,def vcf_files) {
-        int n = (int)java.lang.Math.ceil(Math.sqrt(vcf_files.size()));
+def makeSQRT(def meta,def vcf_files) {
+        def n = (java.lang.Math.ceil(java.lang.Math.sqrt(vcf_files.size())) as int);
         if(n<25) n=25;
-	//log.info("makeSQRT n=${n} for size=${vcf_files.size()}");
-        def returnList = [];
-        def currList = [];
-        int i=0;
-        for(;;) {
-                if(i < vcf_files.size()) currList.add(vcf_files.get(i));
-                if(i == vcf_files.size() || currList.size()==n) {
-                        if(!currList.isEmpty()) returnList.add([meta,currList.flatten().sort()]);
-                        if(i==vcf_files.size()) break;
-                        currList=[];
-                        }
-                i++;
-                }
-	//log.info("return N=${returnList.size()} ${returnList}");
-        return returnList;
+		return vcf_files.collate(n).collect{chunk ->
+				[meta, chunk.flatten().sort()]
+			}
         }
 
 
@@ -68,7 +56,7 @@ main:
 		.map{meta,vcf,tbi->[meta,[vcf,tbi]]}
 		.groupTuple()
 		.map{meta,files->[meta,files.sort{f1,f2->f1[0].name<=>f2[0].name}]}
-		.flatMap(row->makeSQRT(row))
+		.flatMap{row->makeSQRT(row)}
 		.map{meta,array->[meta.plus(save_id:meta.id,id:makeKey(array)),array]} //save id, create new id to avoid name collision in LEVEL2
 
         
@@ -81,7 +69,7 @@ main:
 	
 	out_vcf = channel.empty()
 
-	ch3 = ch2.branch{meta,array->
+	ch3 = ch2.branch{_meta,array->
 		it_is_done : array.size()==1 && (metadata.force_level2==null || !parseBoolean( metadata.force_level2)) //force level2 if level 2 contains a publishDir...
 		need_level2 : true
 		}

@@ -28,7 +28,7 @@ include { flatMapByIndex                           } from '../../../modules/util
 
 workflow REGENIE_MAKE_ANNOT {
     take:
-        metadata
+        _metadata
         scores  // [meta,scores]
         tsv // [meta,tsv] output of regeniefunctional annot  for example
     main:

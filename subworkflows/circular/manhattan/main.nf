@@ -33,10 +33,10 @@ include { CYTOBAND_TO_SVG       } from '../../../subworkflows/circular/cytoband2
 workflow CIRCULAR_MANHATTAN {
 take:
     metadata
-    fasta
+    _fasta
     fai
     dict
-    gtf
+    _gtf
 
     beds //meta,bed
 main:

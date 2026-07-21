@@ -28,7 +28,7 @@ include { XSLTPROC             } from '../../../modules/xsltproc'
 
 workflow FAI_TO_SVG {
 take:
-    metadata
+    _metadata
     fai
     dict
 main:
@@ -47,18 +47,12 @@ main:
    
     genome_length_ch = BED_TO_XML.out.dict
             .splitCsv(sep:'\t',header:false)
-            .filter{it[1][0]=="@SQ"}
-            .map{meta,tokens->{
-                def i = 0;
-                def len = 0L;
-                for(i=0; i< tokens.size();i++) {
-                    if(!tokens[i].startsWith("LN:")) continue;
-                    len = tokens[i].substring(3) as long;
-                    break;
-                    }
-                return [meta,len];
-                }
-                }
+            .filter{t->t[1][0]=="@SQ"}
+	    .map { meta, tokens ->
+ 		def lenToken = tokens.find { t -> t.startsWith("LN:") }
+		def len = lenToken ? (lenToken.substring(3) as long) : 0L
+		return [meta, len]
+		}
             .groupTuple()
             .map{meta,lengths->[meta,lengths.sum()]}
 

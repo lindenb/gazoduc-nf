@@ -70,25 +70,21 @@ workflow {
 	metadata = [id:"regenie"]
 
 	if(params.vcf==null) {
-		log.warn("--vcf missing")
-		exit -1
+		exit(-1,"--vcf missing")
 		}
 	if(params.fasta==null) {
-		log.warn("--fasta missing")
-		exit -1
+		exit(-1,"--fasta missing")
 		}
 	if(params.covariates==null) {
-		log.warn("--covariates missing")
-		exit -1
-	}
+		exit(-1,"--covariates missing")
+		}
 
 	if(params.samplesheet==null) {
-		log.warn("--samplesheet missing")
-		exit -1
-	}
+		exit(-1,"--samplesheet missing")
+		}
+		
 	if(params.step1_loco==null) {
-		log.warn("--step1_loco missing ")
-		exit -1
+		exit(-1,"--step1_loco missing ")
 		}
 
   /***************************************************
@@ -155,7 +151,7 @@ workflow {
 	VCF_TO_CONTIGS.out.vcf
 		.map{meta,vcf,_tbi->[meta.contig,vcf]}
 		.groupTuple()
-		.filter{contig,array->array.size()!=1}
+		.filter{_contig,array->array.size()!=1}
 		.map{contig,array->"ERROR  : multiple vcf for contig ${contig} e.g: ${array[0]} and ${array[1]}."}
 		.mix(VCF_INPUT.out.vcf
 			.count()
@@ -171,7 +167,7 @@ workflow {
 		JVARKIT_VCFSTATS(
 			DIGEST_SAMPLESHEET.out.sample2population,
 			VCF_INPUT.out.vcf
-				.map{meta,vcf,tbi->[[id:"input_vcf"],vcf,tbi]}
+				.map{_meta,vcf,tbi->[[id:"input_vcf"],vcf,tbi]}
 				.groupTuple()
 				.map{meta,vcf,tbi->[meta,vcf.sort(),tbi.sort()]}
 			)
@@ -185,21 +181,21 @@ workflow {
 		DIGEST_SAMPLESHEET.out.plink_ped,
 		VCF_TO_CONTIGS.out.vcf
 			.filter{meta,_vcf,_tbi->parseBoolean(params.skip_XY)==false || !meta.contig.matches("(chr)?[XY]")}
-			.map{meta,vcf,tbi->[meta, vcf]}
+			.map{meta,vcf,_tbi->[meta, vcf]}
 		)
 	versions = versions.mix(PLINK2_VCF2PGEN.out.versions)
 
 	/** merge all pgen files */
 	PLINK2_MERGE_PGEN(
 		PLINK2_VCF2PGEN.out.pgen
-			.map{meta,pgen,psam,pvar->[pgen,psam,pvar]}
+			.map{_meta,pgen,psam,pvar->[pgen,psam,pvar]}
 			.flatMap()
 			.collect()
 			.map{files->[metadata,files.sort()]}
 		)
 	versions = versions.mix(PLINK2_MERGE_PGEN.out.versions)
 
-	keep_markers_ch = [[id:"pvar"],(params.step1_markers==null?([]):file("${params.step1_markers}"))]
+	// keep_markers_ch = [[id:"pvar"],(params.step1_markers==null?([]):file("${params.step1_markers}"))]
 
 	/** update pgen with data from pedigee */
 	UPDATE_PGEN(
@@ -213,8 +209,7 @@ workflow {
 	 * COVARIATES, convert from MDS if needed
 	 */
 	if(params.covariates==null) {
-		log.error("--covariates undefined")
-		exit -1;
+		exit(-1,"--covariates undefined")
 		}
 	else if(params.covariates.endsWith(".mds")) {
 		MDS_TO_COVARIATES([[id:"covariates"],file(params.covariates)])
@@ -231,7 +226,7 @@ workflow {
 	/**
 	 * ANNOTATIONS
 	 */
-	the_annot_ch = channel.empty()
+	// the_annot_ch = channel.empty()
 	make_annot_ch = channel.empty()
 
 	if(parseBoolean(params.with_functional_annotations)) {
@@ -277,16 +272,16 @@ workflow {
 	 *
 	 */ 
 	if(!isBlank(params.sliding_windows)) {
-		windows_ch = channel.of("${params.sliding_windows}").
-			flatMap{T->{
-			def L=[];
-			def a = T.split("[,]");
-			if(a.size()%2!=0) throw new IllegalArgumentException("not a pair ${params.sliding}");
-			for(int i=0;i<a.size();i+=2) {
-				L.add([ (a[i+0] as int) , (a[i+1] as int) ]);
-				}
-			return L;
-			}}
+		windows_ch = channel.of("${params.sliding_windows}")
+			.flatMap{T->{
+				def L=[];
+				def a = T.split("[,]");
+				if(a.size()%2!=0) exit(-1,"not a pair ${params.sliding}");
+				(0..<a.size()).each{i->
+					L.add([ (a[i+0] as int) , (a[i+1] as int) ]);
+					}
+				return L;
+				}}
 
 		REGENIE_SLIDING_ANNOT(
 			VCF_TO_CONTIGS.out.vcf
@@ -308,7 +303,7 @@ workflow {
 		if(params.select_bed.endsWith(".list")) {
 			ch1 = channel.fromPath(params.select_bed)
 				.splitText()
-				.map{fn->[[id:makeKey(fn)],file(nf.trim())]}
+				.map{fn->[[id:makeKey(fn)],file(fn.trim())]}
 				;
 			}
 		else
@@ -322,8 +317,8 @@ workflow {
 				VCF_TO_CONTIGS.out.vcf
 					.filter{meta,_vcf,_tbi->parseBoolean(params.skip_XY)==false || !meta.contig.matches("(chr)?[XY]")}
 				)
-			.multiMap{meta1,bed,meta2,vcf,tbi->
-				bed: [meta1,bed]
+			.multiMap{meta1,bed_file,meta2,vcf,tbi->
+				bed: [meta1,bed_file]
 				vcf: [meta2.plus(id:makeKey(meta2.id+"."+meta2.contig+"."+meta1.id)),vcf,tbi]
 				}
 
@@ -381,7 +376,7 @@ workflow {
 
 	//join manifest data (containing test-name, freq) and the tsv for the same test
 	to_qqman = MERGE_REGENIE.out.manifest
-		.map{meta,mf->mf}
+		.map{_meta,mf->mf}
 		.splitCsv(header:true,sep:'\t')
 		.combine(
 			MERGE_REGENIE.out.regenie
@@ -438,11 +433,11 @@ workflow {
 	/**
 	 * At the end, make QC, make versions, zip results
 	 */
-	COMPILE_VERSIONS(versions.collect().map{it.sort()})
+	COMPILE_VERSIONS(versions.collect().map{t->t.sort()})
 
 	MULTIQC(
 		[[id:"noconfig"],[]],
-		multiqc.map{meta,f->f}
+		multiqc.map{_meta,f->f}
 			.mix(COMPILE_VERSIONS.out.multiqc)
 			.collect()
 			.map{files->[[id:"regenie_mqc"],files.sort()]}
@@ -477,6 +472,6 @@ workflow {
 	README()
 	*/
 
+	runOnComplete(workflow)
 	}
 
-runOnComplete(workflow)

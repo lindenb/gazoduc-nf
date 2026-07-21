@@ -27,7 +27,7 @@ include { XSLTPROC             } from '../../../modules/xsltproc'
 include { DOWNLOAD_CYTOBAND    } from '../../../modules/ucsc/download.cytobands'
 workflow CYTOBAND_TO_SVG {
 take:
-    metadata
+    _metadata
     dict
     cytoband //meta,bed , Channel.empty or otherwise will be downloaded
 main:
@@ -37,7 +37,7 @@ main:
    DOWNLOAD_CYTOBAND(
     cytoband
         .ifEmpty([[id:"none"],""])
-        .filter{meta,f->meta.id=="none"}
+        .filter{meta,_f->meta.id=="none"}
         .combine(dict)
         .map{_meta1,_f1,meta,dictionary->[meta,dictionary]}
         )

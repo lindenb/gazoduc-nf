@@ -432,7 +432,7 @@ touch versions.yml "${prefix}_mqc.tsv"
 """
 }
 
-
+/*
 process TODO {
 script:
 	def regex_contig= "0-9X"
@@ -578,4 +578,4 @@ stub:
 """
 touch versions.yml
 """
-}
+} */
