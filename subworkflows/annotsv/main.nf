@@ -28,8 +28,8 @@ include { ANNOTSV_APPLY             } from '../../modules/annotsv/apply'
 workflow ANNOTSV {
     take:
         metadata
-        fasta
-        fai
+        _fasta
+        _fai
         dict
         vcfs
     main:

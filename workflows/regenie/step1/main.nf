@@ -42,12 +42,11 @@ include { UPDATE_PGEN                              } from '../step2/sub.nf'
 
 workflow {
 	versions = channel.empty()
-	multiqc = channel.empty()
-	metadata = [id:"regenie_step1"]
+	_multiqc = channel.empty()
+	_metadata = [id:"regenie_step1"]
 	
 	if(params.bim_bed_fam==null) {
-		log.error("--bim_bed_fam undefined")
-		exit -1
+		exit(-1,"--bim_bed_fam undefined")
 		}
 	else if(params.bim_bed_fam.endsWith(".bed")) {
 		bgen_ch = channel.of("${params.bim_bed_fam}")
@@ -77,7 +76,7 @@ workflow {
 
 	/** extract pedigrees, cases from vcf input and samplesheet */
 	DIGEST_SAMPLESHEET (
-		bgen_ch.map{meta,bed,bim,fam->[meta,fam]},
+		bgen_ch.map{meta,_bed,_bim,fam->[meta,fam]},
 		[[id:"samplesheet"],file(params.samplesheet)]
 		)
 	versions = versions.mix(DIGEST_SAMPLESHEET.out.versions)
@@ -99,8 +98,7 @@ workflow {
 	 * COVARIATES, convert from MDS if needed
 	 */
 	if(params.covariates==null) {
-		log.error("--covariates undefined")
-		exit -1;
+		exit(-1, "--covariates undefined")
 		}
 	else if(params.covariates.endsWith(".mds")) {
 		MDS_TO_COVARIATES([[id:"covariates"],file(params.covariates)])
@@ -118,10 +116,11 @@ workflow {
 		[[id:"no_exclude_markers"],[]],
 		bgen_ch /* bgen file */
 		)
-	loco_ch = REGENIE_STEP1.out.loco
+	_loco_ch = REGENIE_STEP1.out.loco
 		.map{meta,locos->[meta,(locos instanceof List ? locos:[locos])]}
 		.flatMap{row->flatMapByIndex(row,1)}
 	versions = versions.mix(REGENIE_STEP1.out.versions)	
+
+	runOnComplete(workflow)
 	}
 
-runOnComplete(workflow)

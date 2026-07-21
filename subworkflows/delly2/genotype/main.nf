@@ -58,7 +58,7 @@ main:
 
 
     all_dict =  bams_ch
-         .map{meta,bam,bai,fasta,fai,dict->[
+         .map{meta,_bam,_bai,_fasta,_fai,dict->[
             [id:meta.fasta_id, fasta_id:meta.fasta_id],
             dict
             ]}
@@ -93,7 +93,7 @@ main:
         )
     versions = versions.mix(VCF_SETDICT1.out.versions)
 
-    BCFTOOLS_SORT(VCF_SETDICT1.out.vcf.map{meta,vcf,tbi->[meta,vcf]})
+    BCFTOOLS_SORT(VCF_SETDICT1.out.vcf.map{meta,vcf,_tbi->[meta,vcf]})
     versions = versions.mix(BCFTOOLS_SORT.out.versions)
 
     BCFTOOLS_INDEX(BCFTOOLS_SORT.out.vcf)
@@ -102,9 +102,9 @@ main:
 
     dispatch3_ch = JVARKIT_BED_RENAME_CONTIGS.out.bed
         .combine(bams_ch)
-        .filter{meta1,bed,meta2,bam,bai,fasta,fai,dict->meta1.fasta_id==meta2.fasta_id}
+        .filter{meta1,_bed,meta2,_bam,_bai,_fasta,_fai,_dict->meta1.fasta_id==meta2.fasta_id}
         .combine(BCFTOOLS_INDEX.out.vcf)
-        .filter{meta1,bed,meta2,bam,bai,fasta,fai,dict,meta3,vcf,tbi->meta1.fasta_id==meta3.fasta_id}
+        .filter{meta1,_bed,_meta2,_bam,_bai,_fasta,_fai,_dict,meta3,_vcf,_tbi->meta1.fasta_id==meta3.fasta_id}
         .multiMap{meta1,bed,meta2,bam,bai,fasta,fai,dict,meta3,vcf,tbi->
             exclude: [meta1,bed]
             fasta: [meta2,fasta]

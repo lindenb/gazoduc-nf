@@ -49,7 +49,7 @@ main:
     //bams_ch.view()
 
     all_dict =  bams_ch
-         .map{meta,bam,bai,fasta,fai,dict->[
+         .map{meta,_bam,_bai,_fasta,_fai,dict->[
             [id:meta.fasta_id, fasta_id:meta.fasta_id],
             dict
             ]}
@@ -76,7 +76,7 @@ main:
 
     dispatch2_ch = JVARKIT_BED_RENAME_CONTIGS.out.bed
         .combine(bams_ch)
-        .filter{meta1,bed,meta2,bam,bai,fasta,fai,dict->meta1.fasta_id==meta2.fasta_id}
+        .filter{meta1,_bed,meta2,_bam,_bai,_fasta,_fai,_dict->meta1.fasta_id==meta2.fasta_id}
         .multiMap{meta1,bed,meta2,bam,bai,fasta,fai,dict->
             exclude: [meta1,bed]
             fasta: [meta2,fasta]
@@ -110,7 +110,7 @@ main:
             fasta_ch,
             fai_ch,
             calls_ch
-                .map{meta,bcf,csi->[bcf,csi]}
+                .map{_meta,bcf,csi->[bcf,csi]}
                 .flatten()
                 .collect()
                 .map{files->[[id:"${metadata.id?:""}merge"],files.sort()]}

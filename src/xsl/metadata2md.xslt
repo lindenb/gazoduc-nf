@@ -133,6 +133,9 @@ This documentation was generated on : </xsl:text>
 
 </xsl:text>
 <xsl:apply-templates select="section"/>
+<xsl:if test="param">
+        <xsl:apply-templates select="param" mode="list"/>
+</xsl:if>
 <xsl:text>
 </xsl:text>
 </xsl:template>

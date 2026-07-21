@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schema name="regenie_step2">
-<description></description>
+<description>apply <a href="https://rgcgithub.github.io/regenie/">regenie</a> to a vcf file.</description>
 <params>
   
   <param name="fasta" type="path" required="true">

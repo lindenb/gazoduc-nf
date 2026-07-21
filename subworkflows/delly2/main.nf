@@ -52,9 +52,9 @@ main:
         .combine(fasta_ch)
         .map{meta1,bam,bai,meta2,fasta->[meta2.plus(meta1),bam,bai,fasta]}
         .combine(fai_ch)
-        .map{meta1,bam,bai,fasta,meta2,fai->[meta1,bam,bai,fasta,fai]}
+        .map{meta1,bam,bai,fasta,_meta2,fai->[meta1,bam,bai,fasta,fai]}
         .combine(dict_ch)
-        .map{meta1,bam,bai,fasta,fai,meta2,dict->[meta1,bam,bai,fasta,fai,dict]}
+        .map{meta1,bam,bai,fasta,fai,_meta2,dict->[meta1,bam,bai,fasta,fai,dict]}
         .mix(branch1.with_fasta) //and mix with bams with fasta
 
      /** if there is no meta.status, treat everyone as case */
@@ -66,7 +66,7 @@ main:
             fai,
             dict
             ]}
-            .branch{meta,bam,bai,fasta,fai,dict->
+            .branch{meta,_bam,_bai,_fasta,_fai,_dict->
                 controls : !isBlank(meta.status) && meta.status=="control"
                 cases : true
             }.set{bams_status_ch}
