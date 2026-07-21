@@ -32,7 +32,7 @@ process PB_GERMLINE {
     def lib = meta.LIB?:sample
     def pl = meta.PL?:"ILLUMINA"
     def with_bqsr = task.ext.with_bqsr==true
-    def bwa="-M"
+    // def bwa="-M"
     def cpu_per_gpu = task.ext.cpu_per_gpu
     def bqsr_args = with_bqsr? "--knownSites \"${known_vcf.name}\"   --out-recal-file \"${sample}.bqsr.report.txt\"   " : ""
     def fixmate_args = task.ext.with_fixmate ? "--fix-mate" :""

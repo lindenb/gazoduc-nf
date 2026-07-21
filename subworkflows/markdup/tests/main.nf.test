@@ -20,7 +20,7 @@ nextflow_workflow {
                 input[1] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa")]
                 input[2] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa.fai")]
                 input[3] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.dict")]
-                input[4] = Channel.empty() 
+                input[4] = channel.empty() 
                 """
             }
         }
@@ -40,7 +40,7 @@ nextflow_workflow {
                 input[1] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa")]
                 input[2] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa.fai")]
                 input[3] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.dict")]
-                input[4] = Channel.of(
+                input[4] = channel.of(
                         [[id:"S1"],file("${projectDir}/tests/data/S1.bam")],
                         [[id:"S2"],file("${projectDir}/tests/data/S2.bam")]
                         ) 
@@ -63,7 +63,7 @@ nextflow_workflow {
                 input[1] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa")]
                 input[2] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa.fai")]
                 input[3] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.dict")]
-                input[4] = Channel.of(
+                input[4] = channel.of(
                         [[id:"S1"],file("${projectDir}/tests/data/S1.bam")]
                         ) 
                 """
@@ -86,7 +86,7 @@ nextflow_workflow {
                 input[1] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa")]
                 input[2] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa.fai")]
                 input[3] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.dict")]
-                input[4] = Channel.of(
+                input[4] = channel.of(
                         [[id:"S1"],file("${projectDir}/tests/data/S1.bam")]
                         ) 
                 """
@@ -108,7 +108,7 @@ nextflow_workflow {
                     input[1] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa")]
                     input[2] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa.fai")]
                     input[3] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.dict")]
-                    input[4] = Channel.of(
+                    input[4] = channel.of(
                             [[id:"S1"],file("${projectDir}/tests/data/S1.bam")],
                             [[id:"S1"],file("${projectDir}/tests/data/S1.cram")]
                             ) 

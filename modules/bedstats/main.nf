@@ -35,7 +35,7 @@ output:
 	path("*_mqc.{html,csv}"),optional:true,emit:multiqc
 	path("versions.yml"),emit:versions
 script:	
-    def prefix = task.ext.prefix?:"\${MD5}.summary"
+    // def prefix = task.ext.prefix?:"${meta.id}"
 """
 hostname 1>&2
 set -o pipefail

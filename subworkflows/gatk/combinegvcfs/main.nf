@@ -32,21 +32,13 @@ include { flatMapByIndex              } from '../../../modules/utils/functions.n
 /**
 factor : when using COMBINEGVCFS_MAKE we can parallelize 10x in the same process
 */
-List makeSQRT(def bed,def vcf_files,def factor) {
+def makeSQRT(def bed,def vcf_files,def factor) {
 	def L = vcf_files.sort();
-	def n = (int)Math.ceil(Math.sqrt(L.size()));
+	def n = (java.lang.Math.ceil(java.lang.Math.sqrt(L.size())) as int); 
 	if(n< 25) n=25;
-	def returnList = [];
-	def i=0;
-	while(i< L.size()) {
-		def currList = [];
-		while(i< L.size() && currList.size() < n*factor ) {
-			currList.add(L.get(i));
-			i++;
-			}
-		 if(!currList.isEmpty()) returnList.add([bed,currList]);
-		}
-	return returnList;
+        def chunkSize = n * factor
+        def returnList = L.collate(chunkSize).collect { chunk -> [bed, chunk] }
+        return returnList
 	}
 
 

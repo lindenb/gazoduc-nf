@@ -26,7 +26,7 @@ nextflow_process {
  				input[6] = [ [id:"no_ped"],[]]
                 input[7] = [ [id:"vcf"], file("${projectDir}/tests/data/rotavirus_rf.vcf.gz"), file("${projectDir}/tests/data/rotavirus_rf.vcf.gz.tbi")]
 
-  				input[8] = Channel.of(1,2,3,4,5)
+  				input[8] = channel.of(1,2,3,4,5)
                             .map{f->"${projectDir}/tests/data/S\${f}.bam"}
                             .map{f->[[
                                 id:"test",
@@ -66,7 +66,7 @@ nextflow_process {
  				input[6] = [ [id:"no_ped"],[]]
                 input[7] = [ [id:"no_vcf"], [], [] ]
 
-  				input[8] = Channel.of(1,2,3,4,5)
+  				input[8] = channel.of(1,2,3,4,5)
                             .map{f->"${projectDir}/tests/data/S\${f}.bam"}
                             .map{f->[[
                                 id:"no_vcf",
@@ -108,7 +108,7 @@ nextflow_process {
  				input[6] = [ [id:"no_ped"],[]]
                 input[7] = [ [id:"vcf"], file("${projectDir}/tests/data/rotavirus_rf.vcf.gz"), file("${projectDir}/tests/data/rotavirus_rf.vcf.gz.tbi")]
 
-  				input[8] = Channel.of(1,2,3,4,5)
+  				input[8] = channel.of(1,2,3,4,5)
                             .map{f->"${projectDir}/tests/data/S\${f}.bam"}
                             .map{f->[[
                                 id:"stub",

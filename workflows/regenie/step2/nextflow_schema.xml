@@ -1,7 +1,50 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<schema>
-
+<schema name="regenie_step2">
+<description></description>
 <params>
+  
+  <param name="fasta" type="path" required="true">
+    <description>Reference genome fasta file</description>
+  </param>
+
+  <param name="prefix" type="string" >
+    <description>output file prefix</description>
+  </param>
+
+  <param name="outdir" type="path">
+    <description>output directory</description>
+  </param>  
+
+  <param name="covariates" type="path" required="true">
+    <description>MDS file produced by plink</description>
+  </param>
+
+  <param name="step1_loco" type="path" required="true">
+    <description>loco file produced by regenie step1</description>
+  </param>
+
+  <param name="with_functional_annotations" type="boolean">
+     <description>when this is false functional annotation (missense, anonymous, etc, won't be used </description>
+  </param>
+  <param name="custom_annotation2mask" type="path">
+     <description>custom tab delimited file mapping functional annot . Mapping annotation to mask(s) : <code>ANNOTATION(tab)SCORE[0-1](tab)MASK_NAME1(,MASK_NAME2,...)*</code> . for functional annotation . See the main.nf for an example</description>
+  </param>
+  
+  <param name="sliding_windows" type="string">
+    <description>sliding window size: ([window_size,window_shift])+ </description>
+  </param>
+
+  <param name="with_circos" type="boolean">
+    <description>Make CIRCOS circular plot</description>
+  </param>
+
+  <param name="vcf" type="path">
+    <description>Input VCF processed by the <code>wgselect</code> workflow.</description>
+  </param>
+  
+
   <param name="with_vcf_stats" type="boolean" default="false" description="run stats about the input VCF"/>
 </params>
+
+
 </schema>

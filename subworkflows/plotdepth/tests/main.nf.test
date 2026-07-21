@@ -24,7 +24,7 @@ nextflow_workflow {
                 input[3] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.dict")]
                 input[4] = [[id:"no_gtf"], [], [] ]
                 input[5] = [[id:"bed1"], file("${projectDir}/tests/data/rotavirus_rf.01.bed")]
-                input[6] = Channel.of(1..5)
+                input[6] = channel.of(1..5)
                         .flatMap()
                         .map{v-> [[id:"S\${v}"], "${projectDir}/tests/data/S\${v}.bam"]}
                         .map{m,f->[m,file(f),file(f+".bai")]}

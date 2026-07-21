@@ -36,7 +36,6 @@ take:
 	svgs
 main:
 	versions = channel.empty()
-	multiqc = channel.empty()
     pdf = channel.empty()
     png = channel.empty()
     jpg = channel.empty()
@@ -73,7 +72,7 @@ main:
         }
 emit:
     versions
-    multiqc
+    multiqc = channel.empty()
     pdf
     png
     jpg

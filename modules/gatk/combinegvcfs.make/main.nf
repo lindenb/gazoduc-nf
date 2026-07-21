@@ -42,8 +42,8 @@ output:
     path("versions.yml"),emit:versions
 script:
    def prefix= task.ext.prefix?:"${makeKey([gvcf_and_tbis.sort(),optional_bed])}"
-   def args1 = task.ext.args1?:"-G StandardAnnotation -G AS_StandardAnnotation"
-   def args2 = task.ext.args2?:""
+   // def args1 = task.ext.args1?:"-G StandardAnnotation -G AS_StandardAnnotation"
+   // def args2 = task.ext.args2?:""
    def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP -XX:-UsePerfData"
    def n_gvcfs = gvcf_and_tbis.findAll{F->F.name.endsWith(".g.vcf.gz")}.size()
    def n_gvcf_per_group = java.lang.Math.max((1 as int), ((n_gvcfs/task.cpus) as int))

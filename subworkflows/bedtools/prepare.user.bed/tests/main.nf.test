@@ -18,11 +18,11 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] = [id:"hg38"]
-                input[1] = Channel.of( [[id:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.fa") ] )
-                input[2] = Channel.of( [[id:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.fa.fai") ] )
-                input[3] = Channel.of( [[id:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.dict") ] )
-		input[4] = Channel.of( [[id:"scatter"],file("${projectDir}/tests/data/rotavirus_rf.01.bed") ] )
-		input[5] = Channel.of( [[id:"bed"],file("${projectDir}/tests/data/rotavirus_rf.01.bed") ] )
+                input[1] = channel.of( [[id:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.fa") ] )
+                input[2] = channel.of( [[id:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.fa.fai") ] )
+                input[3] = channel.of( [[id:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.dict") ] )
+		input[4] = channel.of( [[id:"scatter"],file("${projectDir}/tests/data/rotavirus_rf.01.bed") ] )
+		input[5] = channel.of( [[id:"bed"],file("${projectDir}/tests/data/rotavirus_rf.01.bed") ] )
                 """
             }
         }

@@ -17,7 +17,7 @@ nextflow_process {
             }
             process {
                 """
-	            input[0] = Channel.of("[1,2,3,4,true,false,null,{}]").collectFile(name:"jeter.json").map{f->[[id:"zorg"],f]}
+	            input[0] = channel.of("[1,2,3,4,true,false,null,{}]").collectFile(name:"jeter.json").map{f->[[id:"zorg"],f]}
                 """
             }
         }
@@ -40,7 +40,7 @@ nextflow_process {
             }
             process {
                 """
-	            input[0] = Channel.of("[1,2,3,4,true,false,null,{}]").collectFile(name:"jeter.json").map{f->[[id:"zorg"],f]}
+	            input[0] = channel.of("[1,2,3,4,true,false,null,{}]").collectFile(name:"jeter.json").map{f->[[id:"zorg"],f]}
                 """
             }
         }

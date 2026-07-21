@@ -26,7 +26,6 @@ include { SEQKIT_SPLIT2   } from '../../../modules/seqkit/split2'
 def restorePairs(def meta, def fastqs) {
 
 	def L=[];
-	int i=0;
 	//System.err.println("restorePairs "+fastqs);
 
 	def R1 = fastqs.findAll{F->F.name.contains("_R1_part_")}.sort();
@@ -38,7 +37,7 @@ def restorePairs(def meta, def fastqs) {
 
 	if(R1.isEmpty() && !fastqs.isEmpty()) throw new IllegalArgumentException("restore R1.size==0");
 
-	for(i=0;i< R1.size();i++) {
+	(0..<R1.size()).each{i->
 		def hash = meta.plus([splid_id:"split_"+(i+1)])
 		def f1 = R1[i];
 		def f2 = R2[i];
@@ -51,10 +50,9 @@ def restorePairs(def meta, def fastqs) {
 
 def addSplitIndexForSingleEnd(def meta,def fastqs) {
 	def L=[];
-	int i=0;
 	def R0 = fastqs.findAll{F->F.name.contains("_R0_part_")}.sort();
 	if(R0.size() != fastqs.size()) throw new IllegalArgumentException("restore R0.size!=fastqs.size()");
-	for(i=0;i< R0.size();i++) {
+	(0..< R0.size()) {i->
 		def hash = meta.plus([splid_id:"split_"+(i+1)])
 		L.add([hash, R0[i]]);
 		}
@@ -64,7 +62,7 @@ def addSplitIndexForSingleEnd(def meta,def fastqs) {
 /** split FASTQ using seqtk split2 */
 workflow SEQKIT_SPLIT {
 	take:
-		meta
+		metadata
         fastqs // [meta, [R1,R2]] or [meta,R0] or [meta,R1,R2] or [meta,[R0]]
 	main:		
 		versions = channel.empty()
@@ -92,7 +90,7 @@ workflow SEQKIT_SPLIT {
 
         fastqs_out = fastqs
 
-		if(meta.disable_split==null || meta.disable_split==false) {
+		if(metadata.disable_split==null || metadata.disable_split==false) {
 			
 			 
 
@@ -100,13 +98,13 @@ workflow SEQKIT_SPLIT {
 			versions = versions.mix(SEQKIT_SPLIT2.out.versions)
 			
 			ch1 = SEQKIT_SPLIT2.out.fastqs
-				.branch{_meta,fastqs->
-					paired: fastqs.size()>1 &&  
-							fastqs.findAll{F->F.name.contains("_R0_part_")}.size() ==0 && 
-							fastqs.findAll{F->F.name.contains("_R1_part_")}.size() ==  fastqs.findAll{F->F.name.contains("_R2_part_")}.size()
-					single: fastqs.findAll{F->F.name.contains("_R1_part_")}.size() == 0 && 
-							fastqs.findAll{F->F.name.contains("_R2_part_")}.size() == 0 && 
-							fastqs.findAll{F->F.name.contains("_R0_part_")}.size() ==  fastqs.size()
+				.branch{_meta,fqs->
+					paired: fqs.size()>1 &&  
+							fqs.findAll{F->F.name.contains("_R0_part_")}.size() ==0 && 
+							fqs.findAll{F->F.name.contains("_R1_part_")}.size() ==  fqs.findAll{F->F.name.contains("_R2_part_")}.size()
+					single: fqs.findAll{F->F.name.contains("_R1_part_")}.size() == 0 && 
+							fqs.findAll{F->F.name.contains("_R2_part_")}.size() == 0 && 
+							fqs.findAll{F->F.name.contains("_R0_part_")}.size() ==  fqs.size()
 					others : true
 				}
 
@@ -118,7 +116,7 @@ workflow SEQKIT_SPLIT {
 					)
 
 			fastqs_out = fastqs_out.mix(
-					ch1.paired.flatMap{meta,fastqs->restorePairs(meta,fastqs)}
+					ch1.paired.flatMap{meta,fqs->restorePairs(meta,fqs)}
 				)
 		}
 

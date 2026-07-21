@@ -19,11 +19,11 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] = [id:"x"]
-                input[1] = Channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa")])
-                input[2] = Channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa.fai")])
-                input[3] = Channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.dict")])
-                input[4] = Channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.gtf")])
-                input[5] = Channel.of(
+                input[1] = channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa")])
+                input[2] = channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa.fai")])
+                input[3] = channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.dict")])
+                input[4] = channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.gtf")])
+                input[5] = channel.of(
                     [[id:"bed1"], file("${projectDir}/tests/data/rotavirus_rf.01.bed")],
                     [[id:"bed2"], file("${projectDir}/tests/data/rotavirus_rf.02.bed")]
                     )
@@ -51,11 +51,11 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] = [id:"x"]
-                input[1] = Channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa")])
-                input[2] = Channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa.fai")])
-                input[3] = Channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.dict")])
-                input[4] = Channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.gtf")])
-                input[5] = Channel.of(
+                input[1] = channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa")])
+                input[2] = channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa.fai")])
+                input[3] = channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.dict")])
+                input[4] = channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.gtf")])
+                input[5] = channel.of(
                     [[id:"bed1"], file("${projectDir}/tests/data/rotavirus_rf.01.bed")],
                     [[id:"bed2"], file("${projectDir}/tests/data/rotavirus_rf.02.bed")]
                     )

@@ -19,7 +19,7 @@ nextflow_workflow {
             workflow {
                 """
                input[0] = [id:"meta",bam2fastq_method:"samtools"]
-               input[1]= Channel.of(
+               input[1]= channel.of(
                			[
                			[id:"S1"],
                			file("${projectDir}/tests/data/S1.bam"),
@@ -51,7 +51,7 @@ nextflow_workflow {
             workflow {
                 """
                input[0] = [id:"meta",bam2fastq_method:"samtools"]
-               input[1]= Channel.of(
+               input[1]= channel.of(
                			[
                			[id:"S1"],
                			file("${projectDir}/tests/data/S1.cram"),
@@ -85,7 +85,7 @@ test("BAM_SAMTOOLS_BED") {
             workflow {
                 """
                input[0] = [id:"meta",bam2fastq_method:"samtools"]
-               input[1]= Channel.of(
+               input[1]= channel.of(
                			[
                			[id:"S1"],
                			file("${projectDir}/tests/data/S1.bam"),
@@ -118,7 +118,7 @@ test("BAM_SAMTOOLS_BED") {
             workflow {
                 """
                input[0] = [id:"meta",bam2fastq_method:"picard"]
-               input[1]= Channel.of(
+               input[1]= channel.of(
                			[
                			[id:"S1"],
                			file("${projectDir}/tests/data/S1.bam"),
@@ -151,7 +151,7 @@ test("BAM_SAMTOOLS_BED") {
             workflow {
                 """
                input[0] = [id:"meta",bam2fastq_method:"picard"]
-               input[1]= Channel.of(
+               input[1]= channel.of(
                			[
                			[id:"S1"],
                			file("${projectDir}/tests/data/S1.cram"),
@@ -183,7 +183,7 @@ test("BAM_SAMTOOLS_NO_REF") {
             workflow {
                 """
                input[0] = [id:"meta",bam2fastq_method:"samtools"]
-               input[1]= Channel.of(
+               input[1]= channel.of(
                			[
                			[id:"S1"],
                			file("${projectDir}/tests/data/S1.bam"),

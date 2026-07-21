@@ -35,7 +35,7 @@ include { PB_MARKDUP                                  } from '../../modules/para
 
 workflow MARK_DUPLICATES {
 	take:
-		meta
+		metadata
         fasta
         fai
         dict
@@ -45,25 +45,25 @@ workflow MARK_DUPLICATES {
 		out_bams = channel.empty()
 		multiqc = channel.empty()
 
-		if(meta.markdup_enabled==null) {
+		if(metadata.markdup_enabled==null) {
             log.warn("MARKDUP undefined meta.markdup_enabled")
             }
 		
 	
-		if(meta.markdup_enabled==null || meta.markdup_enabled==true) {
-            if(meta.markdup_method==null) {
+		if(metadata.markdup_enabled==null || metadata.markdup_enabled==true) {
+            if(metadata.markdup_method==null) {
                 log.warn("MARKDUP undefined meta.markdup_method")
                 }
             
 
-        if(meta.markdup_method==null || meta.markdup_method.matches("(markduplicates|gatk|picard|pb|parabricks)")) {
+        if(metadata.markdup_method==null || metadata.markdup_method.matches("(markduplicates|gatk|picard|pb|parabricks)")) {
             GAKT_MARK_DUPLICATES(
                 fasta,
                 fai,
                 dict,
                 bams
-                    .map{it.size()==3?it: [it[0],it[1],null]} // bai provided ?
-                    .map{meta,bam,bai->[meta.id,meta,bam]}
+                    .map{t->t.size()==3?t: [t[0],t[1],null]} // bai provided ?
+                    .map{meta,bam,_bai->[meta.id,meta,bam]}
                     .groupTuple()
                     .map{id,metas,bam_files->[metas[0],bam_files.sort()]}
                 )
@@ -71,16 +71,16 @@ workflow MARK_DUPLICATES {
             out_bams = GAKT_MARK_DUPLICATES.out.bam
             multiqc = multiqc.mix(GAKT_MARK_DUPLICATES.out.metrics)
             }
-        else if(meta.markdup_method.equals("sambamba") || meta.markdup_method.equals("samtools")) {
+        else if(metadata.markdup_method.equals("sambamba") || metadata.markdup_method.equals("samtools")) {
             
             /* branch so bams that have been splitted  */
             ch1 =   bams
-                .map{it.size()==3?it: [it[0],it[1],null]} // bai provided
-                .map{meta,bam,bai->[meta.id,meta,bam]}
+                .map{t->t.size()==3?t: [t[0],t[1],null]} // bai provided
+                .map{meta,bam,_bai->[meta.id,meta,bam]}
                 .groupTuple()
                 .map{id,metas,bam_files->[metas[0],bam_files.sort()]}
-                .branch{
-                    needmerge: it[1].size() > 1
+                .branch{t->
+                    needmerge: t[1].size() > 1
                     one: true
                     }
             
@@ -98,7 +98,7 @@ workflow MARK_DUPLICATES {
                         ch1.one.map{meta,bam_files->[meta,bam_files[0]]}
                         )
 
-            if(meta.markdup_method.equals("sambamba")) {
+            if(metadata.markdup_method.equals("sambamba")) {
                 SAMBAMBA_MARKDUP(merged_ch)
                 versions = versions.mix(SAMBAMBA_MARKDUP.out.versions)
                 out_bams = SAMBAMBA_MARKDUP.out.bam
@@ -121,7 +121,7 @@ workflow MARK_DUPLICATES {
                 multiqc = multiqc.mix(SAMTOOLS_MARKDUP.out.json)
                 }
             }
-        else if(meta.markdup_method.matches("(pb|parabricks)"))  {
+        else if(metadata.markdup_method.matches("(pb|parabricks)"))  {
             PB_MARKDUP(
                 fasta,
                 fai,
@@ -132,7 +132,7 @@ workflow MARK_DUPLICATES {
             }
         else
             {
-            throw new IllegalArgumentException("Boum MAP_BWA undefined meta.markdup_method: ${meta.markdup_method}");
+            throw new IllegalArgumentException("Boum MAP_BWA undefined meta.markdup_method: ${metadata.markdup_method}");
             }
         }
     else

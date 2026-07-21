@@ -54,7 +54,7 @@ script:
 	if(model_type.isEmpty()) throw new IllegalArgumentException("${task.process} missing ext.model_type (e.g WGS,WES,PACBIO,ONT_R104,HYBRID_PACBIO_ILLUMINA)");
 	def child = meta.id
 	def parent = meta.parent
-	def prefix = task.ext.prefix?:"deepvariant"
+	// def prefix = task.ext.prefix?:"deepvariant"
 	def keep_gvcf= (task.ext.keep_gvcf?:true).toBoolean()
 	def keep_vcf= (task.ext.keep_vcf?:true).toBoolean()
 """
@@ -67,7 +67,7 @@ script:
 		--reads_child "${C_bam}" \\
 		--reads_parent "${P_bam}" \\
 		--sample_name_child "${child}" \\
-	    --sample_name_parent1 "${father}" \\
+	        --sample_name_parent1 "${parent}" \\
 		--num_shards ${task.cpus} \\
 		--intermediate_results_dir TMP/TMP \\
 		${optional_bed?"--regions ${optional_bed}":""} \\

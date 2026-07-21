@@ -36,9 +36,9 @@ include { JVARKIT_VCF_SET_DICTIONARY  as VCF_SETDICT2  } from '../../../modules/
 workflow DELLY_GENOTYPE {
 take:
 	metadata
-	fasta
-	fai
-	dict
+	fasta_ch
+	fai_ch
+	dict_ch
     genotype_vcf // meta,vcf,tbi
     exclude_bed_ch //meta,bed
 	bams_ch //
@@ -126,7 +126,7 @@ main:
     raw_calls_ch = CALL_DELLY.out.vcf
 
     VCF_SETDICT2(
-        dict,
+        dict_ch,
         raw_calls_ch
         )
     versions = versions.mix(VCF_SETDICT2.out.versions)
@@ -137,15 +137,15 @@ main:
     if(metadata.with_merge==null || parseBoolean(metadata.with_merge)) {
 
         MERGE_GENOTYPES(
-            calls_ch.
-                flatMap{_meta,bcf,csi->[bcf,csi]}.
-                collect().
-                map{files->[[id:"${metadata.id?:""}merge"],files.sort()]}
+            calls_ch
+                .flatMap{_meta,bcf,csi->[bcf,csi]}
+                .collect()
+                .map{files->[[id:"${metadata.id?:""}merge"],files.sort()]}
             )
         versions = versions.mix(MERGE_GENOTYPES.out.versions)
 
 
-        FILTER_DELLY(fasta,fai,MERGE_GENOTYPES.out.vcf)
+        FILTER_DELLY(fasta_ch,fai_ch,MERGE_GENOTYPES.out.vcf)
         versions = versions.mix(FILTER_DELLY.out.versions)
 
         vcf = FILTER_DELLY.out.vcf

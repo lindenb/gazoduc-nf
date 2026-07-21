@@ -37,7 +37,7 @@ workflow ANNOTATE_ELSEWHERE {
 	main:
 
 			annotate_ch = ANNOTATE(
-				
+				[:] /* bug , todo */
 				, vcfs)
 			
 	emit:

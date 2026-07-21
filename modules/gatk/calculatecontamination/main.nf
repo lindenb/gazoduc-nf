@@ -40,7 +40,7 @@ mkdir -p TMP
 
 gatk --java-options "${jvm}" CalculateContamination \\
     -I "${table1}" \\
-    ${opt_table2?"-matched \"${table2}\"":""} \\
+    ${opt_table2?"-matched \"${opt_table2}\"":""} \\
     -O TMP/jeter.contamination.table
 
 mv TMP/jeter.contamination.table "${meta.id}.contamination.table"

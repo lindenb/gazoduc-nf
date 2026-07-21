@@ -21,7 +21,7 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] = [id:"orad"]
-                input[1] = Channel.of([[id:"S1"],file("${projectDir}/tests/data/S1_S10_L008_R2_001.fastq.ora")])
+                input[1] = channel.of([[id:"S1"],file("${projectDir}/tests/data/S1_S10_L008_R2_001.fastq.ora")])
                 """
             }
         }
@@ -43,7 +43,7 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] = [id:"orad"]
-                input[1] = Channel.of([ [id:"S1"], file("${projectDir}/tests/data/S1_S10_L008_R2_001.fastq.ora")])
+                input[1] = channel.of([ [id:"S1"], file("${projectDir}/tests/data/S1_S10_L008_R2_001.fastq.ora")])
                 """
             }
         }

@@ -26,12 +26,12 @@ include {BED_CLUSTER          } from '../../../modules/jvarkit/bedcluster'
 include {DEEP_TRIO3           } from '../../../modules/deepvariant/deep_trio3'
 include {DEEP_VARIANT_CALL    } from '../../../modules/deepvariant/call'
 include {GLNEXUS_GENOTYPE     } from '../../../modules/glnexus/genotype'
-include {BCFTOOLS_CONCAT       } from '../../../modules/bcftools/concat'
+include {BCFTOOLS_CONCAT       } from '../../../modules/bcftools/concat3'
 
 
 workflow DEEPVARIANT_TRIOS {
 take:
-	meta
+	metadata
 	fasta
 	fai
 	dict
@@ -46,11 +46,10 @@ main:
 	BED_CLUSTER(dict,bed)
 	versions = versions.mix(BED_CLUSTER.out.versions)
 
-	bed = BED_CLUSTER.out.bed.flatMap{
-		def L=[];
-		for(f in it[1]) {
-			L.add([[id:f.name],f]);
-			}
+	bed = BED_CLUSTER.out.bed.flatMap{tuple->
+		def meta = tuple[0]
+ 		def files = tuple[1]
+		def L= files.collect { f -> [[id: f.name], f] }
 		return L;
 		}
 
@@ -149,8 +148,7 @@ main:
 		GLNEXUS_GENOTYPE.out.vcf
 			.map{[it[1],it[2]]} //vcf, tbi
 			.collect()
-			.map{[[id:"deepvariant"],it]},
-		[[id:"no_bed"],[]]
+			.map{[[id:"deepvariant"],it]}
 		)
 	versions= versions.mix(BCFTOOLS_CONCAT.out.versions)
 

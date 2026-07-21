@@ -110,7 +110,7 @@ END_VERSIONS
 
 
 process ANNOTATE {
-tag "${meta.id?vcf.name}"
+tag "${meta.id}"
 afterScript "rm -rf TMP"
 input:
 	tuple val(met1),path(database),path(database_idx)

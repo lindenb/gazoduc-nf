@@ -55,7 +55,7 @@ samplot plot \\
     -b \$(cut -f 2 TMP/jeter.csv | pastet -s -d ' ') \\
     -O pdf \\
     -d TMP/IMAGES \\
-    ${gatk_pedigree?:"--ped \"${gatk_pedigree}\"":""} \\
+    ${gatk_pedigree?"--ped \"${gatk_pedigree}\"":""} \\
     -t '${type}' \\
     ${gff3?:"-T \"${gff3}\"":""} \\
     ${tabix?:"-A \"${tabix}\"":""} \\

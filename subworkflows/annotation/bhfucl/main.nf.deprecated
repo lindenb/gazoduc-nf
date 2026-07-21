@@ -27,7 +27,7 @@ SOFTWARE.
 
 workflow BHFUCL {
 	take:
-		meta
+		_meta
 		fasta
 		fai
 		dict
@@ -135,7 +135,7 @@ output:
 script:
     def TAG = task.ext.tag?:"BHFUCL"
 	def prefix=task.ext.prefix?:vcf.baseName+".bhfucl"
-    def distance = task.ext.distance?:1000;
+    _def distance = task.ext.distance?:1000;
 """
 hostname 1>&2
 set -o pipefail

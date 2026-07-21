@@ -46,7 +46,6 @@ take:
 	vcfs //meta,vcf,tbi
 main:
 	versions = channel.empty()
-	multiqc  = channel.empty()
 	
 	if( metadata.force_level2 ==null) {
 		log.warn("BCFTOOLS_CONCAT_ALL metadata.force_level2 undefined")
@@ -91,6 +90,6 @@ main:
 emit:
 	vcf = out_vcf
 	versions
-	multiqc
+	multiqc  = channel.empty()
 }
 

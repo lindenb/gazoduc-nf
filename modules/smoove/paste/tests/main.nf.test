@@ -20,7 +20,7 @@ nextflow_process {
                 input[0] =  [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa")]
                 input[1] =  [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa.fai")]
                 input[2] =  [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.dict")]
-                input[3] =  Channel.of(
+                input[3] =  channel.of(
 			[[id:"xbed"], file("${projectDir}/tests/data/rotavirus_rf.vcf.gz"), file("${projectDir}/tests/data/rotavirus_rf.vcf.gz.tbi")]
 			)
                 """

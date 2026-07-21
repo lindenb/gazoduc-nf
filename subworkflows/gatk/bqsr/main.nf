@@ -34,7 +34,7 @@ include {GATK4_GATHER_BQSR       } from '../../../modules/gatk/gatherbqsr'
 
 workflow BQSR {
 take:
-	meta
+	metadata
 	fasta
 	fai
 	dict
@@ -50,7 +50,7 @@ main:
 	versions = versions.mix( BED_CLUSTER.out.versions)
 
 	by_bed = BED_CLUSTER.out.bed
-		.map{meta,beds->beds}
+		.map{_meta,beds->beds}
 		.map{beds->(beds instanceof List?beds:[beds])}
 		.flatMap()
 	
@@ -65,7 +65,7 @@ main:
 	
 	GATK4_GATHER_BQSR(
 		BASE_RECALIBRATOR.out.table
-			.map{meta,bam,bai,table->[meta,table]}
+			.map{meta,_bam,_bai,table->[meta,table]}
 			.groupTuple()
 		)
 	versions = versions.mix( GATK4_GATHER_BQSR.out.versions)

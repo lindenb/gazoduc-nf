@@ -34,7 +34,7 @@ include { parseBoolean              } from '../../modules/utils/functions.nf'
 
 workflow BAM_QC {
 take:
-	meta
+	metadata
 	fasta
 	fai
 	dict
@@ -48,27 +48,27 @@ main:
 	mosdepth_summary = channel.empty()
 	mosdepth_regions = channel.empty()
 
-	if(meta.with_mosdepth==null) {
+	if(metadata.with_mosdepth==null) {
 		log.warn("BAM_QC: undefined meta.with_mosdepth");
 		}
-	if(meta.with_samtools_stats==null) {
+	if(metadata.with_samtools_stats==null) {
 		log.warn("BAM_QC: undefined meta.with_samtools_stats");
 		}
-	if(meta.with_samtools_idxstats==null) {
+	if(metadata.with_samtools_idxstats==null) {
 		log.warn("BAM_QC: undefined meta.with_samtools_idxstats");
 		}
-	if(meta.with_samtools_flagstats==null) {
+	if(metadata.with_samtools_flagstats==null) {
 		log.warn("BAM_QC: undefined meta.with_samtools_flagstats");
 		}
-	if(meta.with_collect_metrics==null) {
+	if(metadata.with_collect_metrics==null) {
 		log.warn("BAM_QC: undefined meta.with_collect_metrics");
 		}		
-	if(meta.with_depth_outliers==null) {
+	if(metadata.with_depth_outliers==null) {
 		log.warn("BAM_QC: undefined meta.with_depth_outliers");
 		}		
 
 
-	if(meta.with_mosdepth==null || parseBoolean(meta.with_mosdepth)) {
+	if(metadata.with_mosdepth==null || parseBoolean(metadata.with_mosdepth)) {
 		/***************************************************
 		*
 		*  MOSDEPTH
@@ -77,7 +77,7 @@ main:
 		MOSDEPTH(
 			fasta,
 			fai,
-			bams.combine(bed).map{meta1,bam,bai,_meta2,bed->[meta1,bam,bai,bed]} ,
+			bams.combine(bed).map{meta1,bam,bai,_meta2,bedf->[meta1,bam,bai,bedf]} ,
 			)
 		versions_ch = versions_ch.mix(MOSDEPTH.out.versions)
 
@@ -143,32 +143,35 @@ main:
 					]]}
 
 
-		if(meta.with_depth_outliers==null || parseBoolean(meta.with_depth_outliers)) {
+		if(metadata.with_depth_outliers==null || parseBoolean(metadata.with_depth_outliers)) {
 			/** outliers of DEPTH */
 			treshold_ch = channel.of(100,1000);
 
 			ch1 = mosdepth_summary
 				.combine(treshold_ch)
-				.map{_meta,summary,fold->[meta.id,meta.plus(treshold:fold),summary]}
+				.map{meta,summary,fold->[meta.id,meta.plus(treshold:fold),summary]}
 				.join(bams.map{[it[0].id,it[0],it[1],it[2]]}, )
 				.combine(bed)
-				.map{sample,meta1,summary,meta2,bam,bai,meta3,bed->[meta1,summary,bam,bai,bed]}
+				.map{sample,meta1,summary,meta2,bam,bai,meta3,bed_file->[meta1,summary,bam,bai,bed_file]}
 			
 
 			DEPTH_OUTLIER(fasta,fai,ch1)
 			versions_ch = versions_ch.mix(DEPTH_OUTLIER.out.versions)
 
-			DEPTH_OUTLIER_MERGE_ALL_SAMPLES(DEPTH_OUTLIER.out.bed.map{meta,bed,tbi->[[id:"outliers",treshold:meta.treshold],bed]}.groupTuple())
+			DEPTH_OUTLIER_MERGE_ALL_SAMPLES(DEPTH_OUTLIER.out.bed
+				.map{meta,bed_file,tbi->[[id:"outliers",treshold:meta.treshold],bed_file]}
+				.groupTuple())
 			versions_ch = versions_ch.mix(DEPTH_OUTLIER_MERGE_ALL_SAMPLES.out.versions)
 
 			BEDTOOLS_SUBTRACT(
-				bed.combine(DEPTH_OUTLIER_MERGE_ALL_SAMPLES.out.bed).map{meta1,bed,meta2,tabix,idx->[
+				bed.combine(DEPTH_OUTLIER_MERGE_ALL_SAMPLES.out.bed)
+					.map{meta1,bed_file,meta2,tabix,idx->[
 					meta1.plus(treshold : meta2.treshold).plus(id:"subtract.${meta2.treshold}"),
-					bed,
+					bed_file,
 					tabix
 					]})
-			bed_outliers = BEDTOOLS_SUBTRACT.out.bed.
-				collect(flat:false)
+			bed_outliers = BEDTOOLS_SUBTRACT.out.bed
+				.collect(flat:false)
 				.filter{f->f.size()>0}
 				.view()
 				.map{row->
@@ -186,14 +189,14 @@ main:
    *  SAMTOOLS STATS
    *
    */
-   if(meta.with_samtools_stats==null || parseBoolean(meta.with_samtools_stats)) {
+   if(metadata.with_samtools_stats==null || parseBoolean(metadata.with_samtools_stats)) {
     SAMTOOLS_STATS(fasta,fai,bed,bams)
 	versions_ch = versions_ch.mix(SAMTOOLS_STATS.out.versions)
 	reports_ch = reports_ch.mix(SAMTOOLS_STATS.out.stats)
 	}
 
 
-   if(meta.with_samtools_idxstats==null || parseBoolean(meta.with_samtools_idxstats)) {
+   if(metadata.with_samtools_idxstats==null || parseBoolean(metadata.with_samtools_idxstats)) {
 	/***************************************************
 	*
 	*  SAMTOOLS IDXSTATS
@@ -205,7 +208,7 @@ main:
 	}
 
 
-	if(meta.with_samtools_flagstats==null || parseBoolean(meta.with_samtools_flagstats)) {
+	if(metadata.with_samtools_flagstats==null || parseBoolean(metadata.with_samtools_flagstats)) {
 	/***************************************************
 	*
 	*  SAMTOOLS FLAGSTATS
@@ -228,7 +231,7 @@ main:
    *  GATK QC
    *
    */
-   if(meta.with_collect_metrics==null || parseBoolean(meta.with_collect_metrics)) {
+   if(metadata.with_collect_metrics==null || parseBoolean(metadata.with_collect_metrics)) {
 	BED_TO_INTERVAL_LIST(
 		dict,
 		bed

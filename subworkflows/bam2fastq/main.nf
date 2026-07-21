@@ -39,13 +39,16 @@ main:
     single =  channel.empty()
     
     /* convert to meta, bam, bai,fasta,fai,dict,opt_bed if needed */
-    ch1= bams.map{
-        if(it.size()==7) {
-            return it;
+    ch1= bams.map{t->
+        if(t.size()==7) {
+            return t;
             }
         def L=[];
-        L.addAll(it);
-        while(L.size()<7) L.add([]);
+        L.addAll(t);
+	def len = L.size()-7;
+	(0..<len).each{_i->
+        	L.add([]);
+		}
         return L;
         }
     if(workflow_metadata.bam2fastq_method==null) {

@@ -29,7 +29,7 @@ include { BCFTOOLS_QUERY_SAMPLES as BCFTOOLS_QUERY_SAMPLES1    }from '../../modu
 /*
 include {SAMTOOLS_SAMPLES_01} from '../samtools/samtools.samples.01.nf'
 include {VERSION_TO_HTML} from '../../modules/version/version2html.nf'
-include {moduleLoad;isHg19;isHg38;runOnComplete;parseBoolean;getVersionCmd} from '../../modules/utils/functions.nf'
+include {moduleLoad;isHg19;isHg38;runOnComplete;parseBoolean} from '../../modules/utils/functions.nf'
 include {MERGE_VERSION} from '../../modules/version/version.merge.nf'
 include {VCF_TO_BED} from '../../modules/bcftools/vcf2bed.01.nf'
 include {COLLECT_TO_FILE_01} from '../../modules/utils/collect2file.01.nf'
@@ -38,9 +38,9 @@ include {COLLECT_TO_FILE_01} from '../../modules/utils/collect2file.01.nf'
 workflow DUPHOLD {
 	take:
 		metadata
-		fasta
-		fai
-		dict
+		fasta_ch
+		fai_ch
+		dict_ch
 		bams //meta,bam,bai,[fasta,fai,dict]?
 		vcf /* SV/CNV vcf */
 		snps /** small indels , snps */
@@ -140,7 +140,6 @@ cat << EOF > version.xml
         <entry key="method">${method}</entry>
         <entry key="vcf">${vcf}</entry>
         <entry key="contig">${contig}</entry>
-        <entry key="versions">${getVersionCmd("bcftools jvarkit/vcfsplitnvariants")}</entry>
 </properties>
 EOF
 """

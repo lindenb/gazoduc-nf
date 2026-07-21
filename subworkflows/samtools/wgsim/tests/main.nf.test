@@ -18,7 +18,7 @@ nextflow_workflow {
             workflow {
                 """
                 input[0]=[random_seed:0, n_samples:5]
-                input[1] = Channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa")])
+                input[1] = channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa")])
                 """
             }
         }

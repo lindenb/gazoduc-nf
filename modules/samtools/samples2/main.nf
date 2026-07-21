@@ -71,20 +71,20 @@ colnames(data2_raw) <- c("sample", "bam", "fasta")
 # Step 4: Merge data1 and data2 on 'bam'
 merged <- merge(data1, data2_raw, by = "bam", suffixes = c(".data1", ".data2"), all.x = TRUE)
 
-# Step 5: Replace empty or '.' in data1$sample
-replace_sample <- merged$sample.data1 == "" | merged$sample.data1 == "."
-merged$sample.data1[replace_sample] <- merged$sample.data2[replace_sample]
+# Step 5: Replace empty or '.' in data1\$sample
+replace_sample <- merged\$sample.data1 == "" | merged\$sample.data1 == "."
+merged\$sample.data1[replace_sample] <- merged\$sample.data2[replace_sample]
 
 # Step 6: Handle 'fasta' column if it exists in data1
 if ("fasta" %in% names(data1)) {
   # Replace empty or '.' fasta in data1 with data2's fasta
-  replace_fasta <- merged$fasta == "" | merged$fasta == "."
-  merged$fasta[replace_fasta] <- merged$fasta.data2[replace_fasta]
+  replace_fasta <- merged\$fasta == "" | merged\$fasta == "."
+  merged\$fasta[replace_fasta] <- merged\$fasta.data2[replace_fasta]
 
   # Check for conflicts: both non-empty and not equal
-  conflict <- !(merged$fasta == "" | merged$fasta == ".") &
-              !(merged$fasta.data2 == "" | merged$fasta.data2 == ".") &
-              merged$fasta != merged$fasta.data2
+  conflict <- !(merged\$fasta == "" | merged\$fasta == ".") &
+              !(merged\$fasta.data2 == "" | merged\$fasta.data2 == ".") &
+              merged\$fasta != merged\$fasta.data2
 
   if (any(conflict, na.rm = TRUE)) {
     stop("Conflict detected: fasta values differ between data1 and data2 for some rows.")
@@ -92,12 +92,12 @@ if ("fasta" %in% names(data1)) {
 
 } else {
   # If 'fasta' not in data1, just use fasta from data2
-  merged$fasta <- merged$fasta.data2
+  merged\$fasta <- merged\$fasta.data2
 }
 
 # Step 7: Construct final output data frame
 # Replace original sample with updated one
-merged$sample <- merged$sample.data1
+merged\$sample <- merged\$sample.data1
 
 # Drop intermediate columns
 final <- merged[, c("sample", "bam", "fasta")]

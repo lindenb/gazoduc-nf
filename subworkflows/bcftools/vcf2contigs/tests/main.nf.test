@@ -18,7 +18,7 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] = [id:"vcf2bed"]
-                input[1] = Channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.vcf.gz"),  file("${projectDir}/tests/data/rotavirus_rf.vcf.gz.tbi")])
+                input[1] = channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.vcf.gz"),  file("${projectDir}/tests/data/rotavirus_rf.vcf.gz.tbi")])
                 """
             }
         }
@@ -42,7 +42,7 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] = [id:"vcf2bed"]
-                input[1] = Channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.vcf.gz"),  file("${projectDir}/tests/data/rotavirus_rf.vcf.gz.tbi")])
+                input[1] = channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.vcf.gz"),  file("${projectDir}/tests/data/rotavirus_rf.vcf.gz.tbi")])
                 """
             }
         }

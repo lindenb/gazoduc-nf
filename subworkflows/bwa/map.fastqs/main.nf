@@ -24,7 +24,7 @@ SOFTWARE.
 */
 
 include {BWA_MEM                         } from '../../../modules/bwa/mem'
-include {SEQKIT_SPLIT                    } from '../../seqkit/split'
+include {SEQKIT_SPLIT                    } from '../../../subworkflows/seqkit/split'
 include {FASTP                           } from '../../../modules/fastp'
 include {BQSR                            } from '../../gatk/bqsr'
 include {MARK_DUPLICATES                 } from '../../markdup'
@@ -32,7 +32,7 @@ include {BAM_TO_CRAM                     } from '../../../modules/samtools/bam2c
 
 workflow MAP_BWA {
 	take:
-		meta
+		metadata
 		fasta
 		fai
 		dict
@@ -48,22 +48,22 @@ workflow MAP_BWA {
 
 		
 		
-		if(meta.with_fastp==null) {
+		if(metadata.with_fastp==null) {
 			log.warn("undefined MAP_BWA:with_fastp")
 			}
 
 		
-		fastqs = fastqs.map{
-			if(it[1] instanceof List) {
-				def L=it[1].sort();
-				if(L.size()==2) return [it[0], L[0], L[1]];
-				if(L.size()==1) return [it[0], L[0], null];
-				throw new IllegalArgumentException("MAP_BWA : bad fastq input : ${it}");
+		fastqs = fastqs.map{t->
+			if(t[1] instanceof List) {
+				def L= t[1].sort();
+				if(L.size()==2) return [t[0], L[0], L[1]];
+				if(L.size()==1) return [t[0], L[0], null];
+				exit(-1, "MAP_BWA : bad fastq input : ${t}");
 				}
-			return it;
+			return t;
 			}
 
-		if(meta.with_fastp==null || meta.with_fastp==true) {
+		if(metadata.with_fastp==null || metadata.with_fastp==true) {
 			FASTP(
 				fastqs.map{met,R1,R2->{
 					if(R2) return [met,[R1,R2]];
@@ -83,9 +83,9 @@ workflow MAP_BWA {
 			}
 		
 		
-		if(meta.with_seqkit_split==null || meta.with_seqkit_split==true) {
+		if(metadata.with_seqkit_split==null || metadata.with_seqkit_split==true) {
 			SEQKIT_SPLIT(
-				meta,
+				metadata,
 				fastqs
 				)
 			versions = versions.mix(SEQKIT_SPLIT.out.versions)
@@ -99,7 +99,7 @@ workflow MAP_BWA {
 		
 		
 		MARK_DUPLICATES(
-			meta.plus(markdup_enabled : meta.with_markdup),
+			metadata.plus(markdup_enabled : metadata.with_markdup),
 			fasta,
 			fai,
 			dict,
@@ -110,12 +110,12 @@ workflow MAP_BWA {
 		out_bams = MARK_DUPLICATES.out.bams
 
 
-		if(meta.with_bqsr==null) {
+		if(metadata.with_bqsr==null) {
 			log.warn("undefined MAP_BWA:with_bqsr");
 			}
-		if(meta.with_bqsr==null || meta.with_bqsr==true) {
+		if(metadata.with_bqsr==null || metadata.with_bqsr==true) {
 			BQSR(
-				meta,
+				metadata,
 				fasta,
 				fai,
 				dict,
@@ -127,13 +127,13 @@ workflow MAP_BWA {
 			}
 			
 
-		if(meta.with_cram==null) {
+		if(metadata.with_cram==null) {
 			log.warn("MAP_BWA: undefined meta.with_cram")
 			}
 
 
-		if(meta.with_cram==null || meta.with_cram==true) {
-			BAM_TO_CRAM(fasta,fai,out_bams.map{meta,bam,bai->[meta,bam]});
+		if(metadata.with_cram==null || metadata.with_cram==true) {
+			BAM_TO_CRAM(fasta,fai,out_bams.map{meta,bam,_bai->[meta,bam]});
 			versions = versions.mix(BAM_TO_CRAM.out.versions)
 			out_crams = out_crams.mix(BAM_TO_CRAM.out.cram)
 			}

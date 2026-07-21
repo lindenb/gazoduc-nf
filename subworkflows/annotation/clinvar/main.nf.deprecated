@@ -28,7 +28,7 @@ include {k1_signature} from '../../../modules/utils/k1.nf'
 
 workflow CLINVAR {
 	take:
-                meta
+                _meta
 		fasta
 		fai
 		dict

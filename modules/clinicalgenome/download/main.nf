@@ -114,7 +114,7 @@ script:
 
         def prefix = task.ext.prefix?:"${meta.id}.dosage_sensivity"
         def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g  -XX:-UsePerfData -Djava.io.tmpdir=TMP"
-        def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${HOME}/jvarkit.jar"
+        def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"
 
 """
 mkdir -p TMP

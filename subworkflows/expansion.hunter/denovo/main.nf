@@ -31,9 +31,9 @@ include { NF_FIRST                     } from '../../../subworkflows/nf/first'
 workflow EXPANSION_HUNTER_DE_NOVO {
 	take:
 		workflow_metadata
-		fasta
-        fai
-        dict
+		fasta_ch
+        fai_ch
+        _dict_ch
         bams
 	main:
         versions = channel.empty()
@@ -44,11 +44,11 @@ workflow EXPANSION_HUNTER_DE_NOVO {
             other: true
         }
 
-        ch1.other.subscribe{row->exit(-1,"EXPANSION_HUNTER_DE_NOVO bad input");}
+        ch1.other.subscribe{_row->exit(-1,"EXPANSION_HUNTER_DE_NOVO bad input");}
 
         ch2 = ch1.bam5.mix(
-            ch1.bam3.combine(fasta)
-                .combine(fai)
+            ch1.bam3.combine(fasta_ch)
+                .combine(fai_ch)
                 .map{meta1,bam,bai,_meta2,fasta,_meta3,fai->[meta1,bam,bai,fasta,fai]}
             ).multiMap{meta,bam,bai,fa,faidx->
                 fasta: [meta,fa]
@@ -77,8 +77,8 @@ workflow EXPANSION_HUNTER_DE_NOVO {
 
 
 		XHUNTER_DENOVO_MERGE(
-            fasta,
-            fai,
+            fasta_ch,
+            fai_ch,
             json
                 .map{_meta,js->js}
                 .collect()
@@ -91,8 +91,8 @@ workflow EXPANSION_HUNTER_DE_NOVO {
 		methods = channel.of("motif","locus")
 
 		XHUNTER_DENOVO_CASE_CONTROL(
-            fasta,
-            fai,
+            fasta_ch,
+            fai_ch,
             XHUNTER_DENOVO_MERGE.out.json,
             manifest_ch
                 .combine(methods)

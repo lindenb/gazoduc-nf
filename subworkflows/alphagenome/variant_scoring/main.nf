@@ -34,9 +34,9 @@ include { ALPHAGENOME_BATCH_VARIANT_SCORING   } from '../../../modules/alphageno
 
 workflow APHAGENOME_VARIANT_SCORING {
 take:  
-    metadata
-    fasta
-    fai
+    _metadata
+    _fasta
+    _fai
     dict
     vcfs
 main:
@@ -97,11 +97,12 @@ main:
         )
 
     ZIP(
-       PLOT.out.png.map{meta,png->png}.collect().map{f->[[id:"alphagenome"],f.sort()]} 
+       PLOT.out.png.map{_meta,png->png}.collect().map{f->[[id:"alphagenome"],f.sort()]} 
     )    
     // versions = versions.mix(TOXML.out.versions)
 
 emit:
+   multiqc = channel.empty()
     versions
 }
 

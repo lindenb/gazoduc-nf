@@ -38,7 +38,7 @@ include { BED_CLUSTER                          }  from '../../../modules/jvarkit
 List groupByBatch(List Lsrc,int batch_size) {
         try {
 			def L0 = Lsrc.collect() //clone
-			Collections.sort(L0,(A,B)-> A[0].toRealPath().toString().compareTo(B[0].toRealPath().toString()))
+			L0 = L0.sort{A,B-> A[0].toRealPath().toString() <=> B[0].toRealPath().toString()) }
 			def L = [];
 			int i = 0;
 			while(i< L0.size()) {

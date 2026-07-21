@@ -37,7 +37,7 @@ script:
     def TAG = task.ext.tag?:"BHFUCL"
     def url = task.ext.url?:"http://ftp.ebi.ac.uk/pub/databases/GO/goa/bhf-ucl/gene_association.goa_bhf-ucl.gz"
     def WHATIZ = "Cardiovascular Gene Ontology Annotation Initiative ${url}"
-	def extend = task.ext.extend?:1000
+	// def extend = task.ext.extend?:1000
     def prefix = task.ext.prefix?:"${meta.id}.${TAG}"
 	def awk_expr = task.ext.awk_expr?:"1==1"
 """

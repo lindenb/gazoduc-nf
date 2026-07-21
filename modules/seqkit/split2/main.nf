@@ -24,16 +24,17 @@ SOFTWARE.
 */
 include { removeCommonSuffixes } from '../../utils/functions.nf'
 
-String makeName(String id,String s1,String s2) {
+def makeName(def id,def s1,def s2) {
 	s1 =removeCommonSuffixes(s1);
-	String s="";
+	def s="";
 	if(s2==null) {
 		s= s1;
 		}
 	else
 		{
 		s2 =removeCommonSuffixes(s2);
-		for(int i=0;i< s1.length() && i< s2.length();i++) {
+		def len = java.lang.Math.min( s1.length() , s2.length() );
+		(0..<len).each{i->
 			if(s1.charAt(i)==s2.charAt(i)) {
 				s+= s1.charAt(i);
 				}
@@ -77,10 +78,11 @@ script:
 			!args1.contains("--by-part") &&
 			!args1.contains("--by-size")) exit(-1,"${task.process} base task.args1  requires by-xxx method ");
 	
-	def need_prefix = (R2?true:false) && 
+	/* def need_prefix = (R2?true:false) && 
 			!args1.contains("--by-length-prefix") && 
 			!args1.contains("--by-part-prefix") &&
 			!args1.contains("--by-size-prefix")
+	*/
 	def prefix = task.ext.prefix?:makeName("${meta.id}",R1.name,(R2?R2.name:null))
 	def prefix2 = (R2?"${prefix}_R{read}_part_":"${prefix}_R0_part_")
 """

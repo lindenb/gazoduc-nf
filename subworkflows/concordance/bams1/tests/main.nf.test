@@ -23,8 +23,8 @@ nextflow_workflow {
                 input[1] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.fa")]
                 input[2] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.fa.fai")]
                 input[3] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.dict")]
-                input[4] = Channel.of([[id:"vcf"],file("${projectDir}/tests/data/rotavirus_rf.vcf.gz"),file("${projectDir}/tests/data/rotavirus_rf.vcf.gz.tbi")])
-                input[5] = Channel.of(
+                input[4] = channel.of([[id:"vcf"],file("${projectDir}/tests/data/rotavirus_rf.vcf.gz"),file("${projectDir}/tests/data/rotavirus_rf.vcf.gz.tbi")])
+                input[5] = channel.of(
                             [[id:"S1"],file("${projectDir}/tests/data/S1.bam"),file("${projectDir}/tests/data/S1.bam.bai")],
                             [[id:"S2"],file("${projectDir}/tests/data/S2.bam"),file("${projectDir}/tests/data/S2.bam.bai")],
                             [[id:"S3"],file("${projectDir}/tests/data/S3.bam"),file("${projectDir}/tests/data/S3.bam.bai")],
@@ -58,8 +58,8 @@ nextflow_workflow {
                 input[1] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.fa")]
                 input[2] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.fa.fai")]
                 input[3] = [[id:"ref"],file("${projectDir}/tests/data/rotavirus_rf.dict")]
-                input[4] = Channel.of([[id:"vcf"],file("${projectDir}/tests/data/rotavirus_rf.vcf.gz"),file("${projectDir}/tests/data/rotavirus_rf.vcf.gz.tbi")])
-                input[5] = Channel.of(
+                input[4] = channel.of([[id:"vcf"],file("${projectDir}/tests/data/rotavirus_rf.vcf.gz"),file("${projectDir}/tests/data/rotavirus_rf.vcf.gz.tbi")])
+                input[5] = channel.of(
                             [[id:"S1"],file("${projectDir}/tests/data/S1.bam"),file("${projectDir}/tests/data/S1.bam.bai")],
                             [[id:"S2"],file("${projectDir}/tests/data/S2.bam"),file("${projectDir}/tests/data/S2.bam.bai")],
                             [[id:"S3"],file("${projectDir}/tests/data/S3.bam"),file("${projectDir}/tests/data/S3.bam.bai")],

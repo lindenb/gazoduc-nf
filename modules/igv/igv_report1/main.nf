@@ -72,7 +72,7 @@ script:
         }
 
     def jvm = task.ext.jvm?:" -Xmx${task.memory.giga}g  -XX:-UsePerfData -Djava.io.tmpdir=TMP"
-    def title = "${contig}:${start}${start==end?"":"-${end}"}"
+    // def title = "${contig}:${start}${start==end?"":"-${end}"}"
     def prefix = task.ext.prefix?:"${meta.id}.igv"
     def showSoftClips = parseBoolean(task.ext.showSoftClips?:true)
     def showInsertions = parseBoolean(task.ext.showInsertions?:true)    

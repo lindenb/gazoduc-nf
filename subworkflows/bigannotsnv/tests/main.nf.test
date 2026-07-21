@@ -39,13 +39,13 @@ nextflow_workflow {
                     greendb: false,
                     gnomad_sv: false,
                     ]
-                input[1] = Channel.of( [[id:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.fa") ] )
-                input[2] = Channel.of( [[id:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.fa.fai") ] )
-                input[3] = Channel.of( [[id:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.dict") ] )
-		        input[4] = Channel.of( [[id:"ped"],file("${projectDir}/tests/data/fake.ped") ] )
-		        input[5] = Channel.of( [[id:"gtf"],file("${projectDir}/tests/data/rotavirus_rf.gtf.gz"),file("${projectDir}/tests/data/rotavirus_rf.gtf.gz.tbi") ] )               
-		        input[6] = Channel.of( [[id:"gff3"],file("${projectDir}/tests/data/rotavirus_rf.gff3.gz"),file("${projectDir}/tests/data/rotavirus_rf.gff3.gz.tbi") ] )               
-                input[7] = Channel.of( [[id:"gff3"],file("${projectDir}/tests/data/rotavirus_rf.vcf.gz"),file("${projectDir}/tests/data/rotavirus_rf.vcf.gz.tbi") ] )               
+                input[1] = channel.of( [[id:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.fa") ] )
+                input[2] = channel.of( [[id:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.fa.fai") ] )
+                input[3] = channel.of( [[id:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.dict") ] )
+		        input[4] = channel.of( [[id:"ped"],file("${projectDir}/tests/data/fake.ped") ] )
+		        input[5] = channel.of( [[id:"gtf"],file("${projectDir}/tests/data/rotavirus_rf.gtf.gz"),file("${projectDir}/tests/data/rotavirus_rf.gtf.gz.tbi") ] )               
+		        input[6] = channel.of( [[id:"gff3"],file("${projectDir}/tests/data/rotavirus_rf.gff3.gz"),file("${projectDir}/tests/data/rotavirus_rf.gff3.gz.tbi") ] )               
+                input[7] = channel.of( [[id:"gff3"],file("${projectDir}/tests/data/rotavirus_rf.vcf.gz"),file("${projectDir}/tests/data/rotavirus_rf.vcf.gz.tbi") ] )               
                 """
             }
         }
@@ -88,13 +88,13 @@ nextflow_workflow {
                     greendb: true,
                     gnomad_sv: true,
                     ]
-                input[1] = Channel.of( [[id:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.fa") ] )
-                input[2] = Channel.of( [[id:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.fa.fai") ] )
-                input[3] = Channel.of( [[id:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.dict") ] )
-		        input[4] = Channel.of( [[id:"ped"],file("${projectDir}/tests/data/fake.ped") ] )
-		        input[5] = Channel.of( [[id:"gtf"],file("${projectDir}/tests/data/rotavirus_rf.gtf.gz"),file("${projectDir}/tests/data/rotavirus_rf.gtf.gz.tbi") ] )               
-		        input[6] = Channel.of( [[id:"gff3"],file("${projectDir}/tests/data/rotavirus_rf.gff3.gz"),file("${projectDir}/tests/data/rotavirus_rf.gff3.gz.tbi") ] )               
-                input[7] = Channel.of( [[id:"gff3"],file("${projectDir}/tests/data/rotavirus_rf.vcf.gz"),file("${projectDir}/tests/data/rotavirus_rf.vcf.gz.tbi") ] )               
+                input[1] = channel.of( [[id:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.fa") ] )
+                input[2] = channel.of( [[id:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.fa.fai") ] )
+                input[3] = channel.of( [[id:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.dict") ] )
+		        input[4] = channel.of( [[id:"ped"],file("${projectDir}/tests/data/fake.ped") ] )
+		        input[5] = channel.of( [[id:"gtf"],file("${projectDir}/tests/data/rotavirus_rf.gtf.gz"),file("${projectDir}/tests/data/rotavirus_rf.gtf.gz.tbi") ] )               
+		        input[6] = channel.of( [[id:"gff3"],file("${projectDir}/tests/data/rotavirus_rf.gff3.gz"),file("${projectDir}/tests/data/rotavirus_rf.gff3.gz.tbi") ] )               
+                input[7] = channel.of( [[id:"gff3"],file("${projectDir}/tests/data/rotavirus_rf.vcf.gz"),file("${projectDir}/tests/data/rotavirus_rf.vcf.gz.tbi") ] )               
                 """
             }
         }

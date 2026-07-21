@@ -68,9 +68,9 @@ cat << EOF > versions.yml
 EOF
 """
 stub:
+	def prefix = task.ext.prefix?:"${meta.id}.markdup"
 """
-touch  "${sample}.markdup.bam"   "${sample}.markdup.bam.bai"
-echo "<properties/>" > version.xml
+touch  "${prefix}.markdup.bam"   "${prefix}.markdup.bam.bai"  versions.yml
 """
 }
 

@@ -35,7 +35,7 @@ process PB_MARKDUP {
 	tuple val(meta),
 		path("*.bam"),
 		path("*.bai"),emit:bam
-    tuple val(meta),path("${prefix}.metrics"),emit:metrics
+    tuple val(meta),path("*.metrics"),emit:metrics
 	path("${meta.id}.hc.log"),emit:log
 	path("versions.yml"),emit:versions
   script:
@@ -47,6 +47,7 @@ mkdir -p TMP
 nvidia-smi 1>&2
 
 pbrun markdup \\
+    ${args1} \\
     --num-gpus ${task.ext.gpus} \\
     --ref ${fasta} \\
     --in-bam "${bam}" \\
@@ -61,7 +62,7 @@ mv "TMP/${prefix}.bam.bai" ./
 
 cat <<-END_VERSIONS > versions.yml
 "${task.process}":
-        pbrun: \$(grep Parabr -m1 -A1 "${sample}.hc.log" | grep -o 'Version [^ ]*' )
+        pbrun: \$(grep Parabr -m1 -A1 "${prefix}.hc.log" | grep -o 'Version [^ ]*' )
 END_VERSIONS
 """
 
@@ -69,7 +70,7 @@ END_VERSIONS
     def sample = meta.id
     """
     touch ${sample}.bam
-    touch ${sample}.baam.bai
+    touch ${sample}.bam.bai
     touch ${sample}.hc.log
     touch versions.yml
     """

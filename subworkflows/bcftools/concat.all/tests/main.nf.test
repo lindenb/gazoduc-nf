@@ -18,7 +18,7 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] = [id:"hg38"]
-                input[1] = Channel.of( [
+                input[1] = channel.of( [
                     [id:"hg38"], 
                     file("${projectDir}/tests/data/rotavirus_rf.vcf.gz"),
                     file("${projectDir}/tests/data/rotavirus_rf.vcf.gz.tbi")
@@ -46,7 +46,7 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] = [id:"hg38"]
-                input[1] = Channel.of(1..500).map{v->[
+                input[1] = channel.of(1..500).map{v->[
                     [id:"x\${v%2}"],
                     file("zorg\${v}.vcf.gz"),
                     file("zorg\${v}.vcf.gz.tbi")

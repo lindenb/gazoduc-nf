@@ -22,7 +22,7 @@ nextflow_workflow {
                     require_index:true,
                     path: null
                     ]
-                input[1] = Channel.of([[id:"ref", ucsc_name:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.dict")])
+                input[1] = channel.of([[id:"ref", ucsc_name:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.dict")])
                 """
             }
         }
@@ -49,7 +49,7 @@ nextflow_workflow {
                     require_index:true,
                     path: null
                     ]
-                input[1] = Channel.of([[id:"ref", ucsc_name:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.dict")])
+                input[1] = channel.of([[id:"ref", ucsc_name:"hg38"], file("${projectDir}/tests/data/rotavirus_rf.dict")])
                 """
             }
         }
@@ -78,7 +78,7 @@ nextflow_workflow {
                     require_index:true,
                     path : "${projectDir}/tests/data/rotavirus_rf.gtf.gz"
                     ]
-                input[1] = Channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.dict")])
+                input[1] = channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.dict")])
                 """
             }
         }
@@ -104,7 +104,7 @@ nextflow_workflow {
                     require_index:true,
                     path : "${projectDir}/tests/data/rotavirus_rf.gtf.gz##idx##${projectDir}/tests/data/rotavirus_rf.gtf.gz.tbi"
                     ]
-                input[1] = Channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.dict")])
+                input[1] = channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.dict")])
                 """
             }
         }

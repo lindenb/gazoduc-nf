@@ -17,8 +17,8 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] =  [id:"meta2ped"]
-                input[1] =  Channel.empty()
-                input[2] = Channel.fromPath("${projectDir}/tests/data/case.control.01.csv").splitCsv(header:true,sep:',')
+                input[1] =  channel.empty()
+                input[2] = channel.fromPath("${projectDir}/tests/data/case.control.01.csv").splitCsv(header:true,sep:',')
                 """
             }
         }
@@ -40,8 +40,8 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] =  [id:"meta2ped"]
-                input[1] =  Channel.empty()
-                input[2] = Channel.fromPath("${projectDir}/tests/data/case.control.01.csv").splitCsv(header:true,sep:',')
+                input[1] =  channel.empty()
+                input[2] = channel.fromPath("${projectDir}/tests/data/case.control.01.csv").splitCsv(header:true,sep:',')
                 """
             }
         }
@@ -62,8 +62,8 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] =  [id:"meta2ped"]
-                input[1] =  Channel.of([[id:"x1"],file("${projectDir}/tests/data/rotavius_rf.vcf.gz")])
-                input[2] = Channel.fromPath("${projectDir}/tests/data/case.control.01.csv").splitCsv(header:true,sep:',')
+                input[1] =  channel.of([[id:"x1"],file("${projectDir}/tests/data/rotavius_rf.vcf.gz")])
+                input[2] = channel.fromPath("${projectDir}/tests/data/case.control.01.csv").splitCsv(header:true,sep:',')
                 """
             }
         }

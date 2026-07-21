@@ -41,7 +41,7 @@ output:
 script:
    	def TAG = task.ext.tag?:"ENSEMBL_REG"
     verify(!isBlank(TAG),"undefined TAG")
-	def whatis="Ensembl regulatory Features"
+    // def whatis="Ensembl regulatory Features"
     def ensembl_version = task.ext.ensembl_version?:"116"
     def base =  task.ext.base?:"https://ftp.ensembl.org/pub"
     def ensembl_name = task.ext.ensembl_name?:""

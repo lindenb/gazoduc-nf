@@ -20,8 +20,8 @@ nextflow_workflow {
                input[0] = [id:"meta"]
                input[1] = [[id:"ref",ucsc_name:"hg19"],file("${projectDir}/tests/data/rotavirus_rf.fa")]
                input[2] = [[id:"ref",ucsc_name:"hg19"],file("${projectDir}/tests/data/rotavirus_rf.fa.fai")]
-               input[3] = Channel.of([[id:"ref",ucsc_name:"hg19"],file("${projectDir}/tests/data/rotavirus_rf.dict")])
-               input[4] =  Channel.of([[id:"vcf"],file("${projectDir}/tests/data/rotavirus_rf.vcf.gz")])
+               input[3] = channel.of([[id:"ref",ucsc_name:"hg19"],file("${projectDir}/tests/data/rotavirus_rf.dict")])
+               input[4] =  channel.of([[id:"vcf"],file("${projectDir}/tests/data/rotavirus_rf.vcf.gz")])
                 """
             }
         }
@@ -44,8 +44,8 @@ nextflow_workflow {
                input[0] = [id:"meta"]
                input[1] = [[id:"ref",ucsc_name:"zzzzz"],file("${projectDir}/tests/data/rotavirus_rf.fa")]
                input[2] = [[id:"ref",ucsc_name:"zzzzz"],file("${projectDir}/tests/data/rotavirus_rf.fa.fai")]
-               input[3] = Channel.of([[id:"ref",ucsc_name:"zzzzz"],file("${projectDir}/tests/data/rotavirus_rf.dict")])
-               input[4] =  Channel.of([[id:"vcf"],file("${projectDir}/tests/data/rotavirus_rf.vcf.gz")])
+               input[3] = channel.of([[id:"ref",ucsc_name:"zzzzz"],file("${projectDir}/tests/data/rotavirus_rf.dict")])
+               input[4] =  channel.of([[id:"vcf"],file("${projectDir}/tests/data/rotavirus_rf.vcf.gz")])
                 """
             }
         }

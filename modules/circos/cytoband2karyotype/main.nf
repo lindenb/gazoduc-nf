@@ -43,7 +43,7 @@ output:
     path("versions.yml"),emit:versions
 script:
     def prefix = task.ext.prefix ?: "${meta.id}.karyotype"
-    def args1 = task.ext.args1?:""
+    // def args1 = task.ext.args1?:""
 """
 mkdir -p TMP
 

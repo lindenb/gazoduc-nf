@@ -28,7 +28,7 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] = [:]
-                input[1] = Channel.empty()
+                input[1] = channel.empty()
                 
                 """
             }
@@ -51,7 +51,7 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] = [:]
-                input[1] = Channel.of( [[id:"hg38"], file("${launchDir}/samplesheet.svg") ] )
+                input[1] = channel.of( [[id:"hg38"], file("${launchDir}/samplesheet.svg") ] )
                 
                 """
             }
@@ -77,7 +77,7 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] = [:]
-                input[1] = Channel.of( [[id:"hg38"], file("${launchDir}/samplesheet.svg") ] )
+                input[1] = channel.of( [[id:"hg38"], file("${launchDir}/samplesheet.svg") ] )
                 
                 """
             }

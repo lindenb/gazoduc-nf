@@ -43,7 +43,7 @@ script:
 	def max_alternate_alleles= task.ext.max_alternate_alleles?:6
 	def prefix = task.ext.prefix?:"${meta.id}"
     def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g  -XX:-UsePerfData -Djava.io.tmpdir=TMP  --enable-native-access=ALL-UNNAMED"
-    def args1 = task.ext.args1?:"--bypass-feature-reader"
+    // def args1 = task.ext.args1?:"--bypass-feature-reader"
     def args2 = task.ext.args2?:"-G StandardAnnotation -G StandardHCAnnotation"
     def memory_giga_per_genotypegvcf = java.lang.Math.max(((task.memory.giga/task.cpus) as int),(1 as int))
 """

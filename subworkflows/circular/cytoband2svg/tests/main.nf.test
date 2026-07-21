@@ -20,8 +20,8 @@ nextflow_workflow {
                 input[0]= [
                     id: "circular"
                     ]
-                input[1] = Channel.of([[id:"ref","ucsc_name":"hg19"],file("${projectDir}/tests/data/rotavirus_rf.dict")])
-                input[2] = Channel.empty()
+                input[1] = channel.of([[id:"ref","ucsc_name":"hg19"],file("${projectDir}/tests/data/rotavirus_rf.dict")])
+                input[2] = channel.empty()
                 """
             }
         }
@@ -46,8 +46,8 @@ nextflow_workflow {
                 input[0]= [
                     id: "circular"
                     ]
-                input[1] = Channel.of([[id:"ref","ucsc_name":"hg19"],file("${projectDir}/tests/data/rotavirus_rf.dict")])
-                input[2] = Channel.empty()
+                input[1] = channel.of([[id:"ref","ucsc_name":"hg19"],file("${projectDir}/tests/data/rotavirus_rf.dict")])
+                input[2] = channel.empty()
                 """
             }
         }

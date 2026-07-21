@@ -23,7 +23,7 @@ SOFTWARE.
 
 */
 process BED_TO_INTERVAL_LIST {
-tag "${meta.id?:interval_list.name}"
+tag "${meta.id}"
 label "process_single"
 afterScript "rm -rf TMP"
 conda "${moduleDir}/../../../conda/bioinfo.01.yml"

@@ -47,7 +47,7 @@ nextflow_workflow {
                 input[4] = DRAGMAP_INDEX.out.dragmap_index
                 input[5] = [[id:"bqsr_files"],[]]
                 input[6] = [[id:"nobed"],[]]
-                input[7] = Channel.of(
+                input[7] = channel.of(
                     [[id:"S1"],file("${projectDir}/tests/data/S1.R1.fq.gz"),file("${projectDir}/tests/data/S1.R2.fq.gz")],
                     [[id:"S2"],file("${projectDir}/tests/data/S2.R1.fq.gz"),file("${projectDir}/tests/data/S2.R2.fq.gz")]
                     )

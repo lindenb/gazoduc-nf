@@ -47,6 +47,7 @@ mkdir -p TMP/FQ TMP/OUT
 ${fastqs0.withIndex().collect{f,idx->"ln -v -s \"\${PWD}/${f.name}\" \"TMP/FQ/${prefix}.${idx+1}.${filetype}.${f.extension}\" 1>&2"}.join("\n\n")}
 
 fastqc \\
+  ${args1} \\
   --dir TMP \\
   --memory ${fastqc_memory} \\
   --threads ${task.cpus} \\

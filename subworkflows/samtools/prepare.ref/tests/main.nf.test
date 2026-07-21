@@ -19,7 +19,7 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] = [id:"rf"]
-                input[1] = Channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa")])
+                input[1] = channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa")])
                 """
             }
         }
@@ -41,7 +41,7 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] = [id:"rf"]
-                input[1] = Channel.of([[id:"ref"], file("${projectDir}/tests/data/toy_no_index.fa")])
+                input[1] = channel.of([[id:"ref"], file("${projectDir}/tests/data/toy_no_index.fa")])
                 """
             }
         }
@@ -64,7 +64,7 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] = [id:"rf_no_index"]
-                input[1] = Channel.of([[id:"ref"], file("${projectDir}/tests/data/toy_no_index.fa")])
+                input[1] = channel.of([[id:"ref"], file("${projectDir}/tests/data/toy_no_index.fa")])
                 """
             }
         }
@@ -88,7 +88,7 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] = [id:"rf_with_idx"]
-                input[1] = Channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa")])
+                input[1] = channel.of([[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa")])
                 """
             }
         }

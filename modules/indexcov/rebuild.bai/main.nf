@@ -35,7 +35,7 @@ process INDEXCOV_REBUILD_BAI {
         path "versions.yml",emit: versions
     script:
 	    def mapq = task.ext.mapq?:1
-        def sample = meta.id?:bam.baseName
+        def sample = task.ext.sample?:"${meta.id}"
 """
 hostname 1>&2
 mkdir -p TMP

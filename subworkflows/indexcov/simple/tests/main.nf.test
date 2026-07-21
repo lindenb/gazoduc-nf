@@ -23,8 +23,8 @@ nextflow_workflow {
                 input[2] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.fa.fai")]
                 input[3] = [[id:"ref"], file("${projectDir}/tests/data/rotavirus_rf.dict")]
                 input[4] = [[id:"no_scatter_bed"],[]]
-                input[5] = Channel.of([[id:"noped"], []])
-                input[6] = Channel.of(
+                input[5] = channel.of([[id:"noped"], []])
+                input[6] = channel.of(
                         [[id:"S1"],"${projectDir}/tests/data/S1.bam"],
                         [[id:"S2"],"${projectDir}/tests/data/S2.bam"],
                         [[id:"S3"],"${projectDir}/tests/data/S3.bam"]

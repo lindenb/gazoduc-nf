@@ -34,8 +34,8 @@ input:
 	tuple val(meta3 ),path(exomiser)
     tuple val(meta4 ),path(phenopacket)
     tuple val(meta5 ),path(pedigree)
-    tuple val(meta5 ),path(application_properties)
-    tuple val(meta6 ),path(analysis)
+    tuple val(meta6 ),path(application_properties)
+    tuple val(meta7 ),path(analysis)
     tuple val(meta  ),path(vcf)
 output:
     tuple val(meta),path("results/*.html"),optional:true,emit:html
@@ -57,8 +57,8 @@ java ${jvm} \\
     analyse \\
     ${args1} \\
     --sample ${phenopacket} \\
-    ${vcf?"--vcf \"${vcf}\"} \\
-    ${analysis?"--analysis \"${analysis}\"} \\
+    ${vcf?"--vcf \"${vcf}\"":""} \\
+    ${analysis?"--analysis \"${analysis}\"":""} \\
     ${pedigree?"--ped \"${pedigree}\"":""} \\
     --assembly "${ucsc_name}" \\
     --output-directory "\${PWD}/TMP/results"

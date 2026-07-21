@@ -18,7 +18,7 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] = [:]
-                input[1] = Channel.of(
+                input[1] = channel.of(
                     [id:"S1",father:"S2",mother:"S3"],
                     [id:"S2"],
                     [id:"S3"],

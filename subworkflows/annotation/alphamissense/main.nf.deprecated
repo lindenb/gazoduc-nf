@@ -27,7 +27,7 @@ include {k1_signature} from '../../../modules/utils/k1.nf'
 
 workflow ALPHAMISSENSE {
 	take:
-		meta
+		_metadata
 		fasta
 		fai
 		dict

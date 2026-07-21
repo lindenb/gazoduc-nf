@@ -38,7 +38,7 @@ nextflow_process {
             process {
                 """
                 input[0] = [[id:"xsl"],file("${projectDir}/src/xsl/fai2svg.xsl")]
-                input[1] = Channel.of("<bed></bed>").collectFile(name:"input.xml").map{v->[[id:"xml"],v]}
+                input[1] = channel.of("<bed></bed>").collectFile(name:"input.xml").map{v->[[id:"xml"],v]}
                 """
             }
         }

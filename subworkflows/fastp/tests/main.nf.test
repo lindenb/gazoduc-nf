@@ -13,7 +13,7 @@ nextflow_workflow {
             workflow {
                 """
                 input[0] = [fastp_disabled:false , fastqc_before:false, fastqc_after:true]
-                input[1] = Channel.of(
+                input[1] = channel.of(
                     [[id:"S1a"], file("${projectDir}/tests/data/S1.R1.fq.gz"), file("${projectDir}/tests/data/S1.R2.fq.gz")],
                     [[id:"S1b"], [file("${projectDir}/tests/data/S1.R1.fq.gz"), file("${projectDir}/tests/data/S1.R2.fq.gz")] ],
                     [[id:"S1c"], [file("${projectDir}/tests/data/S1.R2.fq.gz")] ],
