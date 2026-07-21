@@ -27,7 +27,7 @@ test-job:
   stage: test
   timeout: 3h
   script:
-    - (cd tests && make lint)
+    - make lint
 #  artifacts:
 #    paths:
 #        - tests/.nextflow.log
