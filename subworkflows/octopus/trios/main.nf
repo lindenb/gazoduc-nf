@@ -96,10 +96,9 @@ main:
 
 	BCFTOOLS_CONCAT(
 		APPLY_TRIOS.out.vcf
-			.map{it[0],[it[1],it[2]]} //vcf, tbi
+			.map{t->[t[0],[t[1],t[2]]]} //vcf, tb
 			.groupTuple()
-			.map{[it[0],it[1].flatten()]},
-		[[id:"no_bed"],[]]
+			.map{t->[t[0],t[1].flatten()]}
 		)
 	versions= versions.mix(BCFTOOLS_CONCAT.out.versions)
 

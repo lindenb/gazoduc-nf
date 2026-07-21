@@ -130,9 +130,9 @@ workflow ORA_TO_FASTQ {
 			)
 		version_ch = version_ch.mix(RUN_ORAD_INTERLEAVED.out.versions)
 		paired_end = paired_end.mix(RUN_ORAD_INTERLEAVED.out.fastq
-			.map{meta,fastqs->{
-				verify(fastqs.size()==2 , "expected two fastq files");
-				def L = fastqs.sort();
+			.map{meta,fqs->{
+				verify(fqs.size()==2 , "expected two fastq files");
+				def L = fqs.sort();
 				return [meta,L[0],L[1]];
 				}})
 		// paired_end.view()
@@ -159,10 +159,10 @@ workflow ORA_TO_FASTQ {
 			)
 		version_ch = version_ch.mix(RUN_ORAD_SE.out.versions)
 		single_end = single_end.mix(RUN_ORAD_SE.out.fastq
-			.map{meta,fastqs->{
-				verify( fastqs instanceof List, "should be a List");
-				verify( fastqs.size()==1 ,"expected one fastq file");
-				return [meta,L[0]];
+			.map{meta,fqs->{
+				verify( fqs instanceof List, "should be a List");
+				verify( fqs.size()==1 ,"expected one fastq file");
+				return [meta,fqs[0]];
 				}})
 		
 

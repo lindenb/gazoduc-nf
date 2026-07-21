@@ -51,14 +51,15 @@ find BAMS/ \\( -name "*.bam" -o -name "*.cram" \\) |\\
     sort -T TMP -t '\t' -k1,1 -k2,2 > TMP/jeter.csv
 
 samplot plot \\
+    ${args1} \\
     -n \$(cut -f 1 TMP/jeter.csv | pastet -s -d ' ') \\
     -b \$(cut -f 2 TMP/jeter.csv | pastet -s -d ' ') \\
     -O pdf \\
     -d TMP/IMAGES \\
     ${gatk_pedigree?"--ped \"${gatk_pedigree}\"":""} \\
     -t '${type}' \\
-    ${gff3?:"-T \"${gff3}\"":""} \\
-    ${tabix?:"-A \"${tabix}\"":""} \\
+    ${gff3?"-T \"${gff3}\"":""} \\
+    ${tabix?"-A \"${tabix}\"":""} \\
     -r "${fasta}"
 
 mv -v TMP/IMAGES/*.pdf ./

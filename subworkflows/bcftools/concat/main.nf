@@ -30,30 +30,17 @@ include { isBlank                   } from '../../../modules/utils/functions.nf'
 include { verify                    } from '../../../modules/utils/functions.nf'
 
 
-
-List makeSQRT(def meta,def vcf_files) {
-	def L = vcf_files.sort();
-	int n = (int)Math.ceil(Math.sqrt(L.size()));
-	def returnList = [];
-	def currList = [];
-	int i=0;
-	// save current group_id
-	for(;;) {
-		if(i < L.size()) currList.add(L.get(i));
-		if(i==L.size() || currList.size()==n) {
-			if(!currList.isEmpty()) {
-				def h = [:];
-				h =  h.plus(group_id: meta.id);
-				h =  h.plus(id: meta.id+"_g"+i);
-				returnList.add([h, currList]);
-				}
-			if(i==L.size()) break;
-			currList=[];
-			}
-		i++;
-		}
-	return returnList;
-	}
+def makeSQRT(meta, vcf_files) {
+    def L = vcf_files.sort()
+    def n = Math.ceil(Math.sqrt(L.size())).toInteger()
+    def returnList = []
+    def chunks = L.collate(n)
+    chunks.eachWithIndex { chunk, idx ->
+        def h = [group_id: meta.id, id: "${meta.id}_g${idx}"]
+        returnList.add([h, chunk])
+        }
+    return returnList
+    }
 
 workflow BCFTOOLS_CONCAT {
 take:

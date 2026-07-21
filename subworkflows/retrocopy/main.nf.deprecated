@@ -111,7 +111,7 @@ script:
 	def genome = params.genomes[genomeId]
 	def gtf = genome.gtf
 
-genome.containsKey("ucsc_name") && (genome.ucsc_name.equals("hg19") || genome.ucsc_name.equals("hg38"))
+if ( genome.containsKey("ucsc_name") && (genome.ucsc_name.equals("hg19") || genome.ucsc_name.equals("hg38")))
 """
 hostname 1>&2
 ${moduleLoad("jvarkit")}

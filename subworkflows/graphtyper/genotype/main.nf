@@ -32,10 +32,10 @@ include { verify                               }  from '../../../modules/utils/f
 
 workflow GRAPHTYPER {
 take:
-    metadata
+    _metadata
     fasta
     fai
-    dict
+    _dict
     mosdepth_summary //[meta, []]
     beds // meta,bed
     bams // meta,bam,bai
@@ -46,8 +46,8 @@ main:
     // check uniq bed
     beds.map{meta,bed->[meta.id,bed]}
         .groupTuple()
-        .map{
-            verify(it[1].size()==1,"GRAPHTYPER : bed id should be unique ${it}.");
+        .map{t->
+            verify(t[1].size()==1,"GRAPHTYPER : bed id should be unique ${t}.");
             return -1;
             }
    
@@ -55,8 +55,8 @@ main:
     ch1 = mosdepth_summary.map{meta,f->[meta.id,meta,f]}
     ch2 = bams.map{meta,bam,bai->[meta.id, meta,bam,bai]}
     
-    ch3 = ch1.join(ch2).//sample, meta1,summary,meta2,bam,bai
-        map{_meta_id,meta1,summary,meta2,bam,bai->[meta2,bam,bai,summary]} // meta, bam,bai, summary
+    ch3 = ch1.join(ch2)//sample, meta1,summary,meta2,bam,bai
+        .map{_meta_id,_meta1,summary,meta2,bam,bai->[meta2,bam,bai,summary]} // meta, bam,bai, summary
 
     COVERAGE_DIVIDE_READLENGTH(fasta,fai,ch3)
     versions = versions.mix(COVERAGE_DIVIDE_READLENGTH.out.versions)
@@ -72,9 +72,9 @@ main:
         .combine(bams.map{_meta,bam,bai->[bam,bai]}.flatMap().collect()
 		.map{files->files.sort()}
 		.toSortedList())
-        .multiMap{meta,bed,bams->
+        .multiMap{meta,bed,bam_files->
 		bed: [meta,bed]
-		bams: [meta,bams]
+		bams: [meta,bam_files]
 	}
         
 

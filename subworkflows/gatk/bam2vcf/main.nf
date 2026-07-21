@@ -61,7 +61,7 @@ main:
                 bed
                 ]}
             .groupTuple()
-            .map{meta,bam_files,beds->[meta,bam_files.flatten().sort(), beds.sort()[0]]}
+            .map{meta,bam_files,bed_files->[meta,bam_files.flatten().sort(), bed_files.sort()[0]]}
         )
     versions = versions.mix(BAM2VCF.out.versions)
 

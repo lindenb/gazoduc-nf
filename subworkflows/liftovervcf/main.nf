@@ -43,7 +43,7 @@ workflow LIFTOVER_VCF {
         metadata
         fasta
         fai
-        dict
+        dict_ch
         vcfs //[meta,vcf,tbi]
     main:
         versions = channel.empty()
@@ -65,9 +65,9 @@ workflow LIFTOVER_VCF {
                 }}
             .map{meta,build->[meta,build]}
             .join(vcfs)
-            .combine(dict)
-            .multiMap{meta1,build,vcf,_tbi,meta2,dict->
-                source: [meta1.plus(ucsc_name:build),vcf]
+            .combine(dict_ch)
+            .multiMap{meta1,build,vcff,_tbi,meta2,dict->
+                source: [meta1.plus(ucsc_name:build),vcff]
                 dest: [meta2,dict]
                 }
         DOWNLOAD_CHAIN(ch1.source,ch1.dest)
@@ -90,7 +90,7 @@ workflow LIFTOVER_VCF {
         LIFT_VCF(
             fasta,
             fai,
-           dict,
+           dict_ch,
             ch2.chain,
             ch2.vcf
             )

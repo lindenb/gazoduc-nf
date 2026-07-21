@@ -27,7 +27,7 @@ include {BWA_INDEX} from '../../../modules/bwa/index'
 
 
 boolean isEmptyGz(Object filename) {
-	final java.nio.file.Path p;
+	def p;
 	if(filename instanceof java.nio.file.Path) {
 		p = (java.nio.file.Path)filename;
 		}

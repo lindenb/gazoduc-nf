@@ -40,9 +40,13 @@ workflow SMOOVE {
 		versions = channel.empty()
 
         /* if there is no meta.status, treat everyone as case */
-        bams.map{[it[0].status ? it[0] : it[0].plus("status":"case"), it[1], it[2]] }.
-			branch{
-				controls : it[0].status && it[0].status.equals("control")
+        bams.map{t->[
+			(t[0].status ? t[0] : t[0].plus([status:"case"])),
+			t[1],
+			t[2]
+			] }
+			.branch{t->
+				controls : t[0].status && t[0].status.equals("control")
 				cases : true
 			}.set{bams_status_ch}
 
@@ -115,7 +119,6 @@ script:
 	log.warn("JE SUPPRIME GFF POUR LE MOMENT. CA BUG POUR SOLENA OCT 2022")
 """
 	hostname 1>&2
-	${moduleLoad("bcftools picard")}
 	set -x
 	mkdir -p TMP TMP2
 	# smoove will write to the system TMPDIR. For large cohorts, make sure to set this to something with a lot of space
@@ -168,7 +171,6 @@ fi
 		<entry key="description">smoove paste all and annotate</entry>
 		<entry key="gff">${gff}</entry>
 		<entry key="count">${L.size()}</entry>
-		<entry key="versions">${getVersionCmd("bcftools picard/UpdateVcfSequenceDictionary")}</entry>
 	</properties>
 	EOF
 """

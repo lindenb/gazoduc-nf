@@ -29,9 +29,9 @@ include { DELLY_GENOTYPE                } from './genotype'
 workflow DELLY {
 take:
 	metadata
-	fasta
-	fai
-	dict
+	fasta_ch
+	fai_ch
+	dict_ch
     exclude //meta,bed
 	bams_ch
 main:
@@ -49,15 +49,15 @@ main:
     
     /** add fasta,bam,bai to the bam without reference */
     bams_ch = branch1.without_fasta
-        .combine(fasta)
+        .combine(fasta_ch)
         .map{meta1,bam,bai,meta2,fasta->[meta2.plus(meta1),bam,bai,fasta]}
-        .combine(fai)
+        .combine(fai_ch)
         .map{meta1,bam,bai,fasta,meta2,fai->[meta1,bam,bai,fasta,fai]}
-        .combine(dict)
+        .combine(dict_ch)
         .map{meta1,bam,bai,fasta,fai,meta2,dict->[meta1,bam,bai,fasta,fai,dict]}
         .mix(branch1.with_fasta) //and mix with bams with fasta
 
-     /* if there is no meta.status, treat everyone as case */
+     /** if there is no meta.status, treat everyone as case */
     bams_ch.map{meta,bam,bai,fasta,fai,dict->[
             !isBlank(meta.status)? meta : meta.plus("status":"case"),
             bam,
@@ -65,17 +65,17 @@ main:
             fasta,
             fai,
             dict
-            ]}.
-            branch{meta,bam,bai,fasta,fai,dict->
+            ]}
+            .branch{meta,bam,bai,fasta,fai,dict->
                 controls : !isBlank(meta.status) && meta.status=="control"
                 cases : true
             }.set{bams_status_ch}
     
     DELLY_CALL(
         metadata.plus(with_merge:true),
-        fasta,
-        fai,
-        dict,
+        fasta_ch,
+        fai_ch,
+        dict_ch,
         exclude,
         bams_status_ch.cases
         )
@@ -85,9 +85,9 @@ main:
 
     DELLY_GENOTYPE(
         metadata.plus(with_merge:true),
-        fasta,
-        fai,
-        dict,
+        fasta_ch,
+        fai_ch,
+        dict_ch,
         DELLY_CALL.out.vcf,
         exclude,
         bams_status_ch.cases.mix(bams_status_ch.controls)
@@ -200,7 +200,7 @@ output:
 	path("blacklist.*"),optional:true,emit:output
     path("versions.yml"),emit:versions
 script:
-    def k1 = k1_signature()
+    def k1 = [:] //k1_signature()
 """
 mkdir -p TMP
 	
@@ -254,7 +254,7 @@ output:
 	path("*.bed"),optional:true,emit:bed /* exclude2.bed otherwise collision with bed from scatter_bed */
     path("versions.yml"),emit:versions
 script:
- def k1 = k1_signature()
+ def k1 = [:]//k1_signature()
 """
 hostname 1>&2
 set -o pipefail
@@ -366,7 +366,6 @@ process CALL_CNV {
 		<entry key="sample">${name}</entry>
 		<entry key="bam">${bam}</entry>
 		<entry key="sv">${sv}</entry>
-		<entry key="versions">${getVersionCmd("delly")}</entry>
 	</properties>
 	EOF
 	"""
@@ -404,7 +403,6 @@ rm jeter.tsv
 		<entry key="name">${task.process}</entry>
 		<entry key="description">merge CNV</entry>
 		<entry key="count">${bcfs.size()}</entry>
-		<entry key="version">${getVersionCmd("delly")}</entry>
 	</properties>
 	EOF
 
@@ -459,7 +457,6 @@ process GENOTYPE_CNV {
 		<entry key="description">genotype CNV</entry>
 		<entry key="sample">${name}</entry>
 		<entry key="bam">${bam}</entry>
-		<entry key="version">${getVersionCmd("delly")}</entry>
 	</properties>
 	EOF
     """
@@ -478,7 +475,6 @@ process MERGE_CNV_GENOTYPED {
     script:
     """
     hostname 1>&2
-    ${moduleLoad("bcftools")}
 
 cat << EOF > jeter.list
 ${bcfs.join("\n")}
@@ -492,7 +488,6 @@ EOF
 	<properties id="${task.process}">
 		<entry key="name">${task.process}</entry>
 		<entry key="description">merge CNVs</entry>
-		<entry key="versions">${getVersionCmd("bcftools")}</entry>
 		<entry key="count">${bcfs.size()}</entry>
 	</properties>
 	EOF
@@ -518,7 +513,6 @@ process CLASSIFY_CNV {
     """
     hostname 1>&2
     export LC_ALL=C
-    ${moduleLoad("bcftools")}
     export PATH=\${PWD}:\${PATH}
 
     delly classify -f germline  -o jeter.bcf "${merged}" 1>&2
@@ -531,7 +525,6 @@ process CLASSIFY_CNV {
 	<properties id="${task.process}">
 		<entry key="name">${task.process}</entry>
 		<entry key="description">classify CNV</entry>
-		<entry key="versions">${getVersionCmd("bcftools delly")}</entry>
 	</properties>
 	EOF
     """

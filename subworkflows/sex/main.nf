@@ -73,7 +73,7 @@ workflow SEX_GUESS {
 
 process SEX_CONTIG_COUNT {
 label "process_single"
-tag "${meta.id?:} ${contig}"
+tag "${meta.id} ${contig}"
 afterScript "rm -rf TMP"
 input:
 	tuple val(meta1),path(fasta)
