@@ -277,8 +277,8 @@ workflow {
 				def L=[];
 				def a = T.split("[,]");
 				if(a.size()%2!=0) exit(-1,"not a pair ${params.sliding}");
-				(0..<a.size()).each{i->
-					L.add([ (a[i+0] as int) , (a[i+1] as int) ]);
+				a.collate(2).each{pair->
+					L.add([ (pair[0] as int) , (pair[1] as int) ]);
 					}
 				return L;
 				}}
