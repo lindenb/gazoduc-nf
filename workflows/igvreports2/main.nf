@@ -40,7 +40,7 @@ include { COMPILE_VERSIONS                         } from '../../modules/version
 
 
 workflow {
-	def metadata = [id : "igv_report"]
+	def _metadata = [id : "igv_report"]
 	def versions = channel.empty()
 	def multiqc = channel.empty()
 
@@ -188,10 +188,9 @@ workflow {
 
 			if(obj.bams==null) throw new IllegalArgumentException("missing property 'bams' in ${obj} ");
 			if(!(obj.bams instanceof List)) throw new IllegalArgumentException("'bams' is not an instance of List in ${obj} ");
-			def i=0;
 			/* if there is a regex, put the bam matching the regex in this new list */
 			def L = [];
-			for(i=0;i< obj.bams.size();i++) {
+			(0..<obj.bams.size()).each{i->
 				def bam_i = obj.bams[i];
 				if(!(bam_i instanceof Map)) throw new IllegalArgumentException("'${bam_i}' is not an instance of Map in ${obj} ");
 				if(isBlank(bam_i.bam)) throw new IllegalArgumentException("property 'bam' is missing in ${bam_i} ");
@@ -242,7 +241,7 @@ workflow {
 
 		all_references
 			.combine(targets_ch) 
-			.filter{meta,fasta,fai,dict, json_obj->[]}
+			.filter{_meta,_fasta,_fai,_dict, _json_obj->[]}
 
 		
 
@@ -256,16 +255,16 @@ workflow {
 
 		targets_ch  = targets_ch
 			.combine(DOWNLOAD_CYTOBAND.out.tabix)
-			.filter{meta1,meta2,tabix1,tbi1->meta1.fasta_id==meta2.fasta_id}
+			.filter{meta1,meta2,_tabix1,_tbi1->meta1.fasta_id==meta2.fasta_id}
 			.combine(DOWNLOAD_REFGENE.out.tabix)
-			.filter{meta1,meta2,tabix1,tbi1,meta3,tabix2,tbi2->meta1.fasta_id==meta3.fasta_id}
-			.multiMap{meta1,meta2,tabix1,tbi1,meta3,tabix2,tbi2->
+			.filter{meta1,_meta2,_tabix1,_tbi1,meta3,_tabix2,_tbi2->meta1.fasta_id==meta3.fasta_id}
+			.multiMap{meta1,meta2,tabix1,_tbi1,meta3,tabix2,_tbi2->
 				fasta: [[id:meta1.fasta_id,ucsc_name: meta1.ucsc_name],file(meta1.fasta)]
 				fai: [[id:meta1.fasta_id,ucsc_name: meta1.ucsc_name],file(meta1.fai)]
 				dict: [[id:meta1.fasta_id,ucsc_name: meta1.ucsc_name],file(meta1.dict)]
 				cytobands : [meta2, tabix1]
 				refgene : [meta3, tabix2]
-				bams: [meta1.findAll{k,v->!k.matches("(bams|vcf|fasta|fai|dict)")}, meta1.bams.collect{O->file(O.bam)},meta1.bams.collect{O->file(O.bai)}]
+				bams: [meta1.findAll{k,_v->!k.matches("(bams|vcf|fasta|fai|dict)")}, meta1.bams.collect{O->file(O.bam)},meta1.bams.collect{O->file(O.bai)}]
 				vcf:[[id:meta1.id], (isBlank(meta1.vcf)?([]):file("${meta1.vcf}")), (isBlank(meta1.vcf)?([]):file("${meta1.vcf}${meta1.vcf.endsWith(".bcf")?".csi":".tbi"}"))]
 				}
 	
@@ -285,9 +284,8 @@ workflow {
 	if(parseBoolean(params.with_minibam)) {
 			dispatch2_ch = minibam_ch
 				.flatMap{meta->
-					def i=0;
 					def L=[];
-					for(i=0;i< meta.bams.size();i++) {
+					(0..< meta.bams.size()).each{i->
 						def sam = meta.bams[i];
 						def row = [[id:sam.sample, fasta_id:meta.fasta_id],file(sam.bam),file(sam.bai),file(meta.fasta),file(meta.fai),"${meta.contig}\t${(meta.start as int)-1}\t${meta.end}"];
 						L.add(row);
@@ -351,27 +349,27 @@ workflow {
 
 
 	ZIPIT(
-			APPLY_IGVREPORT.out.html.map{meta,f->f}.collect().map{files->[[id:"pages"],files.sort()]},
-			APPLY_IGVREPORT.out.row.map{meta,f->f}.collect().map{files->[[id:"rows"],files.sort()]},
-			minibams_ch.map{meta,f->f}.collect().map{files->[[id:"bams"],files.sort()]}.ifEmpty([[id:"nobam"],[]]),
-			minivcf_ch.map{meta,f->f}.collect().map{files->[[id:"vcfs"],files.sort()]}.ifEmpty([[id:"vcf"],[]])
+			APPLY_IGVREPORT.out.html.map{_meta,f->f}.collect().map{files->[[id:"pages"],files.sort()]},
+			APPLY_IGVREPORT.out.row.map{_meta,f->f}.collect().map{files->[[id:"rows"],files.sort()]},
+			minibams_ch.map{_meta,f->f}.collect().map{files->[[id:"bams"],files.sort()]}.ifEmpty([[id:"nobam"],[]]),
+			minivcf_ch.map{_meta,f->f}.collect().map{files->[[id:"vcfs"],files.sort()]}.ifEmpty([[id:"vcf"],[]])
 		)
 	versions = versions.mix(ZIPIT.out.versions)
 
 
 
-	COMPILE_VERSIONS(versions.collect().map{it.sort()})
+	COMPILE_VERSIONS(versions.collect().map{t->t.sort()})
 
 	MULTIQC(
 		[[id:"noconfig"],[]],
-		multiqc.map{meta,f->f}
+		multiqc.map{_meta,f->f}
 			.mix(COMPILE_VERSIONS.out.multiqc)
 			.collect()
 			.map{files->[[id:"igvregport"],files.sort()]}
 		)
+	runOnComplete(workflow)
 	}
 
-runOnComplete(workflow)
 
 process MAKE_IGV_SESSION {
 input:
