@@ -25,7 +25,7 @@ SOFTWARE.
 include { isBlank       } from '../../modules/utils/functions.nf'
 include { verify        } from '../../modules/utils/functions.nf'
 include { parseBoolean  } from '../../modules/utils/functions.nf'
-include { jvarkitJar    } from '../../../modules/utils/functions.nf'
+include { jvarkitJar    } from '../../modules/utils/functions.nf'
 
 process WGSELECT {
 label "process_single"
