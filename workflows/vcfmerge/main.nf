@@ -39,20 +39,17 @@ include { BED_CLUSTER                       } from '../../modules/jvarkit/bedclu
 
 workflow {
     versions = channel.empty()
-    multiqc = channel.empty()
+    _multiqc = channel.empty()
     metadata = [id: "vcfmerge"]
 
     if(isBlank(params.samplesheet)) {
-        log.warn("undefined --samplesheet");
-        exit -1
+        exit(-1,"undefined --samplesheet");
         }
     if(isBlank(params.fasta)) {
-        log.warn("undefined --fasta");
-        exit -1
+        exit(-1,"undefined --fasta");
         }
    if(isBlank(params.gtf)) {
-        log.warn("undefined --gtf");
-        exit -1
+        exit(-1,"undefined --gtf");
         }
 
   /***************************************************
@@ -76,16 +73,14 @@ workflow {
             PREPARE_ONE_REFERENCE.out.dict
             )
     versions = versions.mix(GTF_INPUT.out.versions)
-    gtf = GTF_INPUT.out.gtf;
     
     if(params.bed!=null && params.genes!=null) {
-         log.warn("bot defined --bed and --genes");
-        exit -1
+        exit(-1,"bot defined --bed and --genes");
         }
      else if (params.bed=="exome") {
         GTF_TO_EXOME(
 			PREPARE_ONE_REFERENCE.out.fai,
-			GTF_INPUT.out.gtf.map{meta,gtf,tbi->[meta,gtf]}
+			GTF_INPUT.out.gtf.map{meta,gtff,_tbi->[meta,gtff]}
 			)
 		versions = versions.mix(GTF_TO_EXOME.out.versions)
 		bed_ch  = GTF_TO_EXOME.out.bed
@@ -93,7 +88,7 @@ workflow {
     else if(params.genes!=null) {
         PREPARE_BED(
             PREPARE_ONE_REFERENCE.out.dict,
-            GTF_INPUT.out.gtf.map{meta,gtf,_tbi->[meta,gtf]},
+            GTF_INPUT.out.gtf.map{meta,gtff,_tbi->[meta,gtff]},
             [[id:"genes"],file(params.genes)]
             )
         versions = versions.mix(PREPARE_BED.out.versions)

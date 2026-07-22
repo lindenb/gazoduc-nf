@@ -24,24 +24,25 @@ SOFTWARE.
 */
 
 process SAMPLOT {
-tag "${meta.id?:""} ${contig}:${start}-${end} (${type})"
+tag "${meta.id?:""}"
 label "process_single"
 afterScript "rm -rf TMP"
 conda "${moduleDir}/../../conda/samplot.yml"
 input:
 	tuple val(meta1),path(fasta)
 	tuple val(meta2),path(fai)
-    tuple val(meta3),path(gatk_pedigree)
-    tuple val(meta4),path(gff3),path(gff3_idx)
-    tuple val(meta5),path(tabix),path(tabix_tbi)//annotation optional
+    	tuple val(meta3),path(gatk_pedigree)
+	tuple val(meta4),path(gff3),path(gff3_idx)
+        tuple val(meta5),path(tabix),path(tabix_tbi)//annotation optional
 	tuple val(meta6),path("BAMS/*")
-    tuple val(meta ),path(vcf),path(vcfidx)
+        tuple val(meta ),path(vcf),path(vcfidx)
 output:
 	tuple val(meta),path("*.pdf"),emit:pdf
 	path("versions.yml"),emit:versions
 script:
 	def args1 = task.ext.args1?:""
-	def prefix = task.ext.prefix?:"${vcf.name}.samplot"
+	def type = task.ext.type?:""
+	// def prefix = task.ext.prefix?:"${meta.id.}"
 """
 hostname 1>&2
 mkdir -p TMP/IMAGES

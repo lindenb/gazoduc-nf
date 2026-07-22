@@ -34,7 +34,7 @@ output:
     tuple val(meta),path("*.csv"),emit:samplesheet
     path("versions.yml"),emit:versions
 script:
-    def args1 = task.ext.args1?:""
+    // def args1 = task.ext.args1?:""
     def prefix = task.ext.prefix?:"${meta.id}.samples"
 """
 mkdir -p TMP

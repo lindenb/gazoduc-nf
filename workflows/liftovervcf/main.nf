@@ -69,7 +69,7 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 			metadata.plus(skip_scatter:true),
-			channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
+			channel.of(params.fasta).map{t->file(t)}.map{t->[[id:t.baseName],t]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -95,6 +95,7 @@ workflow {
 		)
 	versions = versions.mix(LIFTOVER_VCF.out.versions)
 	multiqc = multiqc.mix(LIFTOVER_VCF.out.multiqc)
+
+	runOnComplete(workflow)
 	}
 
-runOnComplete(workflow)
