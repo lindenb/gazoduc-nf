@@ -44,29 +44,29 @@ workflow INDEXCOV {
         versions = channel.empty()
 		multiqc = channel.empty()
 
-		ch1 = bams.branch{
-			rebuild: it.size()==2 || it[1].name.endsWith(".cram") || (it[0].force_rebuild && it[0].force_rebuild==true)
+		ch1 = bams.branch{t->
+			rebuild: t.size()==2 || t[1].name.endsWith(".cram") || (t[0].force_rebuild && t[0].force_rebuild==true)
 			no_need_to_rebuild: true
 			}
 
 		INDEXCOV_REBUILD_BAI(
 			fasta,
 			fai,
-			ch1.rebuild.map{[it[0],it[1]]} //remove bai, if any
+			ch1.rebuild.map{t->[t[0], t[1]]} //remove bai, if any
 			)
 		versions = versions.mix(INDEXCOV_REBUILD_BAI.out.versions)
 
 		def collate_size = ((metadata.batch_size?:1000) as int)
 
 		bams2_ch = INDEXCOV_REBUILD_BAI.out.bam.mix(ch1.no_need_to_rebuild)
-			.map{[it[1],it[2]]} //bam,bai
+			.map{t->[t[1],t[2]]} //bam,bai
 			.collect(flat:false)
-			.flatMap{
+			.flatMap{t->
 				def L1=[];
 				def L2=[];
-				def L3 = it.sort({a,b->a[0].name.compareTo(b[0].name)});
+				def L3 = t.sort({a,b->a[0].name <=> b[0].name});
 				int i=0;
-				while(i < L3.size()) {
+				while(i< L3.size()) {
 					if(L2.size()==collate_size*2 /* because bam and bai */) {
 						L1.add(L2);
 						L2=[]
@@ -87,7 +87,7 @@ workflow INDEXCOV {
 		APPLY_INDEXCOV.out.bed.
 			map{T->T[1]}.
 			collect().
-			map{[metadata,it]}
+			map{t->[metadata,it.sort()]}
 		)
 	versions = versions.mix(MERGE_BEDS.out.versions)
 
@@ -121,7 +121,7 @@ workflow INDEXCOV {
 					return L;
 					}
 				def i;
-				for(i=3;i< header.size();i++) {
+				(3..< header.size()).each{i->
 					L.add([
 						[id:header[i],column0:i],
 						bed

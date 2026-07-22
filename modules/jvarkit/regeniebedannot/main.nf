@@ -40,6 +40,7 @@ output:
 	path("versions.yml"),emit:versions
 script:
     def args1 = task.ext.args1?:""
+    def args2 = task.ext.args2?:""
     def args3 = task.ext.args3?:""
     def awk_expr = task.ext.awk_expr?:"(1==1)"
 	def jvm = task.ext.jvm?:"-Djava.io.tmpdir=TMP "
@@ -72,7 +73,8 @@ bcftools view ${args1} -O u '${vcf}' |\\
 	${jvarkit} regeniebedannot \\
         --bed "${select_bed}" \\
 		--min-length '${min_length}' \\
-        ${args3} \\
+        	${args2} \\
+        	${args3} \\
 		-f "${freq}" |\\
         gzip --best > TMP/jeter.tsv.gz
 

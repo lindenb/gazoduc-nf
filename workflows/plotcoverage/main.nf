@@ -46,16 +46,13 @@ workflow {
 
 	
 	if(params.fasta==null) {
-		log.warn("--fasta missing")
-		exit -1
+		exit(-1, "--fasta missing")
 		}
 	if(params.bed==null) {
-		log.warn("--bed missing")
-		exit -1
+		exit(-1,"--bed missing")
 	}
 	if(params.samplesheet==null) {
-		log.warn("--samplesheet missing")
-		exit -1
+		exit(-1,"--samplesheet missing")
 	}
 
 	/***************************************************
@@ -120,7 +117,7 @@ workflow {
 			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
 			PREPARE_ONE_REFERENCE.out.dict,
-			channel.of(bed).map{meta,bed_file->bed_file}
+			channel.of(bed).map{_meta,bed_file->bed_file}
 				.splitCsv(sep:'\t',header:false)
 				.map{row->[row[0],(row[1] as int)+1 ,(row[2] as int)]}
 				.map{row->{
@@ -136,17 +133,17 @@ workflow {
 		multiqc = multiqc.mix(WALLY.out.multiqc)
 		}
 
-	COMPILE_VERSIONS(versions.collect().map{it.sort()})
+	COMPILE_VERSIONS(versions.collect().map{t->t.sort()})
 
 	MULTIQC(
 		[[id:"noconfig"],[]],
-		multiqc.map{meta,f->f}
+		multiqc.map{_meta,f->f}
 			.mix(COMPILE_VERSIONS.out.multiqc)
 			.collect()
 			.map{files->[[id:"plotcoverage"],files.sort()]}
 		)
 
+runOnComplete(workflow);
 }
 
-runOnComplete(workflow);
 

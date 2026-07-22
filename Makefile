@@ -10,7 +10,8 @@ test:
 
 lint:
 	nextflow lint workflows/delly2/ workflows/manta workflows/regenie workflows/ultrarares workflows/annotation/fastannot workflows/annotation/svannot \
-		workflows/somalier/somalier.bams workflows/wgselect  workflows/pihat/ workflows/igvreports2/
+		workflows/somalier/somalier.bams workflows/wgselect  workflows/pihat/ workflows/igvreports2/ workflows/graphtyper workflows/knowledge.base/ \
+		workflows/dragen.directory workflows/plotcoverage/
 
 schema: src/xsl/metadata2json.xslt
 	find ./workflows -type f -name "nextflow_schema.xml" |\

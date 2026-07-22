@@ -63,12 +63,10 @@ workflow {
 	rdfdocs = channel.empty()
 
 	if(params.fasta==null) {
-		log.warn("--fasta missing")
-		exit -1
+		exit(-1,"--fasta missing")
 		}
 	if(params.accessions==null) {
-		log.warn("--accessions missing")
-		exit -1
+		exit(-1,"--accessions missing")
 		}
 	
 	PREPARE_ONE_REFERENCE(
@@ -645,21 +643,29 @@ cat << EOF > TMP/monarch.rdf
 		xmlns:biolink = "https://w3id.org/biolink/vocab/"
         xmlns:u="${U1087_NS()}"
   >
+    <owl:Class rdf:about="https://w3id.org/biolink/vocab/related_to">
+	<rdfs:label>related to</rdfs:label>
+    </owl:Class>
+
 
     <owl:Class rdf:about="https://w3id.org/biolink/vocab/gene_associated_with_condition">
         <rdfs:label>gene associated with condition</rdfs:label>
+         <rdfs:subClassOf rdf:resource="https://w3id.org/biolink/vocab/related_to"/>
     </owl:Class>
 
     <owl:Class rdf:about="https://w3id.org/biolink/vocab/contributes_to">
         <rdfs:label>contributes_to</rdfs:label>
+         <rdfs:subClassOf rdf:resource="https://w3id.org/biolink/vocab/related_to"/>
     </owl:Class>
 
     <owl:Class rdf:about="https://w3id.org/biolink/vocab/causes">
         <rdfs:label>causes</rdfs:label>
+	 <rdfs:subClassOf rdf:resource="https://w3id.org/biolink/vocab/related_to"/>
     </owl:Class>
 
     <owl:Class rdf:about="https://w3id.org/biolink/vocab/associated_with_increased_likelihood_of">
         <rdfs:label>associated with increased likelihood of</rdfs:label>
+	 <rdfs:subClassOf rdf:resource="https://w3id.org/biolink/vocab/related_to"/>
     </owl:Class>
 
 EOF

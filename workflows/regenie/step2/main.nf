@@ -287,7 +287,11 @@ workflow {
 			VCF_TO_CONTIGS.out.vcf
 				.filter{meta,_vcf,_tbi->parseBoolean(params.skip_XY)==false || !meta.contig.matches("(chr)?[XY]")}
 				.combine(windows_ch)
-				.map{meta,vcf,tbi,w_size,w_shift->[meta.plus(win_size:w_size,win_shift:w_shift,id:meta.id+"_"+meta.contig),vcf,tbi]}
+				.map{meta,vcf,tbi,w_size,w_shift->[meta.plus([
+					win_size:w_size,
+					win_shift:w_shift,
+					id:"${meta.id}_${meta.contig}_${w_size}_${w_shift}"
+					]),vcf,tbi]}
 			)
 		make_annot_ch = make_annot_ch.mix(REGENIE_SLIDING_ANNOT.out.tsv)
 		versions = versions.mix(REGENIE_SLIDING_ANNOT.out.versions)

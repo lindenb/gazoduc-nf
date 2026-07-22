@@ -13,6 +13,32 @@ The tool `jvarkit/regeniefunctionalannot` extract the annotations out of SNPEFF 
 The tool `jvarkit/regeniebedannotannot` extract the annotations overlaping with the bed of the option `--select_bed` an assign one or more mask to each variant. 
 The tool `jvarkit/regenieslidingannot` extract the annotatations using sliding windows using the option `--sliding_windows`. 
 
+The tool `jvarkit/regeniemakeannot` will split the annotations above to apply regenie in parallel.
+It produces an annot file:
+13:100532533:A:T chr13_100532501_100533500 sliding_1000 1.0 0.0
+13:100625579:GT:G chr13_100625501_100626500 sliding_1000 1.0 0.0
+13:101453957:C:T chr13_101453001_101454000 sliding_1000 1.0 0.0
+13:101453962:G:A chr13_101453001_101454000 sliding_1000 1.0 0.0
+13:101453986:C:T chr13_101453001_101454000 sliding_1000 1.0 0.0
+13:102674372:A:C chr13_102674001_102675000 sliding_1000 1.0 0.0
+13:102674476:C:G chr13_102674001_102675000 sliding_1000 1.0 0.0
+(...)
+
+A mask file:sliding_1000	sliding_1000
+
+A setfile:chr13_100532501_100533500	13	100532533	13:100532533:A:T
+chr13_100625501_100626500	13	100625579	13:100625579:GT:G
+chr13_101453001_101454000	13	101453968	13:101453957:C:T,13:101453962:G:A,13:101453986:C:T
+chr13_102674001_102675000	13	102674424	13:102674372:A:C,13:102674476:C:G
+chr13_102734001_102735000	13	102734477	13:102734344:C:A,13:102734360:T:C,13:102734431:C:T,13:102734432:A:G,13:102734483:A:G,13:102734597:T:C,13:102734693:C:T
+chr13_102737501_102738500	13	102737883	13:102737733:C:T,13:102737823:G:C,13:102737907:C:A,13:102737972:T:C,13:102737982:C:T
+chr13_102739001_102740000	13	102739525	13:102739525:CAA:C
+chr13_102766001_102767000	13	102766574	13:102766574:A:T
+chr13_102816001_102817000	13	102816508	13:102816508:C:G
+chr13_102861001_102862000	13	102861578	13:102861518:C:G,13:102861573:A:G,13:102861601:A:G,13:102861622:G:A
+
+
+After regenie, the outputs are split by method.
 
 
 
@@ -25,6 +51,14 @@ The tool `jvarkit/regenieslidingannot` extract the annotatations using sliding w
     
 Reference genome fasta file
 
+`--use_aaf_file` :  (boolean)
+    
+ use user's AAF file instead of regenie internal AAF
+
+`--without_mask_score` :  (boolean)
+    
+do not use mask score. everything is 1.0
+
 `--prefix` :  (string)
     
 output file prefix
@@ -35,11 +69,11 @@ output directory
 
 `--covariates` : **required** (path)
     
-MDS file produced by plink
+MDS file produced by plink (pihat)
 
 `--step1_loco` : **required** (path)
     
-loco file produced by regenie step1
+loco file produced by `regenie step1`.
 
 `--with_functional_annotations` :  (boolean)
     
@@ -121,4 +155,4 @@ Fortunately, nextflow  some freedom to users to insert additional parameters tha
 
 If you would like to contribute to this pipeline, please submit a pull-request
 
-This documentation was generated on : 2026-07-22T09:48:31+02:00.
+This documentation was generated on : 2026-07-22T14:06:47+02:00.

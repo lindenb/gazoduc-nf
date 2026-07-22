@@ -58,13 +58,11 @@ workflow {
 
 	/* no fastq samplesheet */
 	if(params.samplesheet==null) {
-		log.error("--samplesheet undefined")
-		exit -1
+		exit(-1,"--samplesheet undefined")
 		}
 	/* no fastq samplesheet */
 	if(params.fasta==null) {
-		log.error("--fasta undefined")
-		exit -1
+		exit(-1,"--fasta undefined")
 		}
 
 
@@ -76,7 +74,7 @@ workflow {
 
 	PREPARE_ONE_REFERENCE(
 		metadata,
-		channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+		channel.fromPath(params.fasta).map{t->[[id:t.baseName],t]}
 		)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -94,7 +92,7 @@ workflow {
 		}
 	else
 		{
-		META_TO_PED(metadata, channel.empty(), samplesheet0_ch.map{it[0]})
+		META_TO_PED(metadata, channel.empty(), samplesheet0_ch.map{t->t[0]})
 		versions = versions.mix(META_TO_PED.out.versions)
 		pedigree = META_TO_PED.out.pedigree_gatk
 		}
@@ -110,7 +108,7 @@ workflow {
 
 
   	bams = META_TO_BAMS.out.bams
-			.branch {meta,bam,bai,fasta,fai,dict->
+			.branch {_meta,_bam,_bai,fasta,_fai,_dict->
 				ok_ref: fasta.toRealPath().toString().equals(params.fasta)
 				bad_ref: true
 				}
@@ -139,12 +137,14 @@ workflow {
 		PREPARE_ONE_REFERENCE.out.complement_bed,
 		pedigree,
 		bams.ok_ref.map{meta,bam,bai,_fasta,_fai,_dict->[[id:meta.id],bam,bai]}
-			.mix(JVARKIT_BAM_RENAME_CONTIGS.out.bam.map{[it[0].plus([force_rebuild:false]),it[1],it[2]]})
+			.mix(JVARKIT_BAM_RENAME_CONTIGS.out.bam.map{t->[t[0].plus([force_rebuild:false]),t[1],t[2]]})
 		)
 	versions = versions.mix(INDEXCOV.out.versions)
 
 	COMPILE_VERSIONS(versions.collect())
+
+
+	runOnComplete(workflow)
 	}
 
 
-runOnComplete(workflow)

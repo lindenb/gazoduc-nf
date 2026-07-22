@@ -54,8 +54,8 @@ workflow WALLY {
         
         MERGE_KNOWN(
             DGV_DOWNLOAD.out.bed
-                .map{meta,bed,tbi->bed}
-                .mix(BCFTOOLS_QUERY.out.output.map{meta,bed->bed})
+                .map{_meta,bed,_tbi->bed}
+                .mix(BCFTOOLS_QUERY.out.output.map{_meta,bed->bed})
                 .collect()
                 .map{files->[[id:"known"],files.sort()]}
             )
@@ -88,7 +88,7 @@ workflow WALLY {
 
         ZIP_ALL(
             ZIP_BY_INTERVAL.out.zip
-                .map{meta,z->z}
+                .map{_meta,z->z}
                 .collect()
                 .map{files->[metadata,files.sort()]}
             )

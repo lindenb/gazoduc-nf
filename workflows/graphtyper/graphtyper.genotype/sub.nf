@@ -42,7 +42,7 @@ def touchFailed(String contig,String start,String end) {
 	f1.createNewFile();
 	return [contig,start,end];
 	}
-
+/*
 def splitIntervals(chrom,start1,end1) {
 	try {
 	int start = (start1 as int) - 1;
@@ -61,7 +61,35 @@ def splitIntervals(chrom,start1,end1) {
 		err.printStackTrace();
 		throw err;
 		}
-	}
+	}*/
+
+
+def splitIntervals(chrom, start1, end1) {
+    try {
+        def start = (start1 as int) - 1
+        def end = (end1 as int)
+        def length = end - start
+        def l2 = Math.max(1, (int)(length / 10))
+        def L = []
+
+        if (l2 >= length) {
+            System.err.println("Skipping ${chrom}:${start1}-${end1}")
+            return L
+        }
+
+        // Replace while loop with a functional range + collect
+        def steps = (start..<end).step(l2)
+        L = steps.collect { s ->
+            [chrom, String.valueOf(s + 1), String.valueOf(Math.min(s + l2, end))]
+        }
+
+        return L
+    } catch (Throwable err) {
+        System.err.println("BOUM in splitIntervals '${chrom}:${start1}-${end1}'")
+        err.printStackTrace()
+        throw err
+    }
+}
 
 
 workflow DIVIDE_AND_CONQUER {
@@ -70,11 +98,11 @@ workflow DIVIDE_AND_CONQUER {
 		samplesheet
 		intervals
 	main:
-		ok_ch = Channel.empty()
+		ok_ch = channel.empty()
 
-		intervals.branch {
-			done : file(toFilePath(it[0],it[1],it[2])).exists() && file(toFilePath(it[0],it[1],it[2])+".csi").exists()
-			known_to_fail: file(toFailedPath(it[0],it[1],it[2])).exists()
+		intervals.branch {t->
+			done : file(toFilePath(t[0], t[1], t[2])).exists() && file(toFilePath(t[0], t[1], t[2])+".csi").exists()
+			known_to_fail: file(toFailedPath(t[0], t[1], t[2])).exists()
 			todo: true
 			}.set{branch1}
 
@@ -82,47 +110,47 @@ workflow DIVIDE_AND_CONQUER {
 		//branch1.done.view{"ALREADY DONE: ${it[0]+":"+it[1]+"-"+it[2]}"}
 
 		
-		ok_ch = ok_ch.mix(branch1.done.map{[ it[0], file(toFilePath(it[0],it[1],it[2])) ]})
+		ok_ch = ok_ch.mix(branch1.done.map{t->[ t[0], file(toFilePath(t[0], t[1], t[2])) ]})
 
 
-		sentinel_ch = branch1.todo.map{[ [it[0], it[1], it[2] ], file("NO_VCF")]}
+		sentinel_ch = branch1.todo.map{t->[ [t[0], t[1], t[2] ], file("NO_VCF")]}
         	call_ch = GRAPHTYPER(level, samplesheet, branch1.todo)
 
-        	call_ch.output.map{[ [ it[0], it[1], it[2] ], it[3] ]}.
-			mix(sentinel_ch).
-			groupTuple().
-        	        branch {
-                	        failed : it[1].size()==1
+        	call_ch.output.map{t->[ [ t[0], t[1], t[2] ], t[3] ]}
+			.mix(sentinel_ch)
+			.groupTuple()
+        	        .branch {t->
+                	        failed : t[1].size()==1
                         	ok: true
 	                }.set{result_ch}
 
 
 		//result_ch.ok.view{"OK: ${it[0][0]+":"+it[0][1]+"-"+it[0][2]}"}
 
-		ok_ch = ok_ch.mix( result_ch.ok.map{[it[0][0], file(toFilePath(it[0][0],it[0][1],it[0][2])) ]} )
+		ok_ch = ok_ch.mix( result_ch.ok.map{t->[t[0][0], file(toFilePath(t[0][0],t[0][1],t[0][2])) ]} )
 
-		failed1_ch = result_ch.failed.
-			map{[it[0][0], it[0][1], it[0][2]]} 
+		failed1_ch = result_ch.failed
+			.map{t->[t[0][0], t[0][1], t[0][2]]} 
 
-		failed1_ch.
-			map{touchFailed(it[0],it[1],it[2])}.
-			view{"FAILED: ${it[0]+":"+it[1]+"-"+it[2]}"}
+		failed1_ch
+			.map{t->touchFailed(t[0],t[1],t[2])}
+			.view{t->"FAILED: ${t[0]+":"+t[1]+"-"+t[2]}"}
 
 				
 
-		failed_ch= failed1_ch.
-			mix(branch1.known_to_fail).
-			flatMap{splitIntervals(it[0],it[1],it[2])}
+		failed_ch= failed1_ch
+			.mix(branch1.known_to_fail)
+			.flatMap{t->splitIntervals(t[0],t[1],t[2])}
 
 	emit:
 		ok = ok_ch
 		failed= failed_ch
 	}
 
-boolean isClusterError(task) {
+def isClusterError(task) {
 	if(task==null) return false;
 	if(task.previousException == null) return false;
-	String s = task.previousException.message;
+	def s = task.previousException.message;
 	if(s.startsWith("Error submitting process ") && s.endsWith("for execution")) {
 		return true;
 		}
@@ -134,7 +162,7 @@ label "process_single"
 tag "(level ${level}) ${contig}:${start}-${end}"
 conda "${moduleDir}/../../../conda/graphtyper.yml"
 afterScript "rm -rf TMP TMP2"
-errorStrategy  = {isClusterError(task)?"terminate":"ignore"}
+ errorStrategy  {isClusterError(task)?"terminate":"ignore"}
 input:
 	val(level)
 	path(samplesheet)

@@ -57,16 +57,14 @@ String toSex(String s) {
 
 workflow {
     versions = channel.empty()
-    multiqc = channel.empty()
+    _multiqc = channel.empty()
     metadata = [id: "dragen"]
 
     if(isBlank(params.base)) {
-        log.warn("undefined --base");
-        exit -1
+        exit(-1,"undefined --base");
         }
     if(isBlank(params.fasta)) {
-        log.warn("undefined --fasta");
-        exit -1
+        exit(-1,"undefined --fasta");
         }
     bases_ch = channel.of(params.base.split(":"))
         .map{s->[[id:s.md5()],file(s)]}
@@ -104,7 +102,7 @@ workflow {
             .map{meta,array->
                 def m2 = [:]
                m2 = m2.plus(meta);
-                for(def i=0;i< array.size();++i) {
+                (0..< array.size()).each{i->
                     m2 = m2.plus(array[i]);
                     }
                 return m2;
@@ -146,11 +144,11 @@ workflow {
     MAKE_SAMPLESHEET(samplesheets)
                 
     if("A"=="B") {
-    PLOIDY(dispatch.ploidy.map{[[id:it.id],file(it.vcf)]}) 
-    versions = versions.mix(PLOIDY.out.versions)
+    //PLOIDY(dispatch.ploidy.map{t->[[id:t.id],file(t.vcf)]}) 
+    //versions = versions.mix(PLOIDY.out.versions)
     
-    MERGE_PLOIDY(PLOIDY.out.tsv.map{_meta,tsv->tsv}.collect().map{files->[[id:"ploidy"],files.sort()]})
-    versions = versions.mix(MERGE_PLOIDY.out.versions)
+    //MERGE_PLOIDY(PLOIDY.out.tsv.map{_meta,tsv->tsv}.collect().map{files->[[id:"ploidy"],files.sort()]})
+    //versions = versions.mix(MERGE_PLOIDY.out.versions)
 
   /***************************************************
    *
@@ -159,7 +157,7 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 		metadata,
-		channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+		channel.fromPath(params.fasta).map{t->[[id:t.baseName],t]}
 		)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 

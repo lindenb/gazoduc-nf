@@ -93,7 +93,7 @@ workflow {
 
   	bams = META_TO_BAMS.out.bams
 			.combine(PREPARE_ONE_REFERENCE.out.fai)
-			.map {meta1,bam,bai,fasta,fai1,dict,meta2,fai2->
+			.map {meta1,bam,bai,fasta,fai1,_dict,_meta2,fai2->
 					[
 					meta1.plus(ok_ref:isSameFai(fai1,fai2)),
 					bam,
@@ -131,11 +131,11 @@ workflow {
 			BEDTOOLS_MAKEWINDOWS.out.bed
 			)
 	versions = versions.mix(BED_CLUSTER.out.versions)
-	beds_ch = BED_CLUSTER.out.bed
+	_beds_ch = BED_CLUSTER.out.bed
 			.map{_meta,beds->beds}
 			.map{beds->(beds instanceof List)?beds:[beds]}
 			.flatMap()
-			.map{bed->[[id:bed.baseName],bed]}
+			.map{bedf->[[id:bedf.baseName],bedf]}
 
 
 	BEDTOOLS_SLOP(
@@ -148,16 +148,16 @@ workflow {
 		PREPARE_ONE_REFERENCE.out.dict,
 		BEDTOOLS_SLOP.out.bed,
 		bams
-			.filter{meta,bam,bai,fasta,fai,dict->meta.ok_ref==false}
+			.filter{meta,_bam,_bai,_fasta,_fai,_dict->meta.ok_ref==false}
 			.map{meta,bam,bai->[meta.plus(depth:-1),bam,bai]}
 		)
 	versions =versions.mix(JVARKIT_BAM_RENAME_CONTIGS.out.versions)
 
-	bams = bams.filter{meta,bam,bai,fasta,fai,dict->meta.ok_ref==true}
+	bams = bams.filter{meta,_bam,_bai,_fasta,_fai,_dict->meta.ok_ref==true}
 			.mix(JVARKIT_BAM_RENAME_CONTIGS.out.bam)
-x	
+	
 
-	bams2 = bams.ok_ref.branch{meta,bam,bai->
+	bams2 = bams.ok_ref.branch{meta,_bam,_bai->
 			has_depth : meta.depth!=null && !meta.depth.isEmpty() && meta.depth!="." && (meta.depth as int)>0
 			no_depth : true
 			}
@@ -168,7 +168,7 @@ x
 		PREPARE_ONE_REFERENCE.out.fai,
 		bams2.no_depth
 			.combine(BEDTOOLS_SLOP.out.bed)
-			.map{meta1,bam,bai,meta2,bed->[meta1,bam,bai,bed]}
+			.map{meta1,bam,bai,_meta2,bedf->[meta1,bam,bai,bedf]}
 		)
 	versions = versions.mix(MOSDEPTH.out.versions)
 
@@ -247,7 +247,7 @@ input:
 output:
 	tuple path("${sample}.cov.txt"),val(sample),path(bam),path(bai), emit:output
 script:
-	def fasta = genome.find{it.name.endsWith("a")}
+	def fasta = genome.find{t->t.name.endsWith("a")}
 	def mapq = params.mapq
 """
 mkdir -p TMP

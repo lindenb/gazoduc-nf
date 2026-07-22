@@ -44,6 +44,7 @@ script:
     verify(win_size!=null,"win_size undefined")
 	verify(win_shift!=null,"win_shift undefined")
     def args1 = task.ext.args1?:""
+    def args2 = task.ext.args2?:""
 	def jvm = task.ext.jvm?:"-Djava.io.tmpdir=TMP "
 	def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()}"
 	def freq = task.ext.freq?:""
@@ -57,6 +58,7 @@ mkdir -p TMP
 
 bcftools view ${args1} -O v '${vcf}' |\\
 	${jvarkit} regenieslidingannot \\
+	${args2} \\
         --window-size ${win_size} \\
         --window-shift ${win_shift} \\
 		-f "${freq}" |\\

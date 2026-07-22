@@ -1,42 +1,53 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <rdf:RDF
+	xmlns:owl="http://www.w3.org/2002/07/owl#"
         xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
         xmlns:dc="http://purl.org/dc/elements/1.1/"
         xmlns:u="https://umr1087.univ-nantes.fr/rdf/">
 
+ <owl:Class rdf:about="https://umr1087.univ-nantes.fr/rdf/rel/litterature">
+        <rdfs:label>relation found in litterature</rdfs:label>
+        <rdfs:subClassOf rdf:resource="https://w3id.org/biolink/vocab/related_to"/>
+ </owl:Class>
+
+ <owl:Class rdf:about="https://umr1087.univ-nantes.fr/rdf/rel/personnal_communication">
+        <rdfs:label>personnal communication</rdfs:label>
+        <rdfs:subClassOf rdf:resource="https://w3id.org/biolink/vocab/related_to"/>
+ </owl:Class>
+
 
 <u:Monarch>
     <u:gene_name>ACTA1</u:gene_name>
-    <u:gene_disease_relation rdf:resource="https://w3id.org/biolink/vocab/gene_associated_with_condition"/>
+    <u:gene_disease_relation rdf:resource="https://umr1087.univ-nantes.fr/rdf/rel/litterature"/>
     <u:disease rdf:resource="http://purl.obolibrary.org/obo/MONDO_0004994"/>
     <u:pubmed rdf:resource="https://pmc.ncbi.nlm.nih.gov/articles/PMC10979883/"/>
 </u:Monarch>
 
 <u:Monarch>
     <u:gene_name>APOA1</u:gene_name>
-    <u:gene_disease_relation rdf:resource="https://w3id.org/biolink/vocab/gene_associated_with_condition"/>
+    <u:gene_disease_relation rdf:resource="https://umr1087.univ-nantes.fr/rdf/rel/litterature"/>
     <u:disease rdf:resource="http://purl.obolibrary.org/obo/MONDO_0005267"/>
     <u:pubmed rdf:resource="https://pubmed.ncbi.nlm.nih.gov/39152105/"/>
 </u:Monarch>
 
 <u:Monarch>
     <u:gene_name>GJC1</u:gene_name>
-    <u:gene_disease_relation rdf:resource="https://w3id.org/biolink/vocab/gene_associated_with_condition"/>
+    <u:gene_disease_relation rdf:resource="https://umr1087.univ-nantes.fr/rdf/rel/litterature"/>
     <u:disease rdf:resource="http://purl.obolibrary.org/obo/MONDO_0005453"/>
     <u:pubmed rdf:resource="https://pubmed.ncbi.nlm.nih.gov/36979038"/>
 </u:Monarch>
 
 <u:Monarch>
     <u:gene_name>GLA</u:gene_name>
-    <u:gene_disease_relation rdf:resource="https://w3id.org/biolink/vocab/gene_associated_with_condition"/>
+    <u:gene_disease_relation rdf:resource="https://umr1087.univ-nantes.fr/rdf/rel/litterature"/>
     <u:disease rdf:resource="http://purl.obolibrary.org/obo/MONDO_0005267"/>
     <u:pubmed rdf:resource="https://pubmed.ncbi.nlm.nih.gov/42161426"/>
 </u:Monarch>
 
 <u:Monarch>
     <u:gene_name>KCNAB2</u:gene_name>
-    <u:gene_disease_relation rdf:resource="https://w3id.org/biolink/vocab/gene_associated_with_condition"/>
+    <u:gene_disease_relation rdf:resource="https://umr1087.univ-nantes.fr/rdf/rel/litterature"/>
     <u:disease rdf:resource="http://purl.obolibrary.org/obo/MONDO_0005267"/>
     <u:pubmed rdf:resource="https://pubmed.ncbi.nlm.nih.gov/21209188"/>
 </u:Monarch>
@@ -46,42 +57,42 @@
 
 <u:Monarch>
     <u:gene_name>LAMP2</u:gene_name>
-    <u:gene_disease_relation rdf:resource="https://w3id.org/biolink/vocab/gene_associated_with_condition"/>
+    <u:gene_disease_relation rdf:resource="https://umr1087.univ-nantes.fr/rdf/rel/litterature"/>
     <u:disease rdf:resource="http://purl.obolibrary.org/obo/HP_0001638"/>
     <u:pubmed rdf:resource="https://pubmed.ncbi.nlm.nih.gov/42154863"/>
 </u:Monarch>
 
 <u:Monarch>
     <u:gene_name>MYOM1</u:gene_name>
-    <u:gene_disease_relation rdf:resource="https://w3id.org/biolink/vocab/gene_associated_with_condition"/>
+    <u:gene_disease_relation rdf:resource="https://umr1087.univ-nantes.fr/rdf/rel/litterature"/>
     <u:disease rdf:resource="http://purl.obolibrary.org/obo/MONDO_0005021"/>
     <u:pubmed rdf:resource="https://pubmed.ncbi.nlm.nih.gov/41702018"/>
 </u:Monarch>
 
 <u:Monarch>
     <u:gene_name>NEBL</u:gene_name>
-    <u:gene_disease_relation rdf:resource="https://w3id.org/biolink/vocab/gene_associated_with_condition"/>
+    <u:gene_disease_relation rdf:resource="https://umr1087.univ-nantes.fr/rdf/rel/litterature"/>
     <u:disease rdf:resource="http://purl.obolibrary.org/obo/MONDO_0005021"/>
     <u:pubmed rdf:resource="https://pubmed.ncbi.nlm.nih.gov/27186169"/>
 </u:Monarch>
 
 <u:Monarch>
     <u:gene_name>PPA2</u:gene_name>
-    <u:gene_disease_relation rdf:resource="https://w3id.org/biolink/vocab/gene_associated_with_condition"/>
+    <u:gene_disease_relation rdf:resource="https://umr1087.univ-nantes.fr/rdf/rel/litterature"/>
     <u:disease rdf:resource="http://purl.obolibrary.org/obo/MONDO_0004994"/>
     <u:pubmed rdf:resource="https://pubmed.ncbi.nlm.nih.gov/40703559"/>
 </u:Monarch>
 
 <u:Monarch>
     <u:gene_name>SLC22A5</u:gene_name>
-    <u:gene_disease_relation rdf:resource="https://w3id.org/biolink/vocab/gene_associated_with_condition"/>
+    <u:gene_disease_relation rdf:resource="https://umr1087.univ-nantes.fr/rdf/rel/litterature"/>
     <u:disease rdf:resource="http://purl.obolibrary.org/obo/MONDO_0004994"/>
     <u:pubmed rdf:resource="https://pubmed.ncbi.nlm.nih.gov/38166572"/>
 </u:Monarch>
 
 <u:Monarch>
     <u:gene_name>TAFAZZIN</u:gene_name>
-    <u:gene_disease_relation rdf:resource="https://w3id.org/biolink/vocab/gene_associated_with_condition"/>
+    <u:gene_disease_relation rdf:resource="https://umr1087.univ-nantes.fr/rdf/rel/litterature"/>
     <u:disease rdf:resource="http://purl.obolibrary.org/obo/MONDO_0004994"/>
     <u:pubmed rdf:resource="https://pubmed.ncbi.nlm.nih.gov/40699696"/>
 </u:Monarch>
@@ -91,7 +102,7 @@
 
 <u:Monarch>
     <u:gene_name>AARS2</u:gene_name>
-    <u:gene_disease_relation rdf:resource="https://w3id.org/biolink/vocab/gene_associated_with_condition"/>
+    <u:gene_disease_relation rdf:resource="https://umr1087.univ-nantes.fr/rdf/rel/litterature"/>
     <u:disease rdf:resource="http://purl.obolibrary.org/obo/MONDO_0004994"/>
     <u:pubmed rdf:resource="https://pubmed.ncbi.nlm.nih.gov/39480987/"/>
 </u:Monarch>
@@ -99,12 +110,35 @@
 
 <u:Monarch>
     <u:gene_name>GSTM3</u:gene_name>
-    <u:gene_disease_relation rdf:resource="https://w3id.org/biolink/vocab/gene_associated_with_condition"/>
+    <u:gene_disease_relation rdf:resource="https://umr1087.univ-nantes.fr/rdf/rel/litterature"/>
     <u:disease rdf:resource="http://purl.obolibrary.org/obo/MONDO_0015263"/>
     <u:pubmed rdf:resource="https://pubmed.ncbi.nlm.nih.gov/32645615"/>
    <!-- GSTM3 variant is a novel genetic modifier in Brugada syndrome, a disease with risk of sudden cardiac death -->
 </u:Monarch>
 
+<!-- 4Q25 -->
+
+  <u:Gene rdf:about="https://pubmed.ncbi.nlm.nih.gov/38643172#4q25">
+    <u:gene_id>DEL4q25</u:gene_id>
+    <u:gene_name>DEL4q25</u:gene_name>
+    <u:description>TAD boundary deletion causes PITX2-related cardiac electrical and structural defects</u:description>
+    <u:chromosome>
+	<u:Chromosome rdf:about="https://umr1087.univ-nantes.fr/rdf/build/hg38/chr4">
+		<dc:title>chr4</dc:title>
+		<rdfs:label>chr4</rdfs:label>
+	</u:Chromosome>
+    </u:chromosome>
+    <u:start rdf:datatype="http://www.w3.org/2001/XMLSchema#int">111633904</u:start>
+    <u:end rdf:datatype="http://www.w3.org/2001/XMLSchema#int">111649215</u:end>
+  </u:Gene>
+
+<u:Monarch>
+    <u:gene_name>DEL4q25</u:gene_name>
+    <u:gene_disease_relation rdf:resource="https://umr1087.univ-nantes.fr/rdf/rel/litterature"/>
+    <u:disease rdf:resource="http://purl.obolibrary.org/obo/MONDO_0007263"/>
+    <u:pubmed rdf:resource="https://pubmed.ncbi.nlm.nih.gov/38643172/"/>
+    <!--  TAD boundary deletion causes PITX2-related cardiac electrical and structural defects  -->
+</u:Monarch>
 
 
 

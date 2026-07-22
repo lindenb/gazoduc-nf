@@ -14,6 +14,29 @@ The tool <code>jvarkit/regeniebedannotannot</code> extract the annotations overl
 The tool <code>jvarkit/regenieslidingannot</code> extract the annotatations using sliding windows using the option <code>--sliding_windows</code>. 
 
 The tool <code>jvarkit/regeniemakeannot</code> will split the annotations above to apply regenie in parallel.
+It produces an annot file:
+<pre>13:100532533:A:T chr13_100532501_100533500 sliding_1000 1.0 0.0
+13:100625579:GT:G chr13_100625501_100626500 sliding_1000 1.0 0.0
+13:101453957:C:T chr13_101453001_101454000 sliding_1000 1.0 0.0
+13:101453962:G:A chr13_101453001_101454000 sliding_1000 1.0 0.0
+13:101453986:C:T chr13_101453001_101454000 sliding_1000 1.0 0.0
+13:102674372:A:C chr13_102674001_102675000 sliding_1000 1.0 0.0
+13:102674476:C:G chr13_102674001_102675000 sliding_1000 1.0 0.0
+(...)</pre>
+
+A mask file:<pre>sliding_1000	sliding_1000</pre>
+
+A setfile:<pre>chr13_100532501_100533500	13	100532533	13:100532533:A:T
+chr13_100625501_100626500	13	100625579	13:100625579:GT:G
+chr13_101453001_101454000	13	101453968	13:101453957:C:T,13:101453962:G:A,13:101453986:C:T
+chr13_102674001_102675000	13	102674424	13:102674372:A:C,13:102674476:C:G
+chr13_102734001_102735000	13	102734477	13:102734344:C:A,13:102734360:T:C,13:102734431:C:T,13:102734432:A:G,13:102734483:A:G,13:102734597:T:C,13:102734693:C:T
+chr13_102737501_102738500	13	102737883	13:102737733:C:T,13:102737823:G:C,13:102737907:C:A,13:102737972:T:C,13:102737982:C:T
+chr13_102739001_102740000	13	102739525	13:102739525:CAA:C
+chr13_102766001_102767000	13	102766574	13:102766574:A:T
+chr13_102816001_102817000	13	102816508	13:102816508:C:G
+chr13_102861001_102862000	13	102861578	13:102861518:C:G,13:102861573:A:G,13:102861601:A:G,13:102861622:G:A</pre>
+
 
 After regenie, the outputs are split by method.
 
@@ -25,6 +48,14 @@ After regenie, the outputs are split by method.
   <param name="fasta" type="path" required="true">
     <description>Reference genome fasta file</description>
   </param>
+
+<param name="use_aaf_file" type="boolean">
+     <description> use user's AAF file instead of regenie internal AAF</description>
+</param>
+
+ <param name="without_mask_score" type="boolean">
+ 	<description>do not use mask score. everything is 1.0</description>
+ </param>
 
   <param name="prefix" type="string" >
     <description>output file prefix</description>

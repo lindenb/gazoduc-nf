@@ -22,8 +22,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include  { isBlank } from '../../../modules/utils/functions.nf'
-include  { verify  } from '../../../modules/utils/functions.nf'
+include  { isBlank       } from '../../../modules/utils/functions.nf'
+include  { verify        } from '../../../modules/utils/functions.nf'
+include  { parseBoolean  } from '../../../modules/utils/functions.nf'
 
 
 process REGENIE_STEP2 {
@@ -45,7 +46,7 @@ output:
 script:     
    def prefix = task.ext.prefix?:"${meta.id}.step1"
    def input_arg = (pgen.name.endsWith(".pgen")?"--pgen":(pgen.name.endsWith(".bgen")?"--bgen":"--bed"))
-   def use_aaf_file = task.ext.use_aaf_file?:true
+   def use_aaf_file = task.ext.use_aaf_file //dont use parseBoolean or whatever convert to boolean
    def phenoCol = task.ext.phenoCol?:"status"
    verify(!isBlank(task.ext.aaf_bins),"${task.process} needs task.ext.aaf_bins")
    def aaf_bins = task.ext.aaf_bins?:"-1"
@@ -63,7 +64,11 @@ echo '${phenoCol} ${loco}' > TMP/regenie_step1_pred.list
 gunzip -c "${annot}" > TMP/annot.txt
 gunzip -c "${setfile}" > TMP/setfile.txt
 gunzip -c "${mask}" > TMP/mask.txt
-gunzip -c "${aff}" > TMP/aaf.txt
+
+if ${use_aaf_file}
+then
+	gunzip -c "${aff}" > TMP/aaf.txt
+fi
 
 regenie \\
   --step 2 \\
@@ -87,7 +92,7 @@ regenie \\
   --bsize 200 \\
   --vc-tests "${vc_tests}" \\
   --check-burden-files \\
-  --weights-col ${weight_column} \\
+  ${weight_column as int >1?"--weights-col ${weight_column}":""} \\
   --write-mask-snplist \\
   --firth --approx \\
   --pThresh 0.01

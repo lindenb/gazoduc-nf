@@ -36,12 +36,12 @@ script:
 	def ucsc_name = (meta.ucsc_name?:"")
 	def url = task.ext.url?:"https://hgdownload.cse.ucsc.edu/goldenpath/${ucsc_name}/database/chromInfo.txt.gz"
 	def prefix = task.ext.prefix?:"${meta.id}.chromInfo"
-
+	def curl = (task.attempt==1?"curl -L -o ":"wget --no-check-certificate -O")
 """
 hostname 1>&2
 mkdir -p TMP
 
-curl -L -o TMP/jeter.txt.gz -L  "${url}"
+${curl} TMP/jeter.txt.gz "${url}"
 gunzip   TMP/jeter.txt.gz
 mv  TMP/jeter.txt "${prefix}.txt"
 
