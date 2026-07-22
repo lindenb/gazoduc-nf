@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-
+include {jvarkitJar } from '../../../modules/utils/functions.nf'
 
 process CLINVAR_DOWNLOAD {
 afterScript "rm -rf TMP"
@@ -50,7 +50,7 @@ script:
 	}
     def local_vcf = task.ext.local_vcf?:"NO_FILE" 
     def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
-    def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar "
+    def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()} "
 
 """
 set -o pipefail

@@ -69,6 +69,8 @@ include { IGV_REPORT                               } from '../../modules/igv/igv
 include { VCF_FOR_IGV                              } from '../../modules/jvarkit/vcf4igv'
 include { LCR_DOWNLOAD                             } from '../../modules/lcr/download'
 
+
+/*
 List fractionate(List Lsrc,int count) {
 	try {
 		def L0 = Lsrc.collect() //clone
@@ -97,7 +99,35 @@ List fractionate(List Lsrc,int count) {
 		err.printStackTrace();
 		throw err;
 		}
-	}
+	}*/
+
+
+def fractionate(List Lsrc, int count) {
+    try {
+        def L0 = Lsrc.collect() // clone
+        def L = []
+
+        // Extract case items
+        def cases = L0.findAll { item -> !isBlank(item[0].status) && item[0].status == "case" }
+        L.addAll(cases)
+        L0.removeAll(cases)
+
+        // Sort using biggest files first, exomes at the end
+        L0 = L0.sort { A, B -> B[1].size() <=> A[1].size() }
+
+        // Fill up to count (or take all if count < 0)
+        def needed = (count < 0) ? L0.size() : Math.max(0, count - L.size())
+        L.addAll(L0.take(needed))
+
+        return L
+    }
+    catch (Throwable err) {
+        log.warn(String.valueOf(err.getMessage()))
+        err.printStackTrace()
+        throw err
+    }
+}
+
 
 def has_step(def steps,def search) {
 	steps=steps.toString();

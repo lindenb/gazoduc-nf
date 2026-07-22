@@ -1,8 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="REGENIE_FUNCTIONAL_ANNOT">
+<description>The aim of this  class is to produce a file for regenie containing functional annotations with the following header:
+ 
+<pre>"CONTIG","POS","ID","GENE","ANNOTATION","SCORE","CADD","FREQ","SINGLETON"</pre>
+
+A GTF file is used to find the position of the first intron
+
+a maskFile is used to give a weight to the prediction
+
+VCF must be processed with snpeff. 
+
+if available the CADD score is extracted from INFO/CADD_PHRED
+
+if available the variant frequency in the max between AC/AN and gnomad AF. The gnomad AF is extracted from INFO/gnomad_genome_AF_NFE and we take the max
+
+</description>
 <input>
 </input>
 <output>
 </output>
+<tools>
+	<tool name="bcftools"/>
+	<tool name="jvarkit"/>
+</tools>
 </process>

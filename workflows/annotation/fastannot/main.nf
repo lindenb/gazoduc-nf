@@ -89,7 +89,7 @@ workflow  {
 
 		PREPARE_ONE_REFERENCE(
 			metadata.plus(skip_scatter:true),
-			channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+			channel.fromPath(params.fasta).map{t->[[id:t.baseName],t]}
 			)
 		versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 		
@@ -302,8 +302,7 @@ workflow  {
 		if(parseBoolean(params.with_primateAI) && params.local_primateAI!=null) {
 			primateAI = [[id:"primateAI"], file("${params.local_primateAI}"), file("${params.local_primateAI}.tbi") ]
 			ECHO_PAI_COLUMNS([id:"pai_cols",here_document:true,message:"CHROM\nPOS\nREF\nALT\n-\n-\n-\n-\nPAI3D_SCORE\nPAI3D_PERCENTILE\n-\nPAI3D_PRED"])
-			ECHO_PAI_HEADERS([id:"pai_headers",here_document:true,message:
-				"##INFO=<ID=PAI3D_SCORE,Number=1,Type=Float,Description=\"PrimateAI Score.\">\n"+
+			ECHO_PAI_HEADERS([id:"pai_headers",here_document:true,message: "##INFO=<ID=PAI3D_SCORE,Number=1,Type=Float,Description=\"PrimateAI Score.\">\n"+
 				"##INFO=<ID=PAI3D_PERCENTILE,Number=1,Type=Float,Description=\"PrimateAI Percentile.\">\n"+
 				"##INFO=<ID=PAI3D_PRED,Number=.,Type=String,Description=\"primateAI  prediction class.\">"]
 				)
@@ -424,7 +423,7 @@ workflow  {
 
 
 		if(params.cases!=null && params.controls!=null) {
-			JVARKIT_VCF_FLATTEN(BCFTOOLS_CONCAT.out.vcf.map{m,f,t->[m,f]})
+			JVARKIT_VCF_FLATTEN(BCFTOOLS_CONCAT.out.vcf.map{m,f,_t->[m,f]})
 			versions = versions.mix(JVARKIT_VCF_FLATTEN.out.versions)
 			
 			CONTRAST2(
@@ -435,12 +434,12 @@ workflow  {
 			versions = versions.mix(CONTRAST2.out.versions)
 			}
 
-		BCFTOOLS_COUNT(BCFTOOLS_CONCAT.out.vcf.map{meta,vcf,_tbi->[meta,vcf]})
+		BCFTOOLS_COUNT(BCFTOOLS_CONCAT.out.vcf.map{meta,vcf_file,_tbi->[meta,vcf_file]})
 		versions = versions.mix(BCFTOOLS_COUNT.out.versions)
 
 		vcf_for_summary = BCFTOOLS_CONCAT.out.vcf
 			.join(BCFTOOLS_COUNT.out.count)
-			.map{meta,vcf,tbi,num->[meta.plus(count:(num as int)),vcf]}
+			.map{meta,vcf_file,_tbi,num->[meta.plus(count:(num as int)),vcf_file]}
 			.filter{meta,_vcf->((params.max_variants_for_summary as int) < 0 || meta.count <= (params.max_variants_for_summary as int) && meta.count>0)}
 
 		BED_FOR_HILBERT(
@@ -480,7 +479,7 @@ workflow  {
 		GROUP_BY_GENE(
 			[[id:"cases"],(params.cases!=null?file(params.cases):([]))],
 			[[id:"controls"],(params.controls!=null?file(params.controls):([]))],
-			BCFTOOLS_CONCAT.out.vcf.map{m,f,t->[m,f]}
+			BCFTOOLS_CONCAT.out.vcf.map{m,f,_t->[m,f]}
 			)
 		versions = versions.mix(GROUP_BY_GENE.out.versions)
 
@@ -489,14 +488,14 @@ workflow  {
 			BCFTOOLS_CONCAT.out.vcf
 			)
 		versions = versions.mix(JVARKIT_VCFSTATS.out.versions)
-		multiqc = multiqc.mix(JVARKIT_VCFSTATS.out.json.flatMap{flatMapByIndex(it,1)})
+		multiqc = multiqc.mix(JVARKIT_VCFSTATS.out.json.flatMap{t->flatMapByIndex(t,1)})
 
 		COMPILE_VERSIONS(versions.collect())
 		
 		MULTIQC(
 			[[id:"noconfig"],[]] ,
 			multiqc
-				.map{meta,f->f}
+				.map{_meta,f->f}
 				.mix(COMPILE_VERSIONS.out.multiqc)
 				.collect()
 				.map{files->[metadata,files.sort()]}

@@ -28,7 +28,7 @@ include { SNPEFF_APPLY                             } from '../../modules/snpeff/
 
 workflow SNPEFF {
     take:
-        metadata
+        _metadata
         snpeff_directory // meta,snpeff_dictory /* null but not empty */
         vcfs
     main:

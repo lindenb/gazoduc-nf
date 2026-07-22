@@ -76,7 +76,7 @@ main:
                 dict,
                 optional_bed,
                 group_by_batch.multi
-                        .map{batch_id,metas,bam_files,bais->[[id:batch_id],bam_files.plus(bais).flatten().sort()]}.view()
+                        .map{batch_id,_metas,bam_files,bais->[[id:batch_id],bam_files.plus(bais).flatten().sort()]}.view()
                 )
         versions = versions.mix(MANTA_MULTI.out.versions)
         diploidSV_ch = diploidSV_ch.mix( MANTA_MULTI.out.diploidSV)
@@ -94,11 +94,11 @@ main:
 
 
         ch1 = MANTA_CONVERT_INVERSION.out.vcf
-                .map{[it[1],it[2]]}
+                .map{t->[t[1],t[2]]}
                 .flatten()
                 .collect()
-                .filter{it.size()>2} // NO need to run truvari if there is only one vcf and one tbi
-                .map{[[id:"manta"],it]}
+                .filter{t->t.size()>2} // NO need to run truvari if there is only one vcf and one tbi
+                .map{t->[[id:"manta"],t.sort()]}
                 
 
 
@@ -113,7 +113,7 @@ main:
 	if(metadata.with_truvari==null || metadata.with_truvari==true) {
                 fasta2  = bams
                         .count()
-                        .filter{it>1}
+                        .filter{t->t>1}
                         .combine(fasta)
                         .map{_count,meta,fa->[meta,fa]}
                         .first()

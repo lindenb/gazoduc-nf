@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include {jvarkitJar } from '../../../modules/utils/functions.nf'
 
 /**
  * Convert a BIM file to VCF
@@ -46,7 +47,7 @@ script:
     // def args  = task.ext.args ?:""
     def awk_expr = task.ext.awk_expr?:"1==1"
     def jvm = task.ext.jvm?:"-XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
-    def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"
+    def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()}"
 """
 mkdir -p TMP
 

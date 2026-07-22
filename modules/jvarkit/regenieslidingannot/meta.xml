@@ -1,8 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <process name="REGENIE_SLIDING_ANNOT">
-<description>No description available</description>
+<description> The aim of this  class is to produce a file for regenie containing sliding windows with the following header:
+ 
+<pre>"CONTIG","POS","ID","GENE","ANNOTATION","SCORE","CADD","FREQ","SINGLETON"</pre>
+
+if available the CADD score is extracted from INFO/CADD_PHRED
+
+if available the variant frequency in the max between AC/AN and gnomad AF. The gnomad AF is extracted from INFO/gnomad_genome_AF_NFE and we take the max
+
+ 
+</description>
 <input>
 </input>
 <output>
 </output>
+<tools>
+        <tool name="bcftools"/>
+        <tool name="jvarkit"/>
+</tools>
 </process>

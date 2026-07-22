@@ -28,6 +28,7 @@ SOFTWARE.
 
 include { flatMapByIndex                      } from '../../../modules/utils/functions.nf'
 include { makeKey                             } from '../../../modules/utils/functions.nf'
+include { jvarkitJar                          } from '../../../modules/utils/functions.nf'
 include { ZIP                                 } from '../../../modules/utils/zip'
 include { ALPHAGENOME_BATCH_VARIANT_SCORING   } from '../../../modules/alphagenome/batch_variant_scoring'
 
@@ -123,7 +124,7 @@ script:
     def output_type = meta.output_type
     def prefix = task.ext.prefix?:"${meta.id}.${meta.score_name}.${output_type}"
     def jvm =  task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP  -XX:-UsePerfData"
-    def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"// TODO update when conda released
+    def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()}"// TODO update when conda released
     def plot_size = 400
 """
 mkdir -p TMP
@@ -230,7 +231,7 @@ script:
     def score_column = meta.score_column
     def output_type = meta.output_type
     def jvm =  task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP  -XX:-UsePerfData"
-    def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar \${HOME}/jvarkit.jar"// TODO update when conda released
+    def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()}"// TODO update when conda released
     def prefix = task.ext.prefix?:"${meta.id}.bed2xml"
 """
 mkdir -p TMP
@@ -275,7 +276,7 @@ script:
         def nlines = task.ext.nlines?:"100"
         def prefix = task.ext.prefix?:"${meta.id}.split."
 
-//      java -jar \${HOME}/jvarkit.jar vcfgnomad  --gnomad "${params.gnomad}" --fields "AF_nfe"  --max-af '0.01' |\\
+//      java -jar ${jvarkit.jar()} vcfgnomad  --gnomad "${params.gnomad}" --fields "AF_nfe"  --max-af '0.01' |\\
 //      bcftools view --apply-filters '.,PASS' -O u |\\
 
 """

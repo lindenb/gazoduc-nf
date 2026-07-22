@@ -169,7 +169,7 @@ vep \\
     --force_overwrite \\
     --sift=b \\
     --polyphen=b \\
-    ${with_gnomad?"--custom ${gnomad},gnomADg,vcf,exact,0,${gnomad_fields}":""} \\
+    ${with_gnomad?"--custom ${gnomad_vcf},gnomADg,vcf,exact,0,${gnomad_fields}":""} \\
     -o TMP/jeter.vcf \\
     --quiet \\
     --vcf \\

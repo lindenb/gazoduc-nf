@@ -23,8 +23,9 @@ SOFTWARE.
 
 */
 
-include { isBlank   } from '../../../modules/utils/functions.nf'
-include { verify    } from '../../../modules/utils/functions.nf'
+include { isBlank       } from '../../../modules/utils/functions.nf'
+include { verify        } from '../../../modules/utils/functions.nf'
+include { jvarkitJar    } from '../../../modules/utils/functions.nf'
 
 process ENSEMBL_REG_BUILD_TABIX {
 tag "${meta.id}"
@@ -67,7 +68,7 @@ script:
     def cmd2 = task.ext.cmd2?:"cat"
     def prefix = task.ext.prefix?:"${meta.id}.${TAG}"
     def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
-    def jvarkit = "java ${jvm} -jar \${HOME}/jvarkit.jar"
+    def jvarkit = "java ${jvm} -jar ${jvarkitJar()}"
 """
 hostname 1>&2
 mkdir -p TMP

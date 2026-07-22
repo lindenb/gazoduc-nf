@@ -230,8 +230,7 @@ workflow {
 		
 
 		ECHO_GTEX_COLUMNS([id:"ihc_cols",here_document:true,message:"CHROM\nPOS\nEND\nGTEX_MEDIAN unique"])
-		ECHO_GTEX_HEADERS([id:"ihc_headers",here_document:true,message:
-				"##INFO=<ID=GTEX_MEDIAN,Number=.,Type=String,Description=\"GTEX Median gene-level TPM by tissue. Median expression  jvarkit.info.bean=(gene_id|gene_name|tissue|tpm) \">"]
+		ECHO_GTEX_HEADERS([id:"ihc_headers",here_document:true,message: "##INFO=<ID=GTEX_MEDIAN,Number=.,Type=String,Description=\"GTEX Median gene-level TPM by tissue. Median expression  jvarkit.info.bean=(gene_id|gene_name|tissue|tpm) \">"]
 				)
 
 		ANNOT_GTEX(
@@ -252,7 +251,7 @@ workflow {
 	if(parseBoolean(params.with_gtf)) {
 		GTF_ANNOTATION(
 			PREPARE_ONE_REFERENCE.out.fai,
-			DOWNLOAD_GTF.out.gtf.map{meta,gtf,tbi->[meta,gtf]},
+			DOWNLOAD_GTF.out.gtf.map{meta,gtf,_tbi->[meta,gtf]},
 			[[id:"no_roi"],[]],
 			vcf
 			)
@@ -268,7 +267,7 @@ workflow {
 	/* search retrocopies, before filtering out some variants */
 	if(parseBoolean(params.with_retrocopy)) {
 		GTF_RETROCOPY(
-			DOWNLOAD_GTF.out.gtf.map{meta,gtf,tbi->[meta,gtf]},
+			DOWNLOAD_GTF.out.gtf.map{meta,gtf,_tbi->[meta,gtf]},
 			[[id:"noknown"],[]],
 			vcf
 			)
@@ -346,7 +345,7 @@ workflow {
 	BCFTOOLS_VIEW_INV(
 		[[id:"nobed"],[]],
 		[[id:"no_sample"],[]],
-		GTF_ANNOTATION.out.vcf.map{meta,vcf->[meta,vcf,[]]}
+		GTF_ANNOTATION.out.vcf.map{meta,vcf_file->[meta,vcf_file,[]]}
 		)
 	versions = versions.mix(BCFTOOLS_VIEW_INV.out.versions)
 
@@ -354,7 +353,7 @@ workflow {
 
 	MAKE_SAMPLESHEET2(
 		META_TO_BAMS.out.bams
-			.map{meta,bam,bai->"${meta.id}\tBAMS/${bam.name}\t${meta.status=="case"?"red":"green"}"}
+			.map{meta,bam,_bai->"${meta.id}\tBAMS/${bam.name}\t${meta.status=="case"?"red":"green"}"}
 			.collect()
 			.map{L->[[id:"bams"],L.sort()]}
 	)
@@ -372,7 +371,7 @@ workflow {
 		vcf,
 		MAKE_SAMPLESHEET2.out.samplesheet,
 		META_TO_BAMS.out.bams
-			.map{meta,bam,bai->[bam,bai]}
+			.map{_meta,bam,bai->[bam,bai]}
 			.flatMap()
 			.collect()
 			.map{L->[[id:"bams"],L.sort()]},
@@ -389,7 +388,7 @@ workflow {
 	GHOSTSCRIPT_MERGE(COVERAGE_GRID.out.postscript)
 	versions = versions.mix(GHOSTSCRIPT_MERGE.out.versions)
 
-	PDF_NAVIGATION_INV(GHOSTSCRIPT_MERGE.out.pdf.map{m,pdf->pdf}.collect().map{L->[[id:"inversions"],L.sort()]})
+	PDF_NAVIGATION_INV(GHOSTSCRIPT_MERGE.out.pdf.map{_m,pdf->pdf}.collect().map{L->[[id:"inversions"],L.sort()]})
 	versions = versions.mix(PDF_NAVIGATION_INV.out.versions)
 
 	README()

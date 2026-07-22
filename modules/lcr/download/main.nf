@@ -22,7 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include {isBlank} from '../../utils/functions.nf'
+include {isBlank   } from '../../utils/functions.nf'
+include {jvarkitJar} from '../../utils/functions.nf'
 
 process LCR_DOWNLOAD {
 tag "${meta.id}"
@@ -49,7 +50,7 @@ script:
     def TAG = task.ext.tag?:"LCR"
     def prefix = task.ext.prefix?:"${meta.id}.${TAG}"
     def jvm = task.ext.jvm?:"-XX:-UsePerfData  -Djava.io.tmpdir=TMP"
-    def jvarkit = "java ${jvm} -jar \${HOME}/jvarkit.jar"
+    def jvarkit = "java ${jvm} -jar ${jvarkitJar()}"
 """
 hostname 1>&2
 mkdir -p TMP

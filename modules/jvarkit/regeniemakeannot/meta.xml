@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="REGENIE_MAKE_ANNOT">
+<description>Create annotation files from <code>jvarkit/regeniexxxxxannot</code> for regenie from a TSV input file</description>
 <input>
 </input>
 <output>

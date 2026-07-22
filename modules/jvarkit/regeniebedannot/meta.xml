@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="REGENIE_BED_ANNOT">
+<description>prepare Regenie input file using a BED with the following format <code>custom bed file chrom/start/end/annotation/name[/score]</code>. It produces a file for regenie containing functional annotations with the following header:
+ 
+<pre>"CONTIG","POS","ID","GENE","ANNOTATION","SCORE","CADD","FREQ","SINGLETON"</pre>
+
+
+if available the CADD score is extracted from INFO/CADD_PHRED
+
+if available the variant frequency in the max between AC/AN and gnomad AF. The gnomad AF is extracted from INFO/gnomad_genome_AF_NFE and we take the max
+
+</description>
 <input>
 </input>
 <output>

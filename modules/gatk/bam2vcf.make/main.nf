@@ -22,6 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include {jvarkitJar } from '../../../modules/utils/functions.nf'
+
 process GATK_BAM2VCF_MAKE {
 tag "${bed.name}"
 label "process_single"
@@ -73,7 +75,7 @@ WINDOW_SIZE=\$(awk -F '\t' 'BEGIN{T=0;} {T+=(int(\$3)-int(\$2));} END {N=T/${tas
 
 bedtools makewindows -w \${WINDOW_SIZE} -b "${bed}" |\\
 	sort -T TMP -t '\t' -k1,1 -k2,2n |\\
-	java ${jvm} -Djava.io.tmpdir=TMP -jar \${HOME}/jvarkit.jar bedcluster --reference "${fasta}" --consecutive --chromosome --size \${WINDOW_SIZE} -o TMP/BEDS --prefix split
+	java ${jvm} -Djava.io.tmpdir=TMP -jar ${jvarkitJar()} bedcluster --reference "${fasta}" --consecutive --chromosome --size \${WINDOW_SIZE} -o TMP/BEDS --prefix split
 
 
 find  TMP/BEDS/ -type f -name "split*.bed" |sort > TMP/split.list

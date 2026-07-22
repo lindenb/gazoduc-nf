@@ -29,6 +29,23 @@ nextflow.enable.dsl=2
 
 
 
+
+
+
+include {SOMALIER_BAMS              } from  '../../../subworkflows/somalier/bams'
+include {MULTIQC                    } from '../../../subworkflows/multiqc'
+include {PREPARE_REFERENCE          } from '../../../subworkflows/samtools/prepare.ref'
+include {assertKeyExistsAndNotEmpty } from '../../../modules/utils/functions.nf'
+include {runOnComplete              } from '../../../modules/utils/functions.nf'
+include {META_TO_PED                } from '../../../subworkflows/pedigree/meta2ped'
+include {SOMALIER_FIND_SITES        } from '../../../modules/somalier/find.sites'
+
+def hasKey(def h, def id) {
+	return h!=null && h[id]!=null && !(h[id].trim().isEmpty() || h[id] == ".");
+	}
+
+
+workflow {
 // Print help message, supply typical command line usage for the pipeline
 if (params.help) {
    //log.info paramsHelp("nextflow run my_pipeline --input input_file.csv")
@@ -41,21 +58,6 @@ if (params.help) {
 //log.info paramsSummaryLog(workflow)
 
 
-
-include {SOMALIER_BAMS              } from  '../../../subworkflows/somalier/bams'
-include {MULTIQC                    } from '../../../subworkflows/multiqc'
-include {PREPARE_REFERENCE          } from '../../../subworkflows/samtools/prepare.ref'
-include {assertKeyExistsAndNotEmpty } from '../../../modules/utils/functions.nf'
-include {runOnComplete              } from '../../../modules/utils/functions.nf'
-include {META_TO_PED                } from '../../../subworkflows/pedigree/meta2ped'
-include {SOMALIER_FIND_SITES        } from '../../../modules/somalier/find.sites'
-
-boolean hasKey(def h, def id) {
-	return h!=null && h[id]!=null && !(h[id].trim().isEmpty() || h[id].equals("."));
-	}
-
-
-workflow {
 	def versions = channel.empty()
 	def multiqc = channel.empty()
 	def hash_ref= [
@@ -77,14 +79,14 @@ workflow {
 	
 	ch0 = channel.fromPath(params.samplesheet)
 		.splitCsv(header:true,sep:',')
-		.map{assertKeyExistsAndNotEmpty(it,"sample")}
-		.map{assertKeyExistsAndNotEmpty(it,"bam")}
-		.map{
-			if(hasKey(it,"bai")) return it;
-			return it;
+		.map{t->assertKeyExistsAndNotEmpty(t,"sample")}
+		.map{t->assertKeyExistsAndNotEmpty(t,"bam")}
+		.map{t->
+			if(hasKey(t,"bai")) return t;
+			return t;
 			}
-		.map{it.bai?it: (it.bam.endsWith(".bam") ? it.plus(["bai":it.bam+".bai"]):  it.plus(["bai":it.bam+".crai"]))}
-		.map{it.id?it:it.plus(id:it.sample)}
+		.map{t->t.bai?t: (t.bam.endsWith(".bam") ? t.plus(["bai":t.bam+".bai"]):  t.plus(["bai":t.bam+".crai"]))}
+		.map{t->t.id?t:t.plus(id:t.sample)}
 		
 	
 	META_TO_PED(hash_ref, channel.empty(), ch0)
@@ -99,7 +101,7 @@ workflow {
 		}
 		
 	if(params.population_vcf!=null) {
-		SOMALIER_FIND_SITES([hash_ref,file(params.population_vcf),file(population_vcf+".tbi")] )
+		SOMALIER_FIND_SITES([hash_ref,file(params.population_vcf),file(params.population_vcf+".tbi")] )
 		versions = versions.mix(SOMALIER_FIND_SITES.out.versions)
 		sites = SOMALIER_FIND_SITES.out.vcf
 		}	
@@ -118,14 +120,14 @@ workflow {
 		fasta,
 		PREPARE_REFERENCE.out.fai.first(),
 		PREPARE_REFERENCE.out.dict.first(),
-		ch0.map{
-			def key=  [id:it.id];
-			if(hasKey(it,"fasta")) {
-				def fasta2 = it.fasta
-				def fai2 = (hasKey(it,"fai")? it.fai : fasta2 +".fai")
-				return [key,file(it.bam),file(it.bai),file(fasta2),file(fai2)]
+		ch0.map{t->
+			def key=  [id:t.id];
+			if(hasKey(t,"fasta")) {
+				def fasta2 = t.fasta
+				def fai2 = (hasKey(t,"fai")? t.fai : fasta2 +".fai")
+				return [key,file(t.bam),file(t.bai),file(fasta2),file(fai2)]
 				}
-			return [key,file(it.bam),file(it.bai)]
+			return [key,file(t.bam),file(t.bai)]
 			},
 		pedigree,
 		sites
@@ -139,7 +141,7 @@ workflow {
 		[[id:"no_mqc_config"],[]],
 		multiqc
 		)
+	runOnComplete(workflow)
 	}
 
 
-runOnComplete(workflow)

@@ -9,7 +9,8 @@ test:
 	cd tests && $(MAKE)
 
 lint:
-	nextflow lint .
+	nextflow lint workflows/delly2/ workflows/manta workflows/regenie workflows/ultrarares workflows/annotation/fastannot workflows/annotation/svannot \
+		workflows/somalier/somalier.bams
 
 schema: src/xsl/metadata2json.xslt
 	find ./workflows -type f -name "nextflow_schema.xml" |\

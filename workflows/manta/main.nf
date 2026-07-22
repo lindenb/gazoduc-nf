@@ -115,7 +115,9 @@ workflow {
 		)
 	versions = versions.mix(MANTA.out.versions)
 	multiqc = multiqc.mix(MANTA.out.versions)
+
+
+	runOnComplete(workflow)
 	}
-runOnComplete(workflow)
 
 
