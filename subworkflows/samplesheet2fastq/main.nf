@@ -35,11 +35,11 @@ include { FASTQ_MERGE as MERGE_SE    } from '../../modules/fastq/merge'
 include { FASTQ_MERGE as MERGE_PE1   } from '../../modules/fastq/merge'
 include { FASTQ_MERGE as MERGE_PE2   } from '../../modules/fastq/merge'
 
-boolean hasKey(def h, def id) {
+def hasKey(def h, def id) {
 	return h!=null && !isBlank(h[id]);
 	}
-Map cleanupHash(Map h) {
-	return h.findAll{k,v->!k.matches("fasta|fai|dict|bam|bai|ora|R1|R2|fastq_1|fastq_2|bed")}
+def cleanupHash(def h) {
+	return h.findAll{k,_v->!k.matches("fasta|fai|dict|bam|bai|ora|R1|R2|fastq_1|fastq_2|bed")}
 	}
 
 
@@ -59,51 +59,51 @@ main:
 
 
     ch0 = samplesheet
-        .branch {
-        	fastq :  hasKey(it,"fastq_1") && !hasKey(it,"bam") && !it.fastq_1.endsWith(".ora")
-        	ora   :  hasKey(it,"fastq_1") && !hasKey(it,"bam") &&  it.fastq_1.endsWith(".ora") 
-        	bam   : !hasKey(it,"fastq_1") &&  hasKey(it,"bam")
+        .branch {t->
+        	fastq :  hasKey(t,"fastq_1") && !hasKey(t,"bam") && !t.fastq_1.endsWith(".ora")
+        	ora   :  hasKey(t,"fastq_1") && !hasKey(t,"bam") &&  t.fastq_1.endsWith(".ora") 
+        	bam   : !hasKey(t,"fastq_1") &&  hasKey(t,"bam")
         	other : true
         	}
      
-    ch0.other.map{throw new IllegalArgumentException("SAMPLESHEET_TO_FASTQ: undefined/ambigous input ${it}.");}
+    ch0.other.map{t->exit(-1,"SAMPLESHEET_TO_FASTQ: undefined/ambigous input ${t}.");}
     
     /******************************************
      *
      * INPUT is ORA
      *
      */
-    ora_ch =  ch0.ora.map{
-            verify( it.fastq_1.endsWith(".ora") , "R1 should end with ORA ${it}" );
-            verify( isBlank(it.fastq_2) || it.fastq_2.endsWith(".ora") , "SAMPLESHEET_TO_FASTQ: both R1 and R2 should end with '.ora':  ${it}.");
-            return it;
+    ora_ch =  ch0.ora.map{t->
+            verify( t.fastq_1.endsWith(".ora") , "R1 should end with ORA ${t}" );
+            verify( isBlank(t.fastq_2) || t.fastq_2.endsWith(".ora") , "SAMPLESHEET_TO_FASTQ: both R1 and R2 should end with '.ora':  ${t}.");
+            return t;
             }
-        .map{
-            if(hasKey(it,"id")) return it;
-            if(hasKey(it,"sample")) return it.plus(id:it.sample);
-            def ilm_name_1 = extractIlluminaName(it.fastq_1);
+        .map{t->
+            if(hasKey(t,"id")) return t;
+            if(hasKey(t,"sample")) return t.plus(id:t.sample);
+            def ilm_name_1 = extractIlluminaName(t.fastq_1);
             if(ilm_name_1!=null) {
-                //verify( ilm_name_1.side=="R1" , "SAMPLESHEET_TO_FASTQ: Expected side:R1 :  ${it} ."); TODO fix rotavirus path
+                //verify( ilm_name_1.side=="R1" , "SAMPLESHEET_TO_FASTQ: Expected side:R1 :  ${t} ."); TODO fix rotavirus path
                 // if paired end check R2 share the same info with R1
-                if(!isBlank(it.fastq_2)) {
-                    def ilm_name_2 = extractIlluminaName(it.fastq_2);
-                    verify( ilm_name_2!=null , "SAMPLESHEET_TO_FASTQ: can extract ilmn name for R1 but not from R2 ?? :  ${it}.");
-                    verify( ilm_name_1.id == ilm_name_2.id , "SAMPLESHEET_TO_FASTQ: Discordant illumina names :  ${it}.");
-                    verify( ilm_name_1.lane == ilm_name_2.lane , "SAMPLESHEET_TO_FASTQ: Discordant illumina lanes :  ${it}.");
-                    verify( ilm_name_1.index == ilm_name_2.index , "SAMPLESHEET_TO_FASTQ: Discordant illumina index :  ${it}.");
-                    verify( ilm_name_1.split == ilm_name_2.split , "SAMPLESHEET_TO_FASTQ: Discordant illumina index :  ${it}.");
-                    verify( ilm_name_2.side == "R2" ,  "SAMPLESHEET_TO_FASTQ: Expected side:R2 :  ${it}.");
+                if(!isBlank(t.fastq_2)) {
+                    def ilm_name_2 = extractIlluminaName(t.fastq_2);
+                    verify( ilm_name_2!=null , "SAMPLESHEET_TO_FASTQ: can extract ilmn name for R1 but not from R2 ?? :  ${t}.");
+                    verify( ilm_name_1.id == ilm_name_2.id , "SAMPLESHEET_TO_FASTQ: Discordant illumina names :  ${t}.");
+                    verify( ilm_name_1.lane == ilm_name_2.lane , "SAMPLESHEET_TO_FASTQ: Discordant illumina lanes :  ${t}.");
+                    verify( ilm_name_1.index == ilm_name_2.index , "SAMPLESHEET_TO_FASTQ: Discordant illumina index :  ${t}.");
+                    verify( ilm_name_1.split == ilm_name_2.split , "SAMPLESHEET_TO_FASTQ: Discordant illumina index :  ${t}.");
+                    verify( ilm_name_2.side == "R2" ,  "SAMPLESHEET_TO_FASTQ: Expected side:R2 :  ${t}.");
                     }
-                return it.plus(id:ilm_name_1.id);
+                return t.plus(id:ilm_name_1.id);
                 }
-            verify(!isBlank(it.id),"SAMPLESHEET_TO_FASTQ: id missing for  ${it}.");
+            verify(!isBlank(t.id),"SAMPLESHEET_TO_FASTQ: id missing for  ${t}.");
             }
-        .map{
-            def hash =it.findAll{k,v->!k.matches("(fastq_1|fastq_2)")}
-            if(isBlank(it.fastq_2)) {
-                return [hash,file(it.fastq_1)]
+        .map{t->
+            def hash = t.findAll{k,_v->!k.matches("(fastq_1|fastq_2)")}
+            if(isBlank(t.fastq_2)) {
+                return [hash,file(t.fastq_1)]
                 }
-            return [hash , file(it.fastq_1), file(it.fastq_2) ];
+            return [hash , file(t.fastq_1), file(t.fastq_2) ];
             }
     	
     ORA_TO_FASTQ(
@@ -131,39 +131,39 @@ main:
     
     /* collect all references */
     all_references = ch0.bam
-        .filter{hasKey(it,"fasta")}
-        .map{
-            if(hasKey(it,"fai")) return it;
-            return it.plus(fai: it.fasta+".fai")
+        .filter{t->hasKey(t,"fasta")}
+        .map{t->
+            if(hasKey(t,"fai")) return t;
+            return t.plus(fai: t.fasta+".fai")
             }
-        .flatMap{[it.fasta,it.fai]}
+        .flatMap{t->[t.fasta,t.fai]}
         .unique()
-        .map{file(it)}
+        .map{t->file(t)}
         .toSortedList() // enable empty array , not 'collect()'
-        .map{[[id:"references"],it]}
+        .map{t->[[id:"references"],t]}
 
     //undefined Sample name for bam, call samtools samples to resole sample name
     SAMTOOLS_SAMPLES(
         all_references,
         ch3.no_sample
-            .map{file(it.bam)}
+            .map{t->file(t.bam)}
             .collect()
-            .map{[workflow_metadata,it.sort()]}
+            .map{t->[workflow_metadata,t.sort()]}
         )
     versions = versions.mix(SAMTOOLS_SAMPLES.out.versions)
     
 
     resolved_bam_sample_ch = SAMTOOLS_SAMPLES.out.samplesheet
-        .map{it[1]}
+        .map{t->t[1]}
         .splitCsv(header:false,sep:'\t')
-        .map{it->[it[0],it[1],it[2]]} //extract sample bam  and ref
+        .map{t->[t[0],t[1],t[2]]} //extract sample bam  and ref
         .map{sample,bam,ref->
             if(isBlank(sample)) throw new IllegalArgumentException("no sample/id defined for ${bam}");
             return [sample,bam,ref];
             }
         .map{sample,bam,ref->[file(bam).toRealPath().toString(),sample,ref]}
         .join(ch3.no_sample.map{meta->[file(meta.bam).toRealPath().toString(),meta]}, failOnMismatch:true)
-        .map{bam,sn,ref,meta->
+        .map{_bam,sn,ref,meta->
             def h = meta.plus([id:sn,sample:sn])
             if(isBlank(h.fasta) && !isBlank(ref)) {
                 h = h.plus([fasta:ref, fai: ref+".fai"]);
@@ -177,24 +177,24 @@ main:
         workflow_metadata,
      	ch3.has_sample
             .mix(resolved_bam_sample_ch)
-            .map{                
-                if(!hasKey(it,"fasta") && it.bam.endsWith(".cram"))  throw new IllegalArgumentException("no fasta sequence defined for ${it.bam}"); 
-                return it;
+            .map{  t->              
+                if(!hasKey(t,"fasta") && t.bam.endsWith(".cram"))  exit(-1,"no fasta sequence defined for ${t.bam}"); 
+                return t;
                 }
-            .map{
-                if(hasKey(it,"id")) return it;
-                if(hasKey(it,"sample")) return it.plus(id:it.sample);
-                throw new IllegalArgumentException("undefined id in ${it}");
+            .map{t->
+                if(hasKey(t,"id")) return t;
+                if(hasKey(t,"sample")) return t.plus(id:t.sample);
+                exit(-1,"undefined id in ${t}");
                 }
-            .map{assertKeyExistsAndNotEmpty(it,"id")}
-            .map{[
-                cleanupHash(it),
-                file(it.bam),
-                (hasKey(it,"bai")?file(it.bai): file(it.bam+(it.bam.endsWith(".bam")?".bai":".crai"))),
-                (hasKey(it,"fasta")?file(it.fasta):[]),
-                (hasKey(it,"fai")?file(it.fai): (hasKey(it,"fasta")?file(it.fasta+".fai"):[])),
-                (hasKey(it,"dict")?file(it.dict):(hasKey(it,"fasta")?file(it.fasta.replaceAll("\\.(fasta|fa|fna)\$",".dict")):[])),
-                (hasKey(it,"bed")?file(it.bed): [] )
+            .map{t->assertKeyExistsAndNotEmpty(t,"id")}
+            .map{t->[
+                cleanupHash(t),
+                file(t.bam),
+                (hasKey(t,"bai")?file(t.bai): file(t.bam+(t.bam.endsWith(".bam")?".bai":".crai"))),
+                (hasKey(t,"fasta")?file(t.fasta):[]),
+                (hasKey(t,"fai")?file(t.fai): (hasKey(t,"fasta")?file(t.fasta+".fai"):[])),
+                (hasKey(t,"dict")?file(t.dict):(hasKey(t,"fasta")?file(t.fasta.replaceAll("\\.(fasta|fa|fna)\$",".dict")):[])),
+                (hasKey(t,"bed")?file(t.bed): [] )
                 ]}
      	)
     versions = versions.mix(BAM_TO_FASTQ.out.versions)
@@ -207,61 +207,61 @@ main:
       */
     
     ch1 =  ch0.fastq
-        .map{
-            if(hasKey(it,"id")) return it;
-            if(hasKey(it,"sample")) return it.plus(id:it.sample);
-            verify(!isBlank(it.fastq_1),"fastq_1 missing in ${it}");
+        .map{t->
+            if(hasKey(t,"id")) return t;
+            if(hasKey(t,"sample")) return t.plus(id:t.sample);
+            verify(!isBlank(t.fastq_1),"fastq_1 missing in ${t}");
 
-            def ilm_name_1 = extractIlluminaName(it.fastq_1);
+            def ilm_name_1 = extractIlluminaName(t.fastq_1);
             if(ilm_name_1!=null) {
-                verify( ilm_name_1.side=="R1" , "SAMPLESHEET_TO_FASTQ: Expected side:R1 :  ${it}.");
+                verify( ilm_name_1.side=="R1" , "SAMPLESHEET_TO_FASTQ: Expected side:R1 :  ${t}.");
                 // if paired end check R2 share the same info with R1
-                if(!isBlank(it.fastq_2)) {
-                    def ilm_name_2 = extractIlluminaName(it.fastq_2);
-                    verify( ilm_name_2!=null , "SAMPLESHEET_TO_FASTQ: can extract ilmn name for R1 but not from R2 ?? :  ${it}.");
-                    verify( ilm_name_1.id == ilm_name_2.id , "SAMPLESHEET_TO_FASTQ: Discordant illumina names :  ${it}.");
-                    verify( ilm_name_1.lane == ilm_name_2.lane , "SAMPLESHEET_TO_FASTQ: Discordant illumina lanes :  ${it}.");
-                    verify( ilm_name_1.index == ilm_name_2.index , "SAMPLESHEET_TO_FASTQ: Discordant illumina index :  ${it}.");
-                    verify( ilm_name_1.split == ilm_name_2.split , "SAMPLESHEET_TO_FASTQ: Discordant illumina index :  ${it}.");
-                    verify( ilm_name_2.side == "R2" ,  "SAMPLESHEET_TO_FASTQ: Expected side:R2 :  ${it}.");
+                if(!isBlank(t.fastq_2)) {
+                    def ilm_name_2 = extractIlluminaName(t.fastq_2);
+                    verify( ilm_name_2!=null , "SAMPLESHEET_TO_FASTQ: can extract ilmn name for R1 but not from R2 ?? :  ${t}.");
+                    verify( ilm_name_1.id == ilm_name_2.id , "SAMPLESHEET_TO_FASTQ: Discordant illumina names :  ${t}.");
+                    verify( ilm_name_1.lane == ilm_name_2.lane , "SAMPLESHEET_TO_FASTQ: Discordant illumina lanes :  ${t}.");
+                    verify( ilm_name_1.index == ilm_name_2.index , "SAMPLESHEET_TO_FASTQ: Discordant illumina index :  ${t}.");
+                    verify( ilm_name_1.split == ilm_name_2.split , "SAMPLESHEET_TO_FASTQ: Discordant illumina index :  ${t}.");
+                    verify( ilm_name_2.side == "R2" ,  "SAMPLESHEET_TO_FASTQ: Expected side:R2 :  ${t}.");
                     }
-                return it.plus(id:ilm_name_1.id);
+                return t.plus(id:ilm_name_1.id);
                 }
-            verify(!isBlank(it.id),"id missing in ${it}");
-            return it;
+            verify(!isBlank(t.id),"id missing in ${t}");
+            return t;
             }
-        .map{assertKeyExistsAndNotEmpty(it,"id")} 
-        .map{assertKeyExistsAndNotEmpty(it,"fastq_1")}
-        .branch{
-                paired: !isBlank(it.fastq_1) && !isBlank(it.fastq_2)
+        .map{t->assertKeyExistsAndNotEmpty(t,"id")} 
+        .map{t->assertKeyExistsAndNotEmpty(t,"fastq_1")}
+        .branch{t->
+                paired: !isBlank(t.fastq_1) && !isBlank(t.fastq_2)
                 single: true
                 }
 
         paired = paired.mix(
             ch1.paired
-                .map{
-                    if(it.fastq_1.equals(it.fastq_2)) {
-                        throw new IllegalArgumentException("R1==R2 in ${it}.");
+                .map{t->
+                    if(t.fastq_1.equals(t.fastq_2)) {
+                        exit(-1,"R1==R2 in ${t}.");
                         }
-                    return it;
+                    return t;
                     }
-                .map{[
-                    cleanupHash(it),
-                    file(it.fastq_1),
-                    file(it.fastq_2)
+                .map{t->[
+                    cleanupHash(t),
+                    file(t.fastq_1),
+                    file(t.fastq_2)
                     ]}
             )
         
         single = single.mix(ch1.single
-                .map{[
-                    cleanupHash(it),
-                    file(it.fastq_1)
+                .map{t->[
+                    cleanupHash(t),
+                    file(t.fastq_1)
                     ]}
                 )
         /* file might not exist in stub mode */
         if(!workflow.stubRun) {
-            paired = paired.filter{meta,R1,R2->!(isEmptyGz(R1) && isEmptyGz(R2))}
-            single = single.filter{meta,R1->!(isEmptyGz(R1))}
+            paired = paired.filter{_meta,R1,R2->!(isEmptyGz(R1) && isEmptyGz(R2))}
+            single = single.filter{_meta,R1->!(isEmptyGz(R1))}
             }
 
         if(workflow_metadata.merge_fastqs!=null && parseBoolean(workflow_metadata.merge_fastqs)) {
@@ -270,7 +270,7 @@ main:
                 .map{meta,R1->[meta.id,meta,R1]}
                 .groupTuple()
                 .map{_meta_id,metas,files->[metas[0],files.sort()]}
-                .branch{meta,files->
+                .branch{_meta,files->
                     one: files.size()==1
                     multi: true
                     }
@@ -287,14 +287,14 @@ main:
                 .map{meta,R1,R2->[meta.id,meta,R1,R2]}
                 .groupTuple()
                 .map{_meta_id,metas,files1,files2->[metas[0],files1.sort(),files2.sort()]}
-                .branch{meta,files1,files2->
+                .branch{_meta,files1,_files2->
                     one: files1.size()==1
                     multi: true
                     }
-            MERGE_PE1(ch5.multi.map{meta,f1,f2->[meta.plus(prefix:meta.id+".R1"),f1]})
+            MERGE_PE1(ch5.multi.map{meta,f1,_f2->[meta.plus(prefix:meta.id+".R1"),f1]})
             versions = versions.mix(MERGE_PE1.out.versions)
 
-            MERGE_PE2(ch5.multi.map{meta,f1,f2->[meta.plus(prefix:meta.id+".R2"),f2]})
+            MERGE_PE2(ch5.multi.map{meta,_f1,f2->[meta.plus(prefix:meta.id+".R2"),f2]})
             versions = versions.mix(MERGE_PE2.out.versions)
         
 
@@ -302,13 +302,13 @@ main:
                     .map{meta,f1,f2->[meta,f1[0],f2[0]]}
                     .mix(
                         MERGE_PE1.out.fastq
-                            .map{meta,f->[meta.findAll{k,v->!k.matches("prefix")},f]}
-                            .join(MERGE_PE2.out.fastq.map{meta,f->[meta.findAll{k,v->!k.matches("prefix")},f]})
+                            .map{meta,f->[meta.findAll{k,_v->!k.matches("prefix")},f]}
+                            .join(MERGE_PE2.out.fastq.map{meta,f->[meta.findAll{k,_v->!k.matches("prefix")},f]})
                         )
             }
 
-		paired.mix(single).filter{
-			verify(it[0].id.matches("[A-Za-z0-9][A-Za-z_0-9\\.\\-]*"),"Bad id for a fastq ${it}");
+		paired.mix(single).filter{t->
+			verify(t[0].id.matches("[A-Za-z0-9][A-Za-z_0-9\\.\\-]*"),"Bad id for a fastq ${t}");
 			}
 
 

@@ -3,20 +3,19 @@ workflow VCF_TO_BED {
 take:
 	vcf_ch
 main:
-	vcf_ch.branch {
-		vcflist : it.name.endsWith(".list")
-		vcf: it.name.endsWith(".vcf.gz") || it.name.endsWith(".bcf")
+	ch1 = vcf_ch.branch {t->
+		vcflist : t.name.endsWith(".list")
+		vcf: t.name.endsWith(".vcf.gz") || t.name.endsWith(".bcf")
 		other: true
-		}.set{ ch1 }
+		}
 
-	ch1.other.map{throw new IllegalArgumentException("unexpected VCF_TO_BED got $it")}
+	ch1.other.map{t->throw new IllegalArgumentException("unexpected VCF_TO_BED got $t")}
 
-	ch1.vcflist.
-		splitText().
-		map{file(it.trim())}.
-		mix(ch1.vcf).
-		map{[it,file(it.toRealPath() +  (it.name.endsWith(".bcf")?".csi":".tbi"))]}.
-		set { ch2 }
+	ch2 = ch1.vcflist
+		.splitText()
+		.map{t->file(t.trim())}
+		.mix(ch1.vcf)
+		.map{t->[t,file(t.toRealPath() +  (t.name.endsWith(".bcf")?".csi":".tbi"))]}
 
 	ch3 = VCF2BED(ch2)
 	ch4 = MERGE(ch3.output.collect())

@@ -22,42 +22,72 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-nextflow.enable.dsl=2
 
-include {VCF_TO_BED} from '../../modules/bcftools/vcf2bed.01.nf'
-include {MERGE_VERSION} from '../../modules/version/version.merge.02.nf'
-include {dumpParams;getVersionCmd;runOnComplete;moduleLoad;isBlank} from '../../modules/utils/functions.nf'
-include {VERSION_TO_HTML} from '../../modules/version/version2html.nf'
 
-if( params.help ) {
-    dumpParams(params);
-    exit 0
-}  else {
-    dumpParams(params);
-}
-
+include {runOnComplete                             } from '../../modules/utils/functions.nf'
+include {isBlank                                   } from '../../modules/utils/functions.nf'
+include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref'
+include { BED_CLUSTER                              } from '../../modules/jvarkit/bedcluster'
+include { VCF_INPUT                                } from '../../subworkflows/nf/vcf_input'
+include { HET_COMPOSITE                            } from '../../modules/jvarkit/hetcomposite'
 
 workflow {
-	ch = SCAN_HET_COMPOSITES([:], params.genomeId, file(params.vcf), file(params.pedigree) )
-	html = VERSION_TO_HTML(ch.version)
-	}
+	
 
-runOnComplete(workflow);
+		versions = channel.empty()
 
-workflow SCAN_HET_COMPOSITES {
-    take:
-	    meta
-	    genomeId
-	    vcf
-	    pedigree
-    main:
-		version_ch = channel.empty()
+		if(isBlank(params.fasta)) {
+			exit(-1,"undefined --fasta")
+			}
 
-		ch1 = VCF_TO_BED([:], vcf)
-		version_ch = version_ch.mix(ch1.version)
+		if(isBlank(params.gtf)) {
+			exit(-1,"undefined --gtf")
+			}
 
-		ch4= INTER_VCF_GTF([:], genomeId, ch1.bed)
-		version_ch = version_ch.mix(ch4.version)
+		if(isBlank(params.vcf)) {
+			exit(-1,"undefined --vcf")
+			}
+
+		PREPARE_ONE_REFERENCE(
+			metadata.plus([skip_scatter:true]),
+			channel.fromPath(params.fasta)
+				.map{f->[[id:f.baseName],f]}
+			)
+   	 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
+
+		GTF_TO_EXOME(
+			PREPARE_ONE_REFERENCE.out.fai,
+			[[id:"gtf"],file(params.gtf)]
+			)
+		versions = versions.mix(GTF_TO_EXOME.out.versions)
+
+		BED_CLUSTER(
+			PREPARE_ONE_REFERENCE.out.dict,
+			GTF_TO_EXOME.out.bed
+			)
+		versions = versions.mix(BED_CLUSTER.out.versions)
+
+		bed_ch = BED_CLUSTER.out.bed
+			.map{_meta,bed->bed}
+			.map{t->(t instanceof List)?t:[t]}
+			.flatMap()
+			.map{bed->[[id:bed.baseName],bed]}
+
+		/***************************************************
+		*
+		* VCF_INPUT
+		*
+		*/
+        VCF_INPUT(metadata.plus([
+                        path: params.vcf,
+                        arg_name: "vcf",
+                        require_index : true,
+                        required: true,
+                        unique : false
+                        ]))
+        versions = versions.mix(VCF_INPUT.out.versions)
+
+
 
 		ctg_vcf_gtf = ch4.output.splitCsv(header:false,sep:'\t')
 
@@ -68,46 +98,10 @@ workflow SCAN_HET_COMPOSITES {
 		version_ch = version_ch.mix(ch3.version)
 
 		version_ch = MERGE_VERSION("Het Composites", version_ch.collect())
-    emit:
-	    version = version_ch
-	    zip = ch3.zip
+   
+    runOnComplete(workflow)
     }
 
-
-process INTER_VCF_GTF {
-executor "local"
-input:
-	val(meta)
-	val(genomeId)
-	path(bed)
-output:
-	path("join.tsv"),emit:output
-	path("version.xml"),emit:version
-script:
-	def gtf = params.genomes[genomeId].gtf
-"""
-hostname 1>&2
-${moduleLoad("htslib")}
-
-mkdir -p TMP
-
-join -t '\t' -1 1 -2 1 -o '2.1,2.2' \
-	<( tabix -l "${gtf}" | sort -T TMP ) \
-	<( cut -f1,4 "${bed}" | sort -T TMP -t '\t' -k1,1 -k2,2) |\
-	awk -F '\t' '{printf("%s\t${gtf}\\n",\$0);}' > TMP/join.tsv
-
-mv TMP/join.tsv ./
-
-test -s join.tsv
-
-cat << EOF > version.xml
-<properties id="${task.process}">
-        <entry key="name">${task.process}</entry>
-        <entry key="description">join vcf and gtf on contigs</entry>
-</properties>
-EOF
-"""
-}
 
 
 process PER_CONTIG {

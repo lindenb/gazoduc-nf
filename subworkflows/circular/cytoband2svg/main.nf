@@ -32,7 +32,6 @@ take:
     cytoband //meta,bed , Channel.empty or otherwise will be downloaded
 main:
     versions = channel.empty()
-    multiqc  = channel.empty()
 
    DOWNLOAD_CYTOBAND(
     cytoband
@@ -58,7 +57,7 @@ main:
     versions = versions.mix(XSLTPROC.out.versions)
 emit:
     versions
-    multiqc
+    multiqc  = channel.empty()
     dict = BED_TO_XML.out.dict
     svg = XSLTPROC.out.xml
 }

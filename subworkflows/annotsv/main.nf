@@ -34,7 +34,6 @@ workflow ANNOTSV {
         vcfs
     main:
         versions = channel.empty()
-        multiqc = channel.empty()
         
         
         ANNOTSV_INSTALL(
@@ -53,5 +52,5 @@ workflow ANNOTSV {
 
     emit:
         versions
-        multiqc
+        multiqc = channel.empty()
 }

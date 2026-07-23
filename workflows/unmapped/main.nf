@@ -25,6 +25,7 @@ SOFTWARE.
 nextflow.enable.dsl=2
 include {UNMAPPED                                 } from '../../subworkflows/unmapped'
 include {runOnComplete;dumpParams                 } from '../../modules/utils/functions.nf'
+include {parseBoolean                             } from '../../modules/utils/functions.nf'
 include { SAMTOOLS_STATS                          } from '../../modules/samtools/stats'
 include {MULTIQC                                  } from '../../modules/multiqc'
 include {COMPILE_VERSIONS                         } from '../../modules/versions/main.nf'
@@ -35,17 +36,17 @@ include { READ_SAMPLESHEET                        } from '../../subworkflows/nf/
 
 workflow {
 	if(params.fasta==null) {
-			throw new IllegalArgumentException("undefined --fasta");
+			exit(-1,"undefined --fasta");
 			}
 	if(params.samplesheet==null) {
-			throw new IllegalArgumentException("undefined --samplesheet");
+			exit(-1,"undefined --samplesheet");
 			}
 
 
 
 	def versions = channel.empty()
 	def multiqc  = channel.empty()
-	def metadata = [id:"contaminations"]
+	def metadata = [id:"unmapped"]
 	def acn_file = [metadata,file("${moduleDir}/contaminants.txt")];
 	if(params.acn_file!=null) {
 		acn_file = [[id:file(params.acn_file).name],file(params.acn_file)]
@@ -58,10 +59,9 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 			metadata,
-			channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
+			channel.of(params.fasta).map{t->file(t)}.map{t->[[id:t.baseName],t]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
-
 
 	/* no fastq samplesheet */
 	READ_SAMPLESHEET(
@@ -79,25 +79,26 @@ workflow {
 		)
 	versions = versions.mix(META_TO_BAMS.out.versions)
 
-	
-
-
 	UNMAPPED(
-		metadata,
+		metadata.plus([with_spades:parseBoolean(params.with_spades)]),
 		acn_file,
 		META_TO_BAMS.out.bams
 		)
+	
 	versions = versions.mix(UNMAPPED.out.versions)
 	multiqc = multiqc.mix(UNMAPPED.out.multiqc)
 
- 	COMPILE_VERSIONS(versions.collect())
-	multiqc = multiqc.mix(COMPILE_VERSIONS.out.multiqc)
+	if(parseBoolean(params.with_multiqc)) {
+		COMPILE_VERSIONS(versions.collect())
+		multiqc = multiqc.mix(COMPILE_VERSIONS.out.multiqc)
 
-    MULTIQC(
-		[[id:"no_mqc_config"],[]],
-		multiqc.collect().map{[[id:"contaminations"],it]}
-		)
+		MULTIQC(
+			[[id:"no_mqc_config"],[]],
+			multiqc.collect().map{t->[[id:"contaminations"],t]}
+			)
+		}
+	runOnComplete(workflow);
 	}
 
 
-runOnComplete(workflow);
+

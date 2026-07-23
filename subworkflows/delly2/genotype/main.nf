@@ -44,7 +44,6 @@ take:
 	bams_ch //
 main:
     versions = channel.empty()
-    multiqc = channel.empty()
 
     //add fasta-id if needed
     bams_ch = bams_ch.map{meta,bam,bai,fasta,fai,dict->[
@@ -156,5 +155,5 @@ emit:
     calls_ch 
     vcf
     versions
-    multiqc
+    multiqc = channel.empty()
 }

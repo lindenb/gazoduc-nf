@@ -21,6 +21,23 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
+/*
+Apptainer> smoove  annot -h
+[smoove] 2026/07/23 15:18:04 starting with version 0.2.8
+GFF3 annotation files can be downloaded from Ensembl:
+ftp://ftp.ensembl.org/pub/current_gff3/homo_sapiens/
+ftp://ftp.ensembl.org/pub/grch37/release-84/gff3/homo_sapiens/ 
+Usage: smoove [--gff GFF] VCF
+
+Positional arguments:
+  VCF                    path to VCF(s) to annotate.
+
+Options:
+  --gff GFF, -g GFF      path to GFF for gene annotation
+  --help, -h             display this help and exit
+
+*/
+
 process SMOOVE_ANNOTATE {
 tag "${meta.id}"
 label "process_single"

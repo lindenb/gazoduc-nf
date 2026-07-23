@@ -70,14 +70,12 @@ workflow {
 			}
 
 		if(params.fasta==null) {
-			log.error("undefined --fasta")
-			exit -1
+			exit(-1,"undefined --fasta")
 			}
 		//def main_fasta_id = file(params.fasta).toRealPath().toString().md5()
 
 		if(params.samplesheet==null) {
-			log.error("undefined --samplesheet")
-			exit -1
+			exit(-1,"undefined --samplesheet")
 			}
 
 
@@ -85,7 +83,7 @@ workflow {
 
 		PREPARE_ONE_REFERENCE(
 			metadata.plus(skip_scatter:true),
-			channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+			channel.fromPath(params.fasta).map{t->[[id:t.baseName],t]}
 			)
 		versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -166,7 +164,7 @@ workflow {
 
 		/** convert VCF input for each type of reference */
 		dispatch_ch = BCFTOOLS_INDEX1.out.vcf.combine(all_references)
-			.multiMap{meta1,vcf,tbi,meta2,fasta,fai,dict->
+			.multiMap{meta1,vcf,tbi,meta2,_fasta,_fai,dict->
 				dict: [meta2, dict]
 				vcf: [meta1.plus(fasta_id:meta2.fasta_id),vcf,tbi]
 				}
@@ -237,14 +235,15 @@ workflow {
 		/**
          * At the end, make QC, make versions, zip results
          */
-        COMPILE_VERSIONS(versions.collect().map{it.sort()})
+        COMPILE_VERSIONS(versions.collect().map{t->t.sort()})
 
         MULTIQC(
                 [[id:"noconfig"],[]],
-                multiqc.map{meta,f->f}
+                multiqc.map{_meta,f->f}
 					.mix(COMPILE_VERSIONS.out.multiqc)
 					.collect()
 					.map{files->[[id:"sv_genotyping"],files.sort()]}
                 )
+		runOnComplete(workflow)
         }
-runOnComplete(workflow)
+

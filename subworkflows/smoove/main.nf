@@ -29,7 +29,7 @@ include {SMOOVE_PASTE                       } from '../../modules/smoove/paste'
 
 workflow SMOOVE {
 	take:
-		meta
+		metadata
 		fasta
 		fai
 		dict
@@ -40,15 +40,16 @@ workflow SMOOVE {
 		versions = channel.empty()
 
         /* if there is no meta.status, treat everyone as case */
-        bams.map{t->[
-			(t[0].status ? t[0] : t[0].plus([status:"case"])),
-			t[1],
-			t[2]
-			] }
-			.branch{t->
-				controls : t[0].status && t[0].status.equals("control")
+        bams_status_ch = bams
+			.map{meta,bam,bai->[
+				(meta.status ?meta : meta.plus([status:"case"])),
+				bam,
+				bai
+				]}
+			.branch{meta,_bam,_bai->
+				controls :meta.status && meta.status == "control"
 				cases : true
-			}.set{bams_status_ch}
+				}
 
 
 		SMOOVE_CALL(
@@ -61,9 +62,9 @@ workflow SMOOVE {
 	
 
 		ch1 = SMOOVE_CALL.out.vcf
-				.map{[it[1],it[2]]}
+				.flatMap{_meta,vcf,tbi->[vcf,tbi]}
 				.collect()
-				.map{[meta,it]}
+				.map{t->[metadata,t.sort()]}
 
 		
 		SMOOVE_MERGE(
@@ -80,98 +81,20 @@ workflow SMOOVE {
 			fai,
 			SMOOVE_MERGE.out.vcf,
 			bams
-		)
+			)
 
 		versions = versions.mix(SMOOVE_GENOTYPE.out.versions)
 
 		SMOOVE_PASTE(fasta,fai,dict,SMOOVE_GENOTYPE.out.vcf
-			.map{[it[1],it[2]]}
+			.flatMap{_meta,vcf,tbi->[vcf,tbi]}
 			.collect()
-			.map{[meta,it]}
+			.map{t->[metadata,t.sort()]}
 		)
 		versions = versions.mix(SMOOVE_PASTE.out.versions)
 	
 	emit:
 		versions
 		vcf = SMOOVE_PASTE.out.vcf
+		multiq=channel.empty()
 	}
 
-
-
-
-process PASTE_ALL {
-tag "N=${L.size()}"
-cache "lenient"
-afterScript  "rm -rf TMP TMP2"
-memory "10g"
-input:
-	val(meta)
-	val(reference)
-	val(img)
-	val(L)
-output:
-	path("${params.prefix?:""}smoove.bcf"),emit:vcf
-	path("${params.prefix?:""}smoove.bcf.csi"),emit:index
-	path("version.xml"),emit:version
-script:
-	def prefix = params.prefix?:""
-	def gff = ""//gff3
-	log.warn("JE SUPPRIME GFF POUR LE MOMENT. CA BUG POUR SOLENA OCT 2022")
-"""
-	hostname 1>&2
-	set -x
-	mkdir -p TMP TMP2
-	# smoove will write to the system TMPDIR. For large cohorts, make sure to set this to something with a lot of space
-	export TMPDIR=\${PWD}/TMP2
-
-if [ "${L.size()}" -ne "1" ] ; then
-
-cat << EOF > TMP/jeter.list
-${L.join("\n")}
-EOF
-
-	#module load singularity/2.4.5
-	singularity exec\
-		--home \${PWD} \
-		--bind \${PWD}/TMP:/outdir \
-			`xargs -a TMP/jeter.list -L 1 dirname | awk '{printf(" --bind %s:/d%d ",\$0,NR);}'  ` \
-		${img} \
-		smoove paste --name paste  \
-			 `awk -F '/' '{printf(" /d%d/%s ",NR,\$NF);}' TMP/jeter.list`
-
-	mv paste.smoove.square.vcf.gz TMP/jeter1.vcf.gz
-
-else
-
-	bcftools view -O z -o TMP/jeter1.vcf.gz "${L[0]}"
-
-fi
-
-
-	if [ ! -z "${gff}" ] ; then
-	
-		singularity exec\
-			--home \${PWD} \
-			--bind \${PWD}/TMP:/outdir \
-			${gff.isEmpty()?"":" --bind "+ file(gff).getParent()+":/gdir"} \
-			--bind \${PWD}/TMP:/data1 \
-			${img} \
-			smoove annotate ${gff.isEmpty()?"":"--gff /gdir/"+file(gff).name} /data1/jeter1.vcf.gz > TMP/jeter2.vcf
-
-		bcftools view -O z -o TMP/jeter2.vcf.gz TMP/jeter2.vcf
-
-		mv TMP/jeter2.vcf.gz TMP/jeter1.vcf.gz
-	fi
-
-
-	#######################################################################
-	cat <<- EOF > version.xml
-	<properties id="${task.process}">
-		<entry key="name">${task.process}</entry>
-		<entry key="description">smoove paste all and annotate</entry>
-		<entry key="gff">${gff}</entry>
-		<entry key="count">${L.size()}</entry>
-	</properties>
-	EOF
-"""
-}

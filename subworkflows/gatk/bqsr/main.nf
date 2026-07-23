@@ -34,7 +34,7 @@ include {GATK4_GATHER_BQSR       } from '../../../modules/gatk/gatherbqsr'
 
 workflow BQSR {
 take:
-	metadata
+	_metadata
 	fasta
 	fai
 	dict
@@ -42,7 +42,7 @@ take:
 	bams
 main:
 	versions = channel.empty()
-	out_bams = channel.empty()
+	//out_bams = channel.empty()
 
 	FAI2BED(fai)
 	versions = versions.mix( FAI2BED.out.versions)
@@ -67,6 +67,7 @@ main:
 		BASE_RECALIBRATOR.out.table
 			.map{meta,_bam,_bai,table->[meta,table]}
 			.groupTuple()
+			.map{meta,tables->[meta,tables.sort()]}
 		)
 	versions = versions.mix( GATK4_GATHER_BQSR.out.versions)
 	

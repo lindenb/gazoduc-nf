@@ -58,7 +58,7 @@ main:
         .mix(branch1.with_fasta) //and mix with bams with fasta
 
      /** if there is no meta.status, treat everyone as case */
-    bams_ch.map{meta,bam,bai,fasta,fai,dict->[
+    bams_status_ch = bams_ch.map{meta,bam,bai,fasta,fai,dict->[
             !isBlank(meta.status)? meta : meta.plus("status":"case"),
             bam,
             bai,
@@ -69,7 +69,7 @@ main:
             .branch{meta,_bam,_bai,_fasta,_fai,_dict->
                 controls : !isBlank(meta.status) && meta.status=="control"
                 cases : true
-            }.set{bams_status_ch}
+            }
     
     DELLY_CALL(
         metadata.plus(with_merge:true),
@@ -126,17 +126,18 @@ main:
         MERGE_EXCLUDE(
             fasta,
             fai,
-            SCATTER_TO_BED.out.bed.map{it[1]}.mix(GET_EXCLUDE.out.bed).collect()
+            SCATTER_TO_BED.out.bed.map{t->t[1]}.mix(GET_EXCLUDE.out.bed).collect()
             )
         versions_ch = versions_ch.mix(MERGE_EXCLUDE.out.versions)
 
 
         // if there is no meta.status, treat everyone as case 
-        bams_ch.map{[it[0].containsKey("status") ? it[0] : it[0].plus("status":"case"), it[1], it[2]] }.
-                branch{
-                    controls : it[0].status && it[0].status.equals("control")
+        bams_status_ch = bams_ch
+		.map{t->[t[0].containsKey("status") ? t[0] : t[0].plus("status":"case"), t[1], t[2]] }
+		.branch{
+                    controls : t[0].status && t[0].status.equals("control")
                     cases : true
-                }.set{bams_status_ch}
+                }
 
 
         CALL_DELLY(fasta, fai,  MERGE_EXCLUDE.out.bed , bams_status_ch.cases )
@@ -146,11 +147,11 @@ main:
         MERGE_DELLY(
             fasta,
             fai,
-            CALL_DELLY.out.output.
-                map{T->[T[3],T[4]]}.
-                flatten().
-                collect().
-                map{[[id:"delly"],it]}
+            CALL_DELLY.out.output
+                .map{T->[T[3],T[4]]}
+                .flatten()
+                .collect()
+                .map{t->[[id:"delly"],t]}
             )
         versions_ch = versions_ch.mix(MERGE_DELLY.out.versions)
       
@@ -166,11 +167,11 @@ main:
 
 
         MERGE_GENOTYPES(
-            GENOTYPE_DELLY.out.output.
-                map{T->[T[1],T[2]]}.
-                flatten().
-                collect().
-                map{[[id:"delly"],it]}
+            GENOTYPE_DELLY.out.output
+                .map{T->[T[1],T[2]]}
+                .flatten()
+                .collect()
+                .map{[[id:"delly"],it.sort()]}
             )
         versions_ch = versions_ch.mix(MERGE_GENOTYPES.out.versions)
 

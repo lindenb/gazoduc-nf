@@ -62,10 +62,10 @@ main:
     if(workflow_metadata.bam2fastq_method==null || workflow_metadata.bam2fastq_method.equalsIgnoreCase("samtools")) {
         BAM2FASTQ(ch1.map{meta,bam,bai,fasta,fai,_dict,bed->[meta,bam,bai,fasta,fai,bed]})
         versions = versions.mix(BAM2FASTQ.out.versions)
-        paired = paired.mix(BAM2FASTQ.out.fastq.map{meta,R1,R2,R0,rS->[meta,R1,R2]})
+        paired = paired.mix(BAM2FASTQ.out.fastq.map{meta,R1,R2,_R0,_rS->[meta,R1,R2]})
         single = single
-            .mix(BAM2FASTQ.out.fastq.map{meta,R1,R2,R0,RS->[meta,R0]})
-            .mix(BAM2FASTQ.out.fastq.map{meta,R1,R2,R0,RS->[meta,RS]})
+            .mix(BAM2FASTQ.out.fastq.map{meta,_R1,_R2,R0,_RS->[meta,R0]})
+            .mix(BAM2FASTQ.out.fastq.map{meta,_R1,_R2,_R0,RS->[meta,RS]})
         }
     /* ============================================================================================
      *
@@ -74,9 +74,9 @@ main:
      */
     else if(workflow_metadata.bam2fastq_method.equalsIgnoreCase("gatk") || workflow_metadata.bam2fastq_method.equalsIgnoreCase("picard")) {
         // BED is not supported by picard or gatk
-        ch1.map{meta,bam,bai,fasta,fai,dict,bed->[meta,bed]}
-            .filter{meta,bed->!(bed instanceof List && bed.isEmpty())}
-            .map{meta,bed->throw new IllegalArgumentException("BAM_TO_FASTQ:BED not supported gatk and ${meta}")}
+        ch1.map{meta,_bam,_bai,_fasta,_fai,_dict,bed->[meta,bed]}
+            .filter{_meta,bed->!(bed instanceof List && bed.isEmpty())}
+            .map{meta,_bed->throw new IllegalArgumentException("BAM_TO_FASTQ:BED not supported gatk and ${meta}")}
 
         ch2 = ch1.multiMap{meta,bam,bai,fasta,fai,dict,_bed->
             fasta: [meta,fasta]
@@ -91,10 +91,10 @@ main:
             ch2.bam
             )
         versions = versions.mix(SAM_TO_FASTQ.out.versions)
-        paired = paired.mix(SAM_TO_FASTQ.out.paired_end.map{meta,R1,R2,R0->[meta,R1,R2]})
+        paired = paired.mix(SAM_TO_FASTQ.out.paired_end.map{meta,R1,R2,_R0->[meta,R1,R2]})
         single = single
             .mix(SAM_TO_FASTQ.out.single_end)
-            .mix(SAM_TO_FASTQ.out.paired_end.map{meta,R1,R2,R0->[meta,R0]})
+            .mix(SAM_TO_FASTQ.out.paired_end.map{meta,_R1,_R2,R0->[meta,R0]})
         }
     /* ============================================================================================
      *
@@ -103,9 +103,9 @@ main:
      */
     else if(workflow_metadata.bam2fastq_method.equalsIgnoreCase("parabricks")) {
         // BED is not supported by picard or gatk
-        ch1.map{meta,bam,bai,fasta,fai,dict,bed->[meta,bed]}
-            .filter{meta,bed->!(bed instanceof List && bed.isEmpty())}
-            .map{meta,bed->throw new IllegalArgumentException("BAM_TO_FASTQ:BED not supported parabrick and ${meta}")}
+        ch1.map{meta,_bam,_bai,_fasta,_fai,_dict,bed->[meta,bed]}
+            .filter{_meta,bed->!(bed instanceof List && bed.isEmpty())}
+            .map{meta,_bed->exit(-1,"BAM_TO_FASTQ:BED not supported parabrick and ${meta}")}
 
         ch2 = ch1.multiMap{meta,bam,bai,fasta,fai,dict,_bed->
             fasta: [meta,fasta]
@@ -121,24 +121,24 @@ main:
         paired = paired.mix(
             PB_BAM2FQ.out.fastqs
                 .filter{meta,fastqs->[meta,(fastqs instanceof List?fastqs:[fastqs])]} //may be single end
-                .filter{meta,fastqs->fastqs.size()==2} //check paired end
+                .filter{_meta,fastqs->fastqs.size()==2} //check paired end
                 .map{meta,fastqs->[meta,fastqs.sort()]} // check R1 before R2
                 .map{meta,fastqs->[meta,fastqs[0],fastqs[1]]}
             )
         single = single.mix(
             PB_BAM2FQ.out.fastqs
                 .filter{meta,fastqs->[meta,(fastqs instanceof List?fastqs:[fastqs])]} //may be single end
-                .filter{meta,fastqs->fastqs.size()==1} //check single end
+                .filter{_meta,fastqs->fastqs.size()==1} //check single end
                 .map{meta,fastqs->[meta,fastqs[0]]}
             )
         }
     else
         {
-        throw new IllegalArgumentException("undefined BAM_TO_FASTQ.bam2fastq_method= ${workflow_metadata.bam2fastq_method}")
+        exit(-1,"undefined BAM_TO_FASTQ.bam2fastq_method= ${workflow_metadata.bam2fastq_method}")
         }
 
-    paired = paired.filter{meta,R1,R2->!(isEmptyGz(R1) && isEmptyGz(R2))}
-    single = single.filter{meta,R1->!(isEmptyGz(R1))}
+    paired = paired.filter{_meta,R1,R2->!(isEmptyGz(R1) && isEmptyGz(R2))}
+    single = single.filter{_meta,R1->!(isEmptyGz(R1))}
 emit:
     versions
     paired_end = paired

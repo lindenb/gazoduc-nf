@@ -69,23 +69,23 @@ workflow SEQKIT_SPLIT {
 
 		
   		fastqs = fastqs
-                .map{
-                    if(it.size()==2 && (it[1] instanceof Path)) {
-                        return [it[0],it[1],[]];
+                .map{t->
+                    if(t.size()==2 && (t[1] instanceof Path)) {
+                        return [t[0],t[1],[]];
                         }
-					 if(it.size()==2 && (it[1] instanceof List) && it[1].size()==1) {
-                        return [it[0],it[1][0],[]];
+					 if(t.size()==2 && (t[1] instanceof List) && t[1].size()==1) {
+                        return [t[0],t[1][0],[]];
                         }
-					if(it.size()==2 && (it[1] instanceof List) && it[1].size()==2) {
-                        return [it[0],it[1][0], it[1][1]];
+					if(t.size()==2 && (t[1] instanceof List) && t[1].size()==2) {
+                        return [t[0],t[1][0], t[1][1]];
                         }
-                    return it;
+                    return t;
                     }
-                .map {
-                    if(it.size()!=3 || !(it[1] instanceof Path)) {
-                        throw new IllegalArgumentException("workflow:SEQKIT_SPLIT: Bad input ${it}.");
+                .map {t->
+                    if(t.size()!=3 || !(t[1] instanceof Path)) {
+                        exit(-1,"workflow:SEQKIT_SPLIT: Bad input ${t}.");
                         }
-                    return it;
+                    return t;
                     }
 
         fastqs_out = fastqs
@@ -108,11 +108,11 @@ workflow SEQKIT_SPLIT {
 					others : true
 				}
 
-			ch1.others.map{throw new IllegalArgumentException("SEQTK SPLIT: boum ${it}.")};
+			ch1.others.map{t->exit(-1,"SEQTK SPLIT: boum ${t}.")};
 
 			fastqs_out = channel.empty()
 			fastqs_out = fastqs_out.mix(
-					ch1.single.flatMap{addSplitIndexForSingleEnd(it)}
+					ch1.single.flatMap{t->addSplitIndexForSingleEnd(t)}
 					)
 
 			fastqs_out = fastqs_out.mix(
@@ -123,4 +123,5 @@ workflow SEQKIT_SPLIT {
 	emit:
 		versions
 		fastqs = fastqs_out
+		multiqc = channel.empty()
 	}

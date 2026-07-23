@@ -51,7 +51,7 @@ workflow ORA_TO_FASTQ {
 		
 		meta2 =ora_files
 				.count()
-				.filter{it>0}
+				.filter{t->t>0}
 				.map{[:].plus(workflow_metadata)}.first()
 	
 
@@ -69,14 +69,14 @@ workflow ORA_TO_FASTQ {
 		 *
 		 */
 		ch1 = ora_files
-			.flatMap{
-				verify( isBlank(it[0].side), "side already defined in ${it}.");
-				verify( isBlank(it[0].interleaved) , "interleaved already defined in ${it}.");
-				if(it.size()==2) return [[it[0].plus("side":"R0"),it[1]]]
-				verify( it.size()==3 , "ORA_TO_FASTQ: Expected 2 or 3 values in list: ${it}");
+			.flatMap{t->
+				verify( isBlank(t[0].side), "side already defined in ${t}.");
+				verify( isBlank(t[0].interleaved) , "interleaved already defined in ${t}.");
+				if(t.size()==2) return [[t[0].plus("side":"R0"),t[1]]]
+				verify( t.size()==3 , "ORA_TO_FASTQ: Expected 2 or 3 values in list: ${t}");
 				return [
-					[it[0].plus(side:"R1"),it[1]],
-					[it[0].plus(side:"R2"),it[2]]
+					[t[0].plus(side:"R1"),t[1]],
+					[t[0].plus(side:"R2"),t[2]]
 					];
 				}
 		/**
@@ -90,7 +90,7 @@ workflow ORA_TO_FASTQ {
 		info_ch = ORAD_INFO.out.info
 			.splitCsv(header:true,sep:',',strip:true)
 			.map{meta,info,ora->[meta,info,ora]}
-			.branch{meta,info,ora->
+			.branch{meta,info,_ora->
 				boum: isBlank(info.Contains_interleaved_data) || isBlank(meta.side)
 				interleaved: info.Contains_interleaved_data=="YES" && meta.side=="R0"
 				single: info.Contains_interleaved_data=="NO" && meta.side=="R0"
@@ -101,8 +101,8 @@ workflow ORA_TO_FASTQ {
 
 
 		
-		info_ch.other.mix(info_ch.boum).map{
-			verify(false,"ORA_TO_FASTQ: Error Contains_interleaved_data = unknown'${it}'.");
+		info_ch.other.mix(info_ch.boum).map{t->
+			verify(false,"ORA_TO_FASTQ: Error Contains_interleaved_data = unknown'${t}'.");
 			return -1;
 			}
 
@@ -193,13 +193,13 @@ workflow ORA_TO_FASTQ {
 
 		paired_R1 = RUN_ORAD_PE.out.fastq
 				.filter{meta,_fastq->meta.side=="R1"}
-				.map{meta,fastq->[meta.findAll{k,v->!k.matches("(side|prefix)")},fastq]}
-				.flatMap{flatMapByIndex(it,1)}
+				.map{meta,fastq->[meta.findAll{k,_v->!k.matches("(side|prefix)")},fastq]}
+				.flatMap{t->flatMapByIndex(t,1)}
 		
 		paired_R2 = RUN_ORAD_PE.out.fastq
 				.filter{meta,_fastq->meta.side=="R2"}
-				.map{meta,fastq->[meta.findAll{k,v->!k.matches("(side|prefix)")},fastq]}
-				.flatMap{flatMapByIndex(it,1)}
+				.map{meta,fastq->[meta.findAll{k,_v->!k.matches("(side|prefix)")},fastq]}
+				.flatMap{t->flatMapByIndex(t,1)}
 
 		// paired_R1.view{"#R1 ${it}"}
 		// paired_R2.view{"#R2 ${it}"}
@@ -207,10 +207,10 @@ workflow ORA_TO_FASTQ {
 
 
 		paired_end = paired_end.mix(paired_ch)
-				.map{meta,R1,R2->[meta.findAll{k,v->!k.matches("(side)")},R1,R2]}
+				.map{meta,R1,R2->[meta.findAll{k,_v->!k.matches("(side)")},R1,R2]}
 
 		single_end = single_end
-				.map{meta,R0->[meta.findAll{k,v->!k.matches("(side)")},R0]}
+				.map{meta,R0->[meta.findAll{k,_v->!k.matches("(side)")},R0]}
 
 		fastqs = paired_end.mix( single_end.map{m,fq->[m,fq,[] ]} )
 

@@ -39,10 +39,7 @@ include { META_TO_PED                } from '../../subworkflows/pedigree/meta2pe
 include {PREPARE_ONE_REFERENCE       } from '../../subworkflows/samtools/prepare.one.ref'
 
 
-
-
 workflow {
-
 
 	validateParameters()
 
@@ -65,9 +62,6 @@ workflow {
 		exit(-1,"--fasta undefined")
 		}
 
-
-
-
 	versions = channel.empty()
  	def metadata = [ id: "indexcov"   ]
 	
@@ -77,7 +71,6 @@ workflow {
 		channel.fromPath(params.fasta).map{t->[[id:t.baseName],t]}
 		)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
-
 
 
 	samplesheet0_ch = READ_SAMPLESHEET(
@@ -106,24 +99,19 @@ workflow {
 		)
 	versions = versions.mix(META_TO_BAMS.out.versions)
 
-
   	bams = META_TO_BAMS.out.bams
 			.branch {_meta,_bam,_bai,fasta,_fai,_dict->
-				ok_ref: fasta.toRealPath().toString().equals(params.fasta)
+				ok_ref: fasta.toRealPath().toString() == "${params.fasta}"
 				bad_ref: true
 				}
 			//[[],]}
-   
-	
-	
+   	
 	JVARKIT_BAM_RENAME_CONTIGS(
 		PREPARE_ONE_REFERENCE.out.dict,
 		[[id:"nobed"],[]],
 		bams.bad_ref
 		)
-	versions =versions.mix(JVARKIT_BAM_RENAME_CONTIGS.out.versions)
-
- 	
+	versions =versions.mix(JVARKIT_BAM_RENAME_CONTIGS.out.versions) 	
 
 	INDEXCOV(
 		metadata.plus([
@@ -143,8 +131,5 @@ workflow {
 
 	COMPILE_VERSIONS(versions.collect())
 
-
 	runOnComplete(workflow)
 	}
-
-

@@ -21,6 +21,26 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
+/*
+
+
+Apptainer> smoove  merge -h
+[smoove] 2026/07/23 15:17:44 starting with version 0.2.8
+Usage: smoove --name NAME [--outdir OUTDIR] --fasta FASTA VCFS [VCFS ...]
+
+Positional arguments:
+  VCFS                   path to vcfs.
+
+Options:
+  --name NAME, -n NAME   project name used in output files.
+  --outdir OUTDIR, -o OUTDIR
+                         output directory. [default: ./]
+  --fasta FASTA, -f FASTA
+                         fasta file.
+  --help, -h             display this help and exit
+*/
+
+
 process SMOOVE_MERGE {
 label "process_short"
 label "smoove"

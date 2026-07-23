@@ -41,36 +41,35 @@ include {IF_EMPTY                   } from '../../subworkflows/nf/if_empty'
 include {SAMPLESHEET_TO_FASTQ       } from '../../subworkflows/samplesheet2fastq'
 include {VCF_INPUT                  } from '../../subworkflows/nf/vcf_input'
 
-if( params.help ) {
-    dumpParams(params);
-    exit 0
-}  else {
-    dumpParams(params);
-}
 
 
-boolean hasKey(def h, def id) {
+
+def hasKey(def h, def id) {
 	return h!=null && h[id]!=null && !(h[id].trim().isEmpty() || h[id].equals("."));
 	}
 
 workflow {
 
+		if( params.help ) {
+			dumpParams(params);
+			exit 0
+		}  else {
+			dumpParams(params);
+		}
+
 	if(params.samplesheet==null) {
-		System.err.println("undefined --samplesheet");
-		System.exit(-1);
+		exit(-1,"undefined --samplesheet");
 		}
 	if(params.fasta==null) {
-		System.err.println("undefined --fasta");
-		System.exit(-1);
+		exit(-1,"undefined --fasta");
 		}
 
 	if(parseBoolean(params.with_bqsr) && params.known_sites==null) {
-		System.err.println("defined --with_bqsr but --known_sites==null");
-		exit -1
-	}
+		exit(-1,"defined --with_bqsr but --known_sites==null");
+		}
 
   	def workflow_metadata = [
-      id: file(params.fasta).baseName,
+      id: "bwa",
       name: file(params.fasta).baseName,
       ucsc_name: (params.ucsc_name?:"undefined")
       ]
@@ -97,7 +96,7 @@ workflow {
 		}
 
 	ch0 = ch0
-		.map{assertKeyExistsAndNotEmpty(it,"sample")}
+		.map{t->assertKeyExistsAndNotEmpty(t,"sample")}
         .map{h->hasKey(h,"id")?h:h.plus(id:h.sample)}
     
 	SAMPLESHEET_TO_FASTQ(
@@ -174,7 +173,8 @@ workflow {
 	multiqc_ch = multiqc_ch.mix(MAP_BWA.out.multiqc)
 
 	if(params.capture==null) {
-		bed4qc = bed = PREPARE_ONE_REFERENCE.out.scatter_bed.first()
+		bed = PREPARE_ONE_REFERENCE.out.scatter_bed.first()
+		bed4qc = bed
 	  } else {
 		bed4qc = channel.of([workflow_metadata,file(params.capture)])
 	  }
@@ -197,7 +197,7 @@ workflow {
 			meta.collection?:"",
 			"${params.fasta}"
 			]}
-		.map{it.join(",")}
+		.map{t->t.join(",")}
 		.collect()
 		)
 	versions = versions.mix(MAKE_SAMPLESHEET.out.versions)
@@ -226,11 +226,12 @@ workflow {
 			multiqc_ch
 			)
 		}
-
+	
+	runOnComplete(workflow);
     }
 
 
-runOnComplete(workflow);
+
 
 
 

@@ -21,6 +21,40 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
+
+/*
+
+Apptainer> smoove  call -h
+[smoove] 2026/07/23 15:18:58 starting with version 0.2.8
+this runs lumpy ands sends output to {outdir}/{name}-smoove.vcf.gz if --genotype is requested, the output goes to {outdir}/{name}-smoove.genotyped.vcf.gz
+Usage: smoove --name NAME --fasta FASTA [--exclude EXCLUDE] [--excludechroms EXCLUDECHROMS] [--processes PROCESSES] [--outdir OUTDIR] [--noextrafilters] [--support SUPPORT] [--genotype] [--duphold] [--removepr] BAMS [BAMS ...]
+
+Positional arguments:
+  BAMS                   path to bam(s) to call.
+
+Options:
+  --name NAME, -n NAME   project name used in output files.
+  --fasta FASTA, -f FASTA
+                         fasta file.
+  --exclude EXCLUDE, -e EXCLUDE
+                         BED of exclude regions.
+  --excludechroms EXCLUDECHROMS, -C EXCLUDECHROMS
+                         ignore SVs with either end in this comma-delimited list of chroms. If this starts with ~ it is treated as a regular expression to exclude. [default: hs37d5,~:,~^GL,~decoy]
+  --processes PROCESSES, -p PROCESSES
+                         number of processors to parallelize. [default: 3]
+  --outdir OUTDIR, -o OUTDIR
+                         output directory.
+  --noextrafilters, -F   use lumpy_filter only without extra smoove filters.
+  --support SUPPORT, -S SUPPORT
+                         mininum support required to report a variant. [default: 4]
+  --genotype             stream output to svtyper for genotyping
+  --duphold, -d          run duphold on output. only works with --genotype
+  --removepr, -x         remove PRPOS and PREND tags from INFO (only used with --gentoype).
+  --help, -h             display this help and exit
+*/
+
+
+
 /**
  *
  * environ 20-30 minutes pour un WGS cram
@@ -41,6 +75,8 @@ output:
 	path("versions.yml"),emit:versions
 script:
 	def sample = task.ext.id?:meta.id
+	def prefix = task.ext.prefix?:"${meta.id}-smoove.genotyped.vcf.gz"
+	def args1 = task.ext.args1?:""
 """
 	hostname 1>&2
 	mkdir -p TMP
@@ -50,6 +86,7 @@ script:
 
 
     smoove call \\
+		${args1} \\
 		--outdir TMP2 \\
 		${exclude_bed?"--exclude \"${exclude_bed}\"":""} \\
 		--name ${sample} \\
@@ -67,10 +104,9 @@ script:
 		TMP2/${sample}-smoove.genotyped.vcf.gz
 
 
-    mv TMP2/${sample}-smoove.genotyped.vcf.gz ./
-	mv TMP2/${sample}-smoove.genotyped.vcf.gz.tbi ./
+    mv -v TMP2/${sample}-smoove.genotyped.vcf.gz ./${prefix}.vcf.gz
+	mv -v TMP2/${sample}-smoove.genotyped.vcf.gz.tbi ./${prefix}.vcf.gz
     
-
 
 cat <<- EOF > versions.yml
 "${task.process}":
@@ -79,8 +115,8 @@ EOF
 """
 
 stub:
-def sample = task.ext.id?:meta.id
+	def prefix = task.ext.prefix?:"${meta.id}-smoove.genotyped.vcf.gz"
 """
-touch versions.yml ${sample}-smoove.genotyped.vcf.gz ${sample}-smoove.genotyped.vcf.gz.tbi
+touch versions.yml ${prefix}.vcf.gz ${prefix}.vcf.gz.tbi
 """
 }

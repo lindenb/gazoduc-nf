@@ -42,38 +42,16 @@ include { PREPARE_ONE_REFERENCE                   } from '../../subworkflows/sam
 include { VCF_INPUT                               } from '../../subworkflows/nf/vcf_input'
 include { META_TO_BAMS                            } from '../../subworkflows/samtools/meta2bams2'
 include { READ_SAMPLESHEET                        } from '../../subworkflows/nf/read_samplesheet'
+include { assertKeyExists                         } from '../../modules/utils/functions.nf'
+include { assertKeyExistsAndNotEmpty              } from '../../modules/utils/functions.nf'
+include { assertKeyMatchRegex                     } from '../../modules/utils/functions.nf'
 
 
-if( params.help ) {
-    dumpParams(params);
-    exit 0
-}  else {
-    dumpParams(params);
-}
-
-Map assertKeyExists(final Map hash,final String key) {
-    if(!hash.containsKey(key)) throw new IllegalArgumentException("no key ${key}'in ${hash}");
-    return hash;
-}
-
-Map assertKeyExistsAndNotEmpty(final Map hash,final String key) {
-    assertKeyExists(hash,key);
-    def value = hash.get(key);
-    if(value.isEmpty()) throw new IllegalArgumentException("empty ${key}'in ${hash}");
-    return hash;
-}
-
-Map assertKeyMatchRegex(final Map hash,final String key,final String regex) {
-    assertKeyExists(hash,key);
-    def value = hash.get(key);
-    if(!value.matches(regex)) throw new IllegalArgumentException(" ${key}'in ${hash} doesn't match regex '${regex}'.");
-    return hash;
-}
 
 
-boolean isStructuralVariantVCF(vcf) {
+def isStructuralVariantVCF(vcf) {
     if(vcf.name.endsWith(".sv.vcf.gz")) return true;//DRAGEN
-    int found=0;
+    def found=0;
     try(InputStream in0= java.nio.file.Files.newInputStream(vcf)) {
         try(GZIPInputStream in=new GZIPInputStream(in0)) {
             try(BufferedReader br=new BufferedReader(new InputStreamReader(in))) {
@@ -96,21 +74,20 @@ boolean isStructuralVariantVCF(vcf) {
 }
 
 workflow {
+
+
         versions = channel.empty()
         multiqc = channel.empty()
 
         if(params.fasta==null) {
-            log.error("--fasta missing")
-            exit -1;
+            exit(-1,"--fasta missing")
             }
 
          if(params.samplesheet==null) {
-            log.error("--samplesheet missing")
-            exit -1;
+            exit(-1,"--samplesheet missing")
             }
         if(params.pedigree==null) {
-            log.error("--pedigree missing")
-            exit -1;
+            exit(-1,"--pedigree missing")
             }
 
         def metadata = [

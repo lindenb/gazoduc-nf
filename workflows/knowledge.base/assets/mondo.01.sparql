@@ -43,6 +43,7 @@ OPTIONAL {
     ?_blank1 owl:onProperty ?disease_gene_relation .
     ?_blank1 owl:someValuesFrom ?hgnc .
     ?hgnc rdfs:label ?gene_name .
+    ?hgnc a owl:Class .
     }
   UNION
     {

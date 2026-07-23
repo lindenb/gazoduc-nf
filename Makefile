@@ -9,9 +9,9 @@ test:
 	cd tests && $(MAKE)
 
 lint:
-	nextflow lint workflows/delly2/ workflows/manta workflows/regenie workflows/ultrarares workflows/annotation/fastannot workflows/annotation/svannot \
-		workflows/somalier/somalier.bams workflows/wgselect  workflows/pihat/ workflows/igvreports2/ workflows/graphtyper workflows/knowledge.base/ \
-		$(addprefix workflows/, dragen.directory plotcoverage truvari vcfmerge wgsim liftovervcf )
+	nextflow lint \
+		modules \
+		$(addprefix workflows/,sv.genotyping delly2 manta regenie ultrarares annotation/svannot annotation/fastannot graphtyper knowledge.base  somalier/somalier.bams wgselect pihat igvreports2 dragen.directory plotcoverage truvari vcfmerge wgsim liftovervcf expansionhunter.denovo expansionhunter indexcov sashimi.encode smoove unmapped bwa)
 
 
 schema: src/xsl/metadata2json.xslt

@@ -1,10 +1,21 @@
-<schema name="sv.genotyping">
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="sv.genotyping" description="genotype SV with graphtyper">
 <params>
     <section name="input/output">
-        <param name="fasta">
-        </param>
-        <param name="samplesheet">
-        </param>
+            <param name="fasta" type="path" required="true">
+                <description>reference genome </description>
+            </param>
+            <param name="prefix" type="string">
+                <description>output file prefix</description>
+            </param>
+            <param name="outdir" type="path">
+                <description>output directory</description>
+            </param>
+
+            <param name="samplesheet" type="path" required="true">
+                <description>CSV file with <code>sample,bam</code></description>
+            </param>
+            
     </section>
 </params>
 </schema>

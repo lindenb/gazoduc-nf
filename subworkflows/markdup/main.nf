@@ -42,7 +42,7 @@ workflow MARK_DUPLICATES {
 		bams // [meta,bam] or [meta,bam,bai]
 	main:
 		versions = channel.empty()
-		out_bams = channel.empty()
+		//out_bams = channel.empty()
 		multiqc = channel.empty()
 
 		if(metadata.markdup_enabled==null) {
@@ -65,7 +65,7 @@ workflow MARK_DUPLICATES {
                     .map{t->t.size()==3?t: [t[0],t[1],null]} // bai provided ?
                     .map{meta,bam,_bai->[meta.id,meta,bam]}
                     .groupTuple()
-                    .map{id,metas,bam_files->[metas[0],bam_files.sort()]}
+                    .map{_id,metas,bam_files->[metas[0],bam_files.sort()]}
                 )
             versions = versions.mix(GAKT_MARK_DUPLICATES.out.versions)
             out_bams = GAKT_MARK_DUPLICATES.out.bam
@@ -78,7 +78,7 @@ workflow MARK_DUPLICATES {
                 .map{t->t.size()==3?t: [t[0],t[1],null]} // bai provided
                 .map{meta,bam,_bai->[meta.id,meta,bam]}
                 .groupTuple()
-                .map{id,metas,bam_files->[metas[0],bam_files.sort()]}
+                .map{_id,metas,bam_files->[metas[0],bam_files.sort()]}
                 .branch{t->
                     needmerge: t[1].size() > 1
                     one: true
@@ -93,7 +93,7 @@ workflow MARK_DUPLICATES {
             
 
             merged_ch =  SAMTOOLS_MERGE.out.bam
-                    .map{meta,bam,bai->[meta,bam]}
+                    .map{meta,bam,_bai->[meta,bam]}
                     .mix(
                         ch1.one.map{meta,bam_files->[meta,bam_files[0]]}
                         )
@@ -132,7 +132,7 @@ workflow MARK_DUPLICATES {
             }
         else
             {
-            throw new IllegalArgumentException("Boum MAP_BWA undefined meta.markdup_method: ${metadata.markdup_method}");
+            exit(-1,"Boum MAP_BWA undefined meta.markdup_method: ${metadata.markdup_method}");
             }
         }
     else

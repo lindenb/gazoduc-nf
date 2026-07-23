@@ -33,7 +33,7 @@ take:
     bams // tuple (meta,bam,bai,fasta,fai)
 main:
     versions  = channel.empty()
-    multiqc  = channel.empty()
+    
     FETCH_ACNS(acn_file)
     versions  = versions.mix(FETCH_ACNS.out.versions)
 
@@ -52,16 +52,16 @@ main:
     MERGE_CONTAMINANTS_MAPPING(
         FETCH_ACNS.out.database,
         MAP_UNMAPPED.out.tsv
-            .map{meta,tsv->tsv}
+            .map{_meta,tsv->tsv}
             .collect()
-            .map{[[id:"contaminations"],it.sort()]}
+            .map{t->[[id:"contaminations"],t.sort()]}
         )
     versions  = versions.mix(MERGE_CONTAMINANTS_MAPPING.out.versions)
 
     if(metadata.with_spades==null || parseBoolean(metadata.with_spades)) {
 
     SPADES_ASSEMBLY(
-        MAP_UNMAPPED.out.fastq.map{[it[0],it[1],[]/* no fastq_2 */]}
+        MAP_UNMAPPED.out.fastq.map{t->[t[0],t[1],[]/* no fastq_2 */]}
         )
     versions  = versions.mix(SPADES_ASSEMBLY.out.versions)
 
@@ -69,9 +69,9 @@ main:
     
     MERGE_SPADES(
         SPADES_ASSEMBLY.out.assembled_contigs_tsv
-            .map{meta,tsv->tsv}
+            .map{_meta,tsv->tsv}
             .collect()
-            .map{[[id:"contaminations"],it.sort()]}
+            .map{t->[[id:"contaminations"],t.sort()]}
         )
     versions  = versions.mix(MERGE_SPADES.out.versions)
     spades_tsv_gz = MERGE_SPADES.out.tsv_gz
@@ -82,7 +82,7 @@ main:
 	}
 emit:
     versions
-    multiqc
+    multiqc  = channel.empty()
     spades_tsv_gz
 
 }

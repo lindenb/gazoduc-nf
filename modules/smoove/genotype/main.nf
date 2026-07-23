@@ -21,6 +21,30 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
+/*
+
+[smoove] 2026/07/23 15:23:11 starting with version 0.2.8
+Usage: smoove --name NAME [--outdir OUTDIR] --fasta FASTA [--removepr] [--duphold] [--processes PROCESSES] --vcf VCF BAMS [BAMS ...]
+
+Positional arguments:
+  BAMS                   path to bam to call.
+
+Options:
+  --name NAME, -n NAME   project name used in output files.
+  --outdir OUTDIR, -o OUTDIR
+                         output directory.
+  --fasta FASTA, -f FASTA
+                         fasta file.
+  --removepr, -x         remove PRPOS and PREND tags from INFO.
+  --duphold, -d          run duphold on output.
+  --processes PROCESSES, -p PROCESSES
+                         number of processors to use. [default: 3]
+  --vcf VCF, -v VCF      vcf to genotype (use - for stdin). [default: -]
+  --help, -h             display this help and exit
+
+*/
+
+
 process SMOOVE_GENOTYPE {
 label "process_short"
 label "smoove"
@@ -37,6 +61,7 @@ output:
 	path("versions.yml"),emit:versions
 script:
 	def sample=meta.id
+	def args1 = task.ext.args1?:""
 	def prefix = task.ext.prefix?:meta.id+".genotype"
 """
 	hostname 1>&2
@@ -50,6 +75,7 @@ script:
 		--name ${sample} \\
 		--fasta ${fasta} \\
 		-p ${task.cpus} \\
+		${args1} \\
 		${bam}
 
 	bcftools sort  \\

@@ -39,7 +39,7 @@ workflow {
 		id:"xhunter"
 		]
 	versions = channel.empty()
-	multiqc = channel.empty()
+	_multiqc = channel.empty()
 	
 	if(params.fasta==null) {
 		exit(-1,"undefined --fasta");

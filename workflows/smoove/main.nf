@@ -45,7 +45,7 @@ workflow {
 		throw new IllegalArgumentException("undefined --samplesheet");
 		}
 
-	 versions = channel.empty()
+	versions = channel.empty()
     def metadata = [
             id: "smoove"
             ]
@@ -56,9 +56,8 @@ workflow {
 	
 	PREPARE_ONE_REFERENCE(
 		metadata, 
-		channel.fromPath(params.fasta).map{[[id:it.simpleName],it]}
+		channel.fromPath(params.fasta).map{t->[[id:t.simpleName],t]}
 		)
-	fasta= PREPARE_ONE_REFERENCE.out.fasta.first()
     versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
 	/* no fastq samplesheet */
@@ -73,7 +72,6 @@ workflow {
 
 	if(params.exclude_bed==null) {
 		GET_EXCLUDE(
-			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
 			PREPARE_ONE_REFERENCE.out.dict,
 			PREPARE_ONE_REFERENCE.out.complement_bed
@@ -108,8 +106,7 @@ workflow {
 	vcf = SMOOVE.out.vcf
 	if(parseBoolean(params.with_annotation)) {
 		if(params.gff3==null) {
-			log.err("undefined --gff3 for annotation")
-			exit -1
+			exit(-1,"undefined --gff3 for annotation")
 			}
 			
 		GFF3_INPUT(
@@ -143,27 +140,36 @@ workflow {
 	vcf = JVARKIT_VCF_SET_DICTIONARY.out.vcf
 	
 
-	COMPILE_VERSIONS(versions.collect().map{it.sort()})
+	COMPILE_VERSIONS(versions.collect().map{t->t.sort()})
+	runOnComplete(workflow)
+
 	}
 
 
 
 process GET_EXCLUDE {
-tag "${fasta.name}"
+tag "${meta1.id}"
 label "process_single"
 afterScript "rm -rf TMP"
 conda "${moduleDir}/../../conda/bioinfo.01.yml"
 afterScript "rm -rf TMP"
 input:
-	tuple val(meta1),path(fasta)
-	tuple val(meta2),path(fai)
-    tuple val(meta3),path(dict)
-	tuple val(meta4),path(complement_bed)
+	tuple val(meta1),path(fai)
+    tuple val(meta2),path(dict)
+	tuple val(meta3),path(complement_bed)
 output:
 	tuple val(meta1),path("*.bed"),emit:bed /* exclude2.bed otherwise collision with bed from scatter_bed */
     path("versions.yml"),emit:versions
 script:
  def prefix = task.ext.prefix?:"${meta1.id}.exclude"
+ def url=""
+if(meta1.ucsc_name=="hg19") {
+	url = "https://github.com/hall-lab/speedseq/blob/master/annotations/ceph18.b37.lumpy.exclude.2014-01-15.bed"
+	}
+else if(meta1.ucsc_name=="hg38") {
+	url = "https://github.com/hall-lab/speedseq/blob/master/annotations/exclude.cnvnator_100bp.GRCh38.20170403.bed"
+	}
+
 """
 hostname 1>&2
 
@@ -171,21 +177,12 @@ mkdir -p TMP
 
 #cf https://github.com/brentp/smoove
 
-if ${meta1.ucsc_name=="hg19"}
-then
-	echo 'https://github.com/hall-lab/speedseq/blob/master/annotations/ceph18.b37.lumpy.exclude.2014-01-15.bed' > TMP/jeter.url
-fi
 
-if ${meta1.ucsc_name=="hg38"}
+if ${!url.isEmpty()}
 then
-	echo 'https://github.com/hall-lab/speedseq/blob/master/annotations/exclude.cnvnator_100bp.GRCh38.20170403.bed'  > TMP/jeter.url
-fi
-
-if test -f TMP/jeter.url
-then
-	curl -L `cat TMP/jeter.url` |\\
+	curl -L  ${url} |\\
 	cut -f 1,2,3 |\\
-	jvarkit bedrenamechr -R "${fasta}" --column 1 --convert SKIP > TMP/exclude2.bed 
+	jvarkit bedrenamechr -R "${dict}" --column 1 --convert SKIP > TMP/exclude2.bed 
 
 fi
 
@@ -198,7 +195,7 @@ test -s ${prefix}.bed
 
 cat << END_VERSIONS > versions.yml
 "${task.process}":
-    url: \$(cat TMP/jeter.url || true)
+    url: "${url}"
 END_VERSIONS
 """
 
@@ -212,4 +209,3 @@ touch versions.yml ${prefix}.bed
 }
 
 
-runOnComplete(workflow)

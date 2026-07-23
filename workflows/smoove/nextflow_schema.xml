@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="smoove" description="find SV with smoove">
+    <params>
+        <section>
+            <param name="fasta" type="path" required="true">
+                <description>reference genome </description>
+            </param>
+            <param name="prefix" type="string">
+                <description>output file prefix</description>
+            </param>
+            <param name="outdir" type="path">
+                <description>output directory</description>
+            </param>
+
+            <param name="samplesheet" type="path" required="true">
+                <description>CSV file with <code>sample,bam</code></description>
+            </param>
+            
+            <param name="with_annotation" type="boolean">
+                <description>run smoove annotate </description>
+            </param>
+
+		    <param name="gff3" type="path">
+                <description>GFF3 file for annotation</description>
+            </param>
+
+        </section>
+    </params>
+</schema>

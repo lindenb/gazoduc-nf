@@ -132,7 +132,7 @@ main:
 			.filter{row->row[1].chrom.matches("(chr)?Y_region")}
 			.map{row->[row[0].id,(row[1].mean?:row[1].median)]}
 
-		depth_ch = depth_all.join(depth_chrX,remainder: true)//id,dp,dpX
+		_depth_ch = depth_all.join(depth_chrX,remainder: true)//id,dp,dpX
 				.join(depth_chrY,remainder: true)//id,dp,dpX,dpY
 				.map{row->[
 					row[0],
@@ -150,27 +150,27 @@ main:
 			ch1 = mosdepth_summary
 				.combine(treshold_ch)
 				.map{meta,summary,fold->[meta.id,meta.plus(treshold:fold),summary]}
-				.join(bams.map{[it[0].id,it[0],it[1],it[2]]}, )
+				.join(bams.map{t->[t[0].id, t[0], t[1], t[2]]}, )
 				.combine(bed)
-				.map{sample,meta1,summary,meta2,bam,bai,meta3,bed_file->[meta1,summary,bam,bai,bed_file]}
+				.map{_sample,meta1,summary,_meta2,bam,bai,_meta3,bed_file->[meta1,summary,bam,bai,bed_file]}
 			
 
 			DEPTH_OUTLIER(fasta,fai,ch1)
 			versions_ch = versions_ch.mix(DEPTH_OUTLIER.out.versions)
 
 			DEPTH_OUTLIER_MERGE_ALL_SAMPLES(DEPTH_OUTLIER.out.bed
-				.map{meta,bed_file,tbi->[[id:"outliers",treshold:meta.treshold],bed_file]}
+				.map{meta,bed_file,_tbi->[[id:"outliers",treshold:meta.treshold],bed_file]}
 				.groupTuple())
 			versions_ch = versions_ch.mix(DEPTH_OUTLIER_MERGE_ALL_SAMPLES.out.versions)
 
 			BEDTOOLS_SUBTRACT(
 				bed.combine(DEPTH_OUTLIER_MERGE_ALL_SAMPLES.out.bed)
-					.map{meta1,bed_file,meta2,tabix,idx->[
+					.map{meta1,bed_file,meta2,tabix, _idx->[
 					meta1.plus(treshold : meta2.treshold).plus(id:"subtract.${meta2.treshold}"),
 					bed_file,
 					tabix
 					]})
-			bed_outliers = BEDTOOLS_SUBTRACT.out.bed
+			_bed_outliers = BEDTOOLS_SUBTRACT.out.bed
 				.collect(flat:false)
 				.filter{f->f.size()>0}
 				.view()

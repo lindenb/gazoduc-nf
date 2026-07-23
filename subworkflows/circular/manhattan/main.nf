@@ -41,7 +41,6 @@ take:
     beds //meta,bed
 main:
     versions = channel.empty()
-    multiqc  = channel.empty()
     
     FAI_TO_SVG(metadata,fai,dict)
     versions = versions.mix(FAI_TO_SVG.out.versions)
@@ -75,7 +74,7 @@ main:
 
 emit:
     versions
-    multiqc
+    multiqc  = channel.empty()
     svg = BUILD_SVG.out.svg
 }
 

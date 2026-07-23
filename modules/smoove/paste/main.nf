@@ -21,6 +21,25 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
+/*
+ smoove paste -h
+[smoove] 2026/07/23 15:17:11 starting with version 0.2.8
+square VCF files from different samples with the same number of records
+Usage: smoove --name NAME [--outdir OUTDIR] VCFS [VCFS ...]
+
+Positional arguments:
+  VCFS                   path to vcfs.
+
+Options:
+  --name NAME, -n NAME   project name used in output files.
+  --outdir OUTDIR, -o OUTDIR
+                         output directory. [default: ./]
+  --help, -h             display this help and exit
+
+
+*/
+
+
 process SMOOVE_PASTE {
 tag "${meta.id}"
 label "process_short"

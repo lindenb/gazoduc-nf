@@ -35,7 +35,6 @@ include {BATIK_DOWNLOAD              } from '../../modules/batik/download'
 include {BATIK_RASTERIZE             } from '../../modules/batik/rasterize'
 include {GHOSTSCRIPT_MERGE           } from '../../modules/gs/merge'
 include {PREPARE_REFERENCE           } from '../../subworkflows/samtools/prepare.ref'
-runOnComplete(workflow)
 
 workflow {
 	version_ch = channel.empty()
@@ -64,22 +63,22 @@ workflow {
 	ENCODE_METADATA(hash_ref)
 	version_ch = version_ch.mix(ENCODE_METADATA.out.versions)
 
-	ch1 = ENCODE_METADATA.out.tsv.map{it[1]}.splitCsv(header:true,sep:'\t')
-		.filter{it.File_format.equals("bam")}
-		.filter{it.Output_type.equals("alignments")}
-		.filter{it.File_assembly.equals("GRCh38")}
-		.filter{!it.File_accession.isEmpty()}
-		.filter{!it.File_download_URL.isEmpty()}
-		.map{[[id:it.File_accession],it.File_download_URL]}
-		.filter{!it[1].matches("ENCFF402BMB|ENCFF337XBW|ENCFF008ILD|ENCFF241TBK|ENCFF722YLK|ENCFF818YGY|ENCFF849EUO|ENCFF979GXG") }//broken bam
+	ch1 = ENCODE_METADATA.out.tsv.map{t->t[1]}.splitCsv(header:true,sep:'\t')
+		.filter{t->t.File_format.equals("bam")}
+		.filter{t->t.Output_type.equals("alignments")}
+		.filter{t->t.File_assembly.equals("GRCh38")}
+		.filter{t->!t.File_accession.isEmpty()}
+		.filter{t->!t.File_download_URL.isEmpty()}
+		.map{t->[[id:t.File_accession],t.File_download_URL]}
+		.filter{t->!t[1].matches("ENCFF402BMB|ENCFF337XBW|ENCFF008ILD|ENCFF241TBK|ENCFF722YLK|ENCFF818YGY|ENCFF849EUO|ENCFF979GXG") }//broken bam
 	
 	
 	ch2 = channel.fromPath(params.bed).splitCsv(header: false,sep:'\t',strip:true)
-			.map{[
-				contig:it[0],
-				start:(it[1] as int) +1,
-				end: it[2] as int,
-				title: it.size() > 3 ? it[3] : "${it[0]}:${(it[1] as int)+1}-${it[2]}"
+			.map{t->[
+				contig:t[0],
+				start:(t[1] as int) +1,
+				end: t[2] as int,
+				title: t.size() > 3 ? t[3] : "${t[0]}:${(t[1] as int)+1}-${t[2]}"
 				]}
 	
 	FETCH_GENES( gtf, ch2 )
@@ -87,20 +86,20 @@ workflow {
 
 	JVARKIT_BAM_WITHOUT_BAI(
 		PREPARE_REFERENCE.out.dict.first(),
-		ch1.combine(ch2).map{
+		ch1.combine(ch2).map{t->
 		[
-		it[0].plus(it[2]),
-		it[1]
+		t[0].plus(t[2]),
+		t[1]
 		]})
 	version_ch = version_ch.mix(JVARKIT_BAM_WITHOUT_BAI.out.versions)
 
 
 	tosvg_ch = JVARKIT_BAM_WITHOUT_BAI.out.bam
 		.combine(FETCH_GENES.out.gtf)
-		.filter{it[0].contig.equals(it[3].contig)}
-		.filter{(it[0].start as int)===(it[3].start as int)}
-		.filter{(it[0].end as int)===(it[3].end as int)}
-		.map{[it[0],it[1],it[2],it[4],it[5]]}
+		.filter{t->t[0].contig == t[3].contig }
+		.filter{t->(t[0].start as int)==(t[3].start as int)}
+		.filter{t->(t[0].end as int)==(t[3].end as int)}
+		.map{t->[t[0], t[1], t[2], t[4], t[5]]}
 		
 	
 	PLOT_SVG(tosvg_ch)
@@ -111,11 +110,11 @@ workflow {
 	BATIK_RASTERIZE(
 		BATIK_DOWNLOAD.out.rasterizer,
 		PLOT_SVG.out.svg
-		.map{[it[0],(it[1] instanceof List?it[1]:[it[1]])]}
-			.flatMap{
+		.map{t->[t[0],((t[1] instanceof List)?t[1]:[t[1]])]}
+			.flatMap{t->
 				def L=[];
-				for(int i=0;i< it[1].size();i++) {
-					L.add([it[0],it[1][i]]);
+				(0..<t[1].size()).each{i->
+					L.add([t[0],t[1][i]]);
 					}
 				return L;
 				}
@@ -123,17 +122,17 @@ workflow {
 
 
 	GHOSTSCRIPT_MERGE(BATIK_RASTERIZE.out.output
-		.map{[[id:it[0].contig+"_"+it[0].start+"_"+it[0].end],it[1]]}
+		.map{t->[[id:t[0].contig+"_"+t[0].start+"_"+t[0].end],t[1]]}
 		.groupTuple()
 	)
 	
 
-	ch1 = JVARKIT_BAM_WITHOUT_BAI.out.bam.map{[
-			[id:it[0].id],
-			[it[1],it[2]]//bam,bai
+	ch1 = JVARKIT_BAM_WITHOUT_BAI.out.bam.map{t->[
+			[id:t[0].id],
+			[t[1],t[2]]//bam,bai
 			]}
 			.groupTuple()
-			.map{[it[0],it[1].flatten()]}
+			.map{t->[t[0],t[1].flatten()]}
 			.branch{v->
 				need_merge: v[1].size()>2//more than one bam and one bai
 				other: true
@@ -144,7 +143,7 @@ workflow {
 	ch1.need_merge.map{throw new IllegalStateException("TODO need to merge");}
 	
 	all_bams = ch1.other
-		.map{[it[0],it[1][0],it[1][1]]}
+		.map{t->[t[0],t[1][0],t[1][1]]}
 	
 	GET_EXONS(gtf,bed)
 	version_ch = version_ch.mix(GET_EXONS.out.versions)
@@ -164,12 +163,12 @@ workflow {
 	// group BAMs in 255 pools using md5sum.subtr(0,2)
 
 	pools_ch = all_bams
-		.map{[[id:it[0].id.md5().substring(0,2)],[it[1],it[2]]]}
+		.map{t->[[id:t[0].id.md5().substring(0,2)],[t[1],t[2]]]}
 		.groupTuple()
-		.map{[it[0],it[1].flatten()]}
+		.map{t->[t[0],t[1].flatten()]}
 	
 	SCAN_FOR_SPLICE_EVENTS(pools_ch)
-	CAT_SPLICE_EVENTS(SCAN_FOR_SPLICE_EVENTS.out.bed.map{[[id:"junctions"],it[1]]}.groupTuple())
+	CAT_SPLICE_EVENTS(SCAN_FOR_SPLICE_EVENTS.out.bed.map{t->[[id:"junctions"],t[1]]}.groupTuple())
 
 
 	if(params.cryptic_tsv!=null) {
@@ -177,16 +176,16 @@ workflow {
 			[[id:"cryptic"],file(params.cryptic_tsv)],
 			pools_ch
 			)
-		CAT_CRYPTIC(SCAN_FOR_CRYPTIC.out.tsv.map{[[id:"cryptic"],it[1]]}.groupTuple())
+		CAT_CRYPTIC(SCAN_FOR_CRYPTIC.out.tsv.map{t->[[id:"cryptic"],t[1]]}.groupTuple())
 	}
 	
 
- 	COMPILE_VERSIONS(version_ch.collect().map{it.sort()})
-    multiqc = multiqc.mix(COMPILE_VERSIONS.out.multiqc.map{[[id:"versions"],it]})
-    // in case of problem multiqc_ch.filter{!(it instanceof List) || it.size()!=2}.view{"### FIX ME ${it} MULTIQC"}
+ 	COMPILE_VERSIONS(version_ch.collect().map{t->t.sort()})
+    multiqc = multiqc.mix(COMPILE_VERSIONS.out.multiqc.map{t->[[id:"versions"],t]})
+    // in case of problem multiqc_ch.filter{t->!(it instanceof List) || t.size()!=2}.view{t->"### FIX ME ${t} MULTIQC"}
     MULTIQC(
 	[[id:"no_mqc_config"],[]],
-	multiqc.map{it[1]}.collect().map{[[id:"sashimi.encode"],it]}
+	multiqc.map{t->t[1]}.collect().map{t->[[id:"sashimi.encode"],t]}
 	)
 
 	/*	
@@ -202,6 +201,7 @@ workflow {
 		version_ch = MERGE_VERSION(meta, "encodeRNA", "sashimi plot encode RNA", version_ch.collect())
 	*/
 
+	runOnComplete(workflow)
 	}
 
 process ENCODE_METADATA {
@@ -453,7 +453,8 @@ touch versions.yml "${prefix}.bed"
 """
 }
 
-process CAT_CRYPTIC {tag "${meta.id?:""}"
+process CAT_CRYPTIC {
+tag "${meta.id}"
 label "process_single"
 conda "${moduleDir}/../../conda/bioinfo.01.yml"
 afterScript "rm -rf TMP"
@@ -495,7 +496,7 @@ output:
 	tuple val(meta),path("*.svg.gz", arity: '0..*'),optional:true,emit:svg
 	path("versions.yml"),emit:versions
 script:
-	def prefix = task.ext.prefix?:"${meta.id}";
+	def _prefix = task.ext.prefix?:"${meta.id}";
 """
 mkdir -p TMP/OUT
 
