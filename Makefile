@@ -13,7 +13,6 @@ lint:
 		modules \
 		$(addprefix workflows/,sv.genotyping delly2 manta regenie ultrarares annotation/svannot annotation/fastannot graphtyper knowledge.base  somalier/somalier.bams wgselect pihat igvreports2 dragen.directory plotcoverage truvari vcfmerge wgsim liftovervcf expansionhunter.denovo expansionhunter indexcov sashimi.encode smoove unmapped bwa)
 
-
 schema: src/xsl/metadata2json.xslt
 	find ./workflows -type f -name "nextflow_schema.xml" |\
 		while read F ; do xsltproc --xinclude src/xsl/metadata2json.xslt "$${F}"  | python3 -m json.tool > "$${F%.xml}.json" ; done
