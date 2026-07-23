@@ -44,16 +44,18 @@ script:
 	def jvarkit = task.ext.jvarkit?:"java  ${jvm} -jar ${jvarkitJar()}"
     def prefix = task.ext.prefix?:"${meta.id}"
 	def args1 = task.ext.args1?:""
+	def without_mask_score = (task.ext.without_mask_score as boolean)
+	def reserve = task.ext.reserve?:20
 """
 set -o pipefail
 mkdir -p TMP
 mkdir -p OUT/
 
-${tsv.name.endsWith(".gz")?"gunzip -c":"cat"} "${tsv}" |\\
+${tsv.name.endsWith(".gz")?"gunzip -c":"cat"} "${tsv}"  ${without_mask_score ? "| awk -F '\t' '{OFS=\"\t\";\$6=1.0;print;}' ":""} |\\
 ${jvarkit} regeniemakeannot \\
 		-m "${annotations}" \\
 		--prefix "${prefix}." \\
-		--reserve 20 \\
+		--reserve ${reserve}\\
 		-o \${PWD}/OUT \\
 		${args1} \\
 		--gzip \\

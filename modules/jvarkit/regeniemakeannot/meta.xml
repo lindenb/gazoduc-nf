@@ -5,4 +5,8 @@
 </input>
 <output>
 </output>
+<tools>
+	<tool name="awk"/>
+	<tool name="jvarkit"/>
+</tools>
 </process>

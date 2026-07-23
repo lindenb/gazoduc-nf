@@ -65,6 +65,14 @@
 <xsl:text>
 </xsl:text>
 
+<xsl:if test="@description">
+<xsl:text>
+</xsl:text>
+<xsl:value-of select="@description"/>
+<xsl:text>
+</xsl:text>
+</xsl:if>
+
 <xsl:if test="mermaid">
 
 <xsl:text>

@@ -51,6 +51,7 @@ include { JVARKIT_VCFSTATS                                        } from '../../
 include { BCFTOOLS_CONTRAST                                       } from '../../modules/bcftools/contrast'
 include { BCFTOOLS_QUERY as EXTRACT_TO_QQMAN                      } from '../../modules/bcftools/query'
 include { BCFTOOLS_QUERY as BCFTOOLS_GET_METHOD                   } from '../../modules/bcftools/query'
+include { VCF_TO_BED                                              } from '../../modules/bcftools/vcf2bed'
 include { QQMAN                                                   } from '../../modules/qqman'
 include { SPLIT_BED_PER_CHROMOSOME as SPLIT_BED_PER_CHROMOSOME1   } from '../../modules/bed/splitchr'
 include { JVARKIT_VCF_TO_INTERVALS                                } from '../../modules/jvarkit/vcf2intervals'
@@ -193,21 +194,35 @@ workflow {
 	versions = versions.mix(VCF_INPUT.out.versions)
 
 
-	vcf = VCF_INPUT.out.vcf
+	vcf_ch = VCF_INPUT.out.vcf
 		.map{meta,vcf,tbi->[meta.plus(id:makeKey(vcf)),vcf,tbi]}
+
+	/** find chromosomes in bed */
+	VCF_TO_BED(vcf_ch)
+	versions = versions.mix(VCF_TO_BED.out.versions)
+	
+	/** add 'contig' in meta of vcfs */
+	vcf_contig_ch = VCF_TO_BED.out.bed
+		.splitCsv(header:false,sep:'\t') // limit to one row per bed 
+		.map{meta,row->[meta,row[0]]}//extract first column (chromosome)
+		.combine(vcf_ch)
+		.filter{meta1,_contig,meta2,_vcf,_tbi->meta1.id==meta2.id}
+		.map{_meta1,chrom,meta2,vcf,tbi->[meta2.plus(contig:chrom,id:"${meta2.id}.${chrom}"),vcf,tbi]}
+
 
 	/** split each chromosome for each bed */
 	SPLIT_BED_PER_CHROMOSOME1(bed_input_ch)
 	versions = versions.mix(SPLIT_BED_PER_CHROMOSOME1.out.versions)
 
-	/* join each bed to the original vcf */
+	/* join each bed to the original vcf, group by contig */
 	dispatch1_ch = SPLIT_BED_PER_CHROMOSOME1.out.beds
 		.flatMap{row->flatMapByIndex(row,1)}
 		.map{meta,bed->[meta.plus([id:makeKey(bed)]),bed]}
 		.map{meta,bed->[meta,bed,bed]} //duplicated bed to save chromosome in splitCsv
 		.splitCsv(header:false,sep:'\t',limit:1) // limit to one row per bed 
 		.map{meta,bed_line,bed->[meta.plus([contig:bed_line[0]]),bed]}
-		.combine(vcf)
+		.combine(vcf_contig_ch)
+		.filter{meta1,_bedfile,meta2,_vcffile,_tbi->meta1.contig == meta2.contig}
 		.multiMap{meta1,bedfile,meta,vcffile,tbi->
 			bed: [meta1,bedfile]
 			vcf: [meta.plus([contig:meta1.contig]),vcffile,tbi]
@@ -241,7 +256,7 @@ workflow {
 
 	/* join chunck of bed to it's original vcf */
 	vcfs = bed_input_ch
-		.combine(vcf)
+		.combine(vcf_contig_ch)
 		.filter{meta1,_bed,meta2,_vcf,_tbi->meta1.id==meta2.id}
 		.map{meta1,bed,meta,vcffile,tbi->[meta.plus(contig:meta1.contig,id:makeKey([vcffile,bed])),vcffile,tbi,bed]}
 	

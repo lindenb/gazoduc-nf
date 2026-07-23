@@ -11,7 +11,8 @@ test:
 lint:
 	nextflow lint workflows/delly2/ workflows/manta workflows/regenie workflows/ultrarares workflows/annotation/fastannot workflows/annotation/svannot \
 		workflows/somalier/somalier.bams workflows/wgselect  workflows/pihat/ workflows/igvreports2/ workflows/graphtyper workflows/knowledge.base/ \
-		$(addprefix workflows/, dragen.directory plotcoverage truvari vcfmerge wgsim liftovervcf )
+		modules \
+		$(addprefix workflows/, dragen.directory plotcoverage truvari vcfmerge wgsim liftovervcf expansionhunter.denovo expansionhunter indexcov sashimi.encode)
 
 
 schema: src/xsl/metadata2json.xslt

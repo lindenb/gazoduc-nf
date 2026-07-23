@@ -1,14 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<schema name="wgselect"  xmlns:xi="http://www.w3.org/2001/XInclude">
-<description>Filter VCF file for common, low qualoty variants</description>
+<schema name="wgselect" 
+    description="Filter VCF file for common, low quality variants"
+ xmlns:xi="http://www.w3.org/2001/XInclude">
+<description>
+</description>
 
 <params>
     <section name="input/output">
-        <xi:include href="../../src/xml/metadata.xml" xpointer="xpointer(/metadata/param[@id='fasta'])"/>
-        <xi:include href="../../src/xml/metadata.xml" xpointer="xpointer(/metadata/param[@id='prefix'])"/>
-        <xi:include href="../../src/xml/metadata.xml" xpointer="xpointer(/metadata/param[@id='help'])"/>
-        <xi:include href="../../src/xml/metadata.xml" xpointer="xpointer(/metadata/param[@id='outdir'])"/>
-        <xi:include href="../../src/xml/metadata.xml" xpointer="xpointer(/metadata/param[@id='vcf1'])"/>
+        <param name="fasta" type="path" required="true">
+            <description>fasta reference genome</description>
+        </param>
+        <param name="prefix" type="string">
+            <description>output file prefix</description>
+        </param>
+        <param name="outdir" type="path">
+            <description>output directory</description>
+        </param>
+          <param name="vcf" type="path">
+            <description>path to the rawk vcf file. Must be tabix indexed. If the path ends with '.list' it is considered as a list of paths (one vcf path per chromosome)</description>
+        </param>
     </section>
     <section name="Filtering">
         <param name="with_alphamissense">
@@ -26,7 +36,7 @@
         <xi:include href="../../src/xml/metadata.xml" xpointer="xpointer(/metadata/param[@id='soacn1'])"/> 
 
         <param name="n_variants">
-            <description>number of variant to process for each call of WGSELECT.</description>
+            <description>number of variants to process for each call of WGSELECT.</description>
             <type>int</type>
             <default>100000</default>
         </param>
@@ -38,7 +48,7 @@
         </param>
         
          <param name="soacn">
-            <description>if not blank, use jvarkit/filterso to filter the variant with those sequence ontology terms</description>
+            <description>if not blank, use jvarkit/filterso to filter the variant with those sequence ontology terms. Use <code>--soacn="" </code> to disable consequence filtering.</description>
             <type>string</type>
             <default>SO:0001629,SO:0001818</default>
         </param>
@@ -61,11 +71,19 @@
             <default>true</default>
         </param>
 
-          <param name="with_lcr">
+        <param name="with_lcr">
             <description>filter out variants in LOW Complexity regions </description>
             <type>boolean</type>
             <default>true</default>
         </param>
+        <param name="filterjdk_code">
+            <description>option custom script for <code>jvarkit/vcffilterjdk</code>.</description>
+            <type>boolean</type>
+            <default>true</default>
+        </param>
+
+
+        
     </section>
 </params>
 </schema>

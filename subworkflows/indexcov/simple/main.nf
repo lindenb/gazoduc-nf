@@ -64,16 +64,14 @@ workflow INDEXCOV {
 			.flatMap{t->
 				def L1=[];
 				def L2=[];
-				def L3 = t.sort({a,b->a[0].name <=> b[0].name});
-				int i=0;
-				while(i< L3.size()) {
+				def sorted = t.sort({a,b->a[0].name <=> b[0].name});
+				sorted.each{pair->
 					if(L2.size()==collate_size*2 /* because bam and bai */) {
 						L1.add(L2);
 						L2=[]
 						}
-					L2.add(L3[i][0]);//bam
-					L2.add(L3[i][1]);//bai
-					i++;
+					L2.add(pair[0]);//bam
+					L2.add(pair[1]);//bai
 					}
 				if(L2.size()>0) L1.add(L2);
 				return L1;
@@ -84,10 +82,10 @@ workflow INDEXCOV {
 	versions = versions.mix( APPLY_INDEXCOV.out.versions)
 
 	MERGE_BEDS(
-		APPLY_INDEXCOV.out.bed.
-			map{T->T[1]}.
-			collect().
-			map{t->[metadata,it.sort()]}
+		APPLY_INDEXCOV.out.bed
+			.map{T->T[1]}
+			.collect()
+			.map{t->[metadata,t.sort()]}
 		)
 	versions = versions.mix(MERGE_BEDS.out.versions)
 
@@ -112,15 +110,14 @@ workflow INDEXCOV {
 	/* plot singletons */
 	EXTRACT_SINGLETONS(
 		MERGE_BEDS.out.bed
-			.map{meta,bed,tbi->[meta,bed,bed]} //duplicate bed
+			.map{meta,bed,_tbi->[meta,bed,bed]} //duplicate bed
 			.splitCsv(header:false,sep:'\t',limit:1)
-			.flatMap{meta,header,bed->{
+			.flatMap{_meta,header,bed->{
 				def min_n_samples = 20;
 				def L=[];
 				if(header.size()-3 < min_n_samples) {
 					return L;
 					}
-				def i;
 				(3..< header.size()).each{i->
 					L.add([
 						[id:header[i],column0:i],
@@ -134,7 +131,7 @@ workflow INDEXCOV {
 
 	COLLECT_SINGLETONS(
 		fai,
-		EXTRACT_SINGLETONS.out.bed.map{meta,bed->bed}.collect().map{f->[[id:"singletons"],f.sort()]}
+		EXTRACT_SINGLETONS.out.bed.map{_meta,bed->bed}.collect().map{f->[[id:"singletons"],f.sort()]}
 		)
 	versions = versions.mix(COLLECT_SINGLETONS.out.versions)
 

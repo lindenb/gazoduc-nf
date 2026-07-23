@@ -29,11 +29,11 @@ include {JVARKIT_INDEXCOV2VCF                } from '../../modules/jvarkit/index
 
 workflow INDEXCOV {
      take:
-		meta
+		metadata
 		fasta
 		fai
 		dict
-		scatter_N_bed
+		_scatter_N_bed
 		pedigree
 		bams
      main:
@@ -41,12 +41,12 @@ workflow INDEXCOV {
 		multiqc = channel.empty()
 
 		
-		ch1 = bams.branch{
-			ok: it.size()==2
+		ch1 = bams.branch{t->
+			ok: t.size()==2
 			other: true
 			}
 
-		ch1.other.map{throw new IllegalArgumentException("INDEXCOV:expected: meta,bam,ref,fasta,fai got ${it}.")}
+		ch1.other.map{t->exit(-1, "INDEXCOV:expected: meta,bam,ref,fasta,fai got ${t}.")}
 
 
 		INDEXCOV_REBUILD_BAI(
@@ -58,30 +58,28 @@ workflow INDEXCOV {
 
 	
 		
-		if(meta.batch_size==null) {
-			log.warn("INDEXCOV: meta.batch_size undefined");
+		if(metadata.batch_size==null) {
+			log.warn("INDEXCOV: metadata.batch_size undefined");
 			}
-		def collate_size = ((meta.batch_size?:1000) as int)
+		def collate_size = ((metadata.batch_size?:1000) as int)
 
 		bams2_ch = INDEXCOV_REBUILD_BAI.out.bam
-			.map{meta,bam,bai->[bam,bai]} //bam,bai
+			.map{_meta,bam,bai->[bam,bai]} //bam,bai
 			.collect(flat:false)
-			.flatMap{
-				def L1=[];
-				def L2=[];
-				def L3 = it.sort({a,b->a[0].name.compareTo(b[0].name)});
-				int i=0;
-				while(i < L3.size()) {
-					if(L2.size()==collate_size*2 /* because bam and bai */) {
-						L1.add(L2);
-						L2=[];
-						}
-					L2.add(L3[i][0]);//bam
-					L2.add(L3[i][1]);//bai
-					i++;
-					}
-				if(L2.size()>0) L1.add(L2);
-				return L1;
+			.flatMap{pairs->
+				def sorted = pairs.sort { a, b -> a[0].name.compareTo(b[0].name) }
+			        def chunks = []
+			        def current = []
+			        sorted.each { pair ->
+			            if (current.size() == collate_size * 2) {
+			                chunks.add(current)
+			                current = []
+            				}
+			            current.add(pair[0]) // bam
+			            current.add(pair[1]) // bai
+				    }
+			        if (current.size() > 0) chunks.add(current)
+			        return chunks
 				}
 			.map{T->[[id:"batch."+T.collect{V->V.toString()}.join(" ").md5().substring(0,7)], T]}
 		
@@ -89,10 +87,10 @@ workflow INDEXCOV {
 	versions = versions.mix( APPLY_INDEXCOV.out.versions)
 
 	MERGE_BEDS(
-		APPLY_INDEXCOV.out.bed.
-			map{T->T[1]}.
-			collect().
-			map{[[id:meta.id],it]}
+		APPLY_INDEXCOV.out.bed
+			.map{T->T[1]}
+			.collect()
+			.map{t->[[id:metadata.id],t.sort()]}
 		)
 	versions = versions.mix(MERGE_BEDS.out.versions)
 
@@ -103,7 +101,7 @@ workflow INDEXCOV {
 	JVARKIT_INDEXCOV2VCF(
 		fasta,fai,dict,
 		pedigree,
-		bed_ch.map{meta,bed,tbi->[meta,bed]}
+		bed_ch.map{meta,bed,_tbi->[meta,bed]}
 		)
 	versions = versions.mix(JVARKIT_INDEXCOV2VCF.out.versions)
 
