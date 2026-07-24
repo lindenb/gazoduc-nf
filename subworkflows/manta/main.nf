@@ -41,7 +41,6 @@ take:
 	optional_bed
 main:
         versions = channel.empty()
-        multiqc = channel.empty()
 
         group_by_batch = bams.map{meta,bam,bai->
                 if(!isBlank(meta.batch)) return [meta,bam,bai];
@@ -128,5 +127,5 @@ main:
 		}
 emit:
         versions
-        multiqc
+        multiqc = channel.empty()
 }

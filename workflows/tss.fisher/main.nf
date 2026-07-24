@@ -1,28 +1,12 @@
 workflow {
-	TSS_FISHER(
-		params.fasta,
-		file(params.gtf),
-		file(params.cases),
-		file(params.controls)
-		)
-	}
+		fasta = [[id:"ref"],file("${params.fasta}")]
+		gtf = [[id:"gtf"],file("${params.gtf}")]
 
-workflow TSS_FISHER {
-	take:
-		fasta
-		gtf
-		cases
-		controls
-	main:
-
-//				filter{T->T[0].matches("(chr)?[0-9]+")}.
-
-
-		each_contig  = Channel.from(file(fasta+".fai")).
+		each_contig  = Channel.from(file("${params.fasta}.fai")).
 				splitCsv(sep:'\t',header:false).
 				filter{T->T[0].matches("(chr)?[0-9]+")}.
 				map{T->T[0]}
-		each_contig.dump()
+	
 		
 		sn_ch = SAMTOOLS_SN(channel.of(
 				[cases,"case"],
@@ -30,8 +14,14 @@ workflow TSS_FISHER {
 				))
 		
 
-		tss_bed_ch = TSS_CONTIG(gtf,each_contig)
-		xtss_bed_ch = TSS_EXTEND_CONTIG(fasta, tss_bed_ch.output)
+		TSS_CONTIG(
+			gtf,
+			each_contig
+			)
+		TSS_EXTEND_CONTIG(
+			fasta,
+			TSS_CONTIG.bed
+			)
 
 
 		ch1_ch = each_contig.combine(sn_ch.output.splitCsv(sep:'\t',header:false)).map{T->[
@@ -71,12 +61,12 @@ cat "${bams}" | samtools samples | awk '{printf("%s\t%s\t${pheno}\\n",\$1,\$2);}
 
 process TSS_CONTIG {
 tag "${contig}"
-label "medium"
+label "process_single"
 input:
-	path(gtf)
+	tupel val(meta1) ,path(gtf)
 	val(contig)
 output:
-	tuple val(contig),path("${contig}.tss.bed"),emit:output
+	tuple val(contig),path("${contig}.tss.bed"),emit:bed
 script:
 """
 ${gtf.name.endsWith(".gz")?"gunzip -c":"cat"} '${gtf}' |\
@@ -89,7 +79,7 @@ process TSS_EXTEND_CONTIG {
 tag "${contig}"
 label "medium"
 input:
-	val(fasta)
+	tuple val(meta1),val(fasta)
 	tuple val(contig),path(bed)
 output:
 	tuple val(contig),path(bed),path("${contig}.tss.extend.bed"),emit:output

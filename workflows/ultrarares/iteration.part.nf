@@ -58,7 +58,6 @@ take:
 	bam_files
 main:
 	versions = channel.empty()
-	multiqc = channel.empty()
 
 	ANY_ITER_GATK_BAM2VCF_MAKE(
 		fasta,
@@ -197,7 +196,7 @@ main:
 	}
 emit:
     versions
-	multiqc
+	multiqc = channel.empty()
 	bed = bed_out
 	vcf = BCFTOOLS_CONCAT.out.vcf
 }

@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schema name="vqsr">
 <parameters>
-    <param name="split_method" descrition="argument for jvarkit vcf2intervals">
+    <param name="split_method" description="argument for jvarkit vcf2intervals" type="string">
     </param>
-    <param name="concat_by_contigs" descrition="at the end concatenate by contigs. Otherwise, create a big vcf">
+    <param name="concat_by_contigs" type="boolean" description="at the end concatenate by contigs. Otherwise, create a big vcf">
     </param>
-
+   
+    <param name="with_stats" type="boolean">
+        <description>run basic statistics on the vcf</description>
+    </param>
+    <param name="with_multiqc" type="boolean">
+        <description>run  multiqc at the end </description>
+    </param>
 
 </parameters>
 </schema>

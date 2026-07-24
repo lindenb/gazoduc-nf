@@ -75,7 +75,7 @@ output:
 	path("versions.yml"),emit:versions
 script:
 	def sample = task.ext.id?:meta.id
-	def prefix = task.ext.prefix?:"${meta.id}-smoove.genotyped.vcf.gz"
+	def prefix = task.ext.prefix?:"${meta.id}-smoove.genotyped"
 	def args1 = task.ext.args1?:""
 """
 	hostname 1>&2
@@ -105,7 +105,7 @@ script:
 
 
     mv -v TMP2/${sample}-smoove.genotyped.vcf.gz ./${prefix}.vcf.gz
-	mv -v TMP2/${sample}-smoove.genotyped.vcf.gz.tbi ./${prefix}.vcf.gz
+    mv -v TMP2/${sample}-smoove.genotyped.vcf.gz.tbi ./${prefix}.vcf.gz.tbi
     
 
 cat <<- EOF > versions.yml

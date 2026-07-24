@@ -41,7 +41,6 @@ workflow TRUVARI {
         vcfs /* [meta,vcf] */
      main:
 	 	versions = channel.empty()
-		multiqc = channel.empty()
 
 
 
@@ -112,7 +111,7 @@ workflow TRUVARI {
 	emit:
 		vcf = BCFTOOLS_CONCAT.out.vcf
 		versions
-		multiqc
+		multiqc = channel.empty()
 	}
 
 

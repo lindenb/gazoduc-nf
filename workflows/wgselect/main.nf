@@ -57,7 +57,7 @@ include { SPLIT_BED_PER_CHROMOSOME as SPLIT_BED_PER_CHROMOSOME1   } from '../../
 include { JVARKIT_VCF_TO_INTERVALS                                } from '../../modules/jvarkit/vcf2intervals'
 include { LINUX_SPLIT as LINUX_SPLIT_FOR_BED                      } from '../../modules/utils/linuxsplit'
 include { LCR_DOWNLOAD                                            } from '../../modules/lcr/download'
-
+include { PANMASK_DOWNLOAD                                        } from '../../modules/panmask/download'
 workflow {
 	
 	if( params.help ) {
@@ -139,7 +139,7 @@ workflow {
 	bed_input_ch = bed_input0_ch
 	
 	black_list_bed_ch = [[id:"noblacklist"],[]]
-	if(parseBoolean(params.with_encode_blacklist) || parseBoolean(params.with_lcr)) {
+	if(parseBoolean(params.with_encode_blacklist) || parseBoolean(params.with_lcr) || parseBoolean(params.with_panmask)) {
 		concat_exclude_bed_ch = channel.empty()
 
 		if(parseBoolean(params.with_encode_blacklist)) {
@@ -164,6 +164,17 @@ workflow {
 			concat_exclude_bed_ch =concat_exclude_bed_ch.mix(LCR_DOWNLOAD.out.tabix.map{meta,bed,_tbi->[meta,bed]})
 			}
 		
+		if(parseBoolean(params.with_panmask)) {
+			/***************************************************
+			*
+			* Download PANMASK: Panmask provides a list of hard regions for short-read variant calling against the human genome GRCh38
+			*
+			*/
+			PANMASK_DOWNLOAD(PREPARE_ONE_REFERENCE.out.fai)
+			versions = versions.mix(PANMASK_DOWNLOAD.out.versions)
+			concat_exclude_bed_ch =concat_exclude_bed_ch.mix(PANMASK_DOWNLOAD.out.tabix.map{meta,bed,_tbi->[meta,bed]})
+			}
+
 		/** concatenate LCR and Encode blacklist */
 		BEDTOOLS_CONCAT(
 			concat_exclude_bed_ch
@@ -437,22 +448,23 @@ workflow {
 		multiqc = multiqc.mix(JVARKIT_VCFSTATS.out.json.flatMap{_meta,json->json}.map{json->[[id:"${json.name}"],json]})
 		}
 	
-	MQC1(
-		[[id:"no_mqc_config"],[]],
-		multiqc.map{_meta,f->f}.collect().map{files->[metadata,files.sort()]}
-		)
-	
-	JVARKIT_MULTIQCPOSTPROC(
-		MAKE_PEDIGREE.out.sample2pop,
-		[[id:"nocustom"],[]],
-		MQC1.out.datadir
-		)
-	
-	MQC2(
-		[[id:"no_mqc_config"],[]],
-		JVARKIT_MULTIQCPOSTPROC.out.json.map{_meta,f->f}.collect().map{files->[metadata.plus(id:"perpop"),files.sort()]}
-		)
-	
+	if(parseBoolean(params.with_multiqc)) {
+		MQC1(
+			[[id:"no_mqc_config"],[]],
+			multiqc.map{_meta,f->f}.collect().map{files->[metadata,files.sort()]}
+			)
+		
+		JVARKIT_MULTIQCPOSTPROC(
+			MAKE_PEDIGREE.out.sample2pop,
+			[[id:"nocustom"],[]],
+			MQC1.out.datadir
+			)
+		
+		MQC2(
+			[[id:"no_mqc_config"],[]],
+			JVARKIT_MULTIQCPOSTPROC.out.json.map{_meta,f->f}.collect().map{files->[metadata.plus(id:"perpop"),files.sort()]}
+			)
+		}
 	runOnComplete(workflow)
 	}
 	

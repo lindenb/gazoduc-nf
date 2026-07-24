@@ -42,7 +42,6 @@ workflow INDEXCOV {
 
      main:
         versions = channel.empty()
-		multiqc = channel.empty()
 
 		ch1 = bams.branch{t->
 			rebuild: t.size()==2 || t[1].name.endsWith(".cram") || (t[0].force_rebuild && t[0].force_rebuild==true)
@@ -167,7 +166,7 @@ workflow INDEXCOV {
 		zip = APPLY_INDEXCOV.out.zip
 		vcf  = JVARKIT_INDEXCOV2VCF.out.vcf
 		versions
-		multiqc
+		multiqc = channel.empty()
 	}
 
 process EXTRACT_SINGLETONS {

@@ -24,6 +24,7 @@ SOFTWARE.
 */
 include {BCFTOOLS_STATS   } from '../../modules/bcftools/stats'
 include {parseBoolean     } from '../../modules/utils/functions'
+include {jvarkitJar       } from '../../modules/utils/functions'
 
 workflow VCF_STATS {
 take:
@@ -248,7 +249,7 @@ bcftools concat \\
     --file-list TMP/jeter.list \\
     -O v |\\
     bcftools view -O v -G |\\
-    jvarkit -Djava.io.tmpdir=TMP bioalcidaejdk -F VCF -f TMP/jeter.code > TMP/jeter.tsv
+    java -Djava.io.tmpdir=TMP bioalcidaejdk -jar ${jvarkitJar()} -F VCF -f TMP/jeter.code > TMP/jeter.tsv
 
 
 # just print if there is any DENOVO
@@ -325,7 +326,7 @@ bcftools concat \\
     ${optional_bed?"-a --regions-file \"${optional_bed}\"":""} \\
     --file-list TMP/jeter.list \\
     -Ov |\\
-    jvarkit -Djava.io.tmpdir=TMP bioalcidaejdk -F VCF -f TMP/jeter.code > TMP/jeter.tsv
+    java -Djava.io.tmpdir=TMP -jar ${jvarkitJar()} bioalcidaejdk -F VCF -f TMP/jeter.code > TMP/jeter.tsv
 
 
 
@@ -405,7 +406,7 @@ bcftools concat \\
     ${optional_bed?"-a --regions-file \"${optional_bed}\"":""} \\
     --file-list TMP/jeter.list \\
     -Ov |\\
-    jvarkit -Djava.io.tmpdir=TMP bioalcidaejdk -F VCF -f TMP/jeter.code > TMP/jeter.tsv
+    java -Djava.io.tmpdir=TMP -jar ${jvarkitJar()} bioalcidaejdk -F VCF -f TMP/jeter.code > TMP/jeter.tsv
 
 
 if test -s TMP/jeter.tsv
@@ -483,7 +484,7 @@ bcftools concat -O u \\
     ${optional_bed?"-a --regions-file \"${optional_bed}\"":""} \\
     --file-list TMP/jeter.list |\\
     bcftools view -O v -G |\\
-    jvarkit -Djava.io.tmpdir=TMP bioalcidaejdk -F VCF -f TMP/jeter.code > TMP/jeter.tsv
+    java -Djava.io.tmpdir=TMP -jar ${jvarkitJar()} bioalcidaejdk -F VCF -f TMP/jeter.code > TMP/jeter.tsv
 
 
 if test -s TMP/jeter.tsv
@@ -564,7 +565,7 @@ bcftools concat \\
     ${optional_bed?"-a --regions-file \"${optional_bed}\"":""} \\
     --file-list TMP/jeter.list \\
     -Ov |\\
-    jvarkit -Djava.io.tmpdir=TMP bioalcidaejdk -F VCF -f TMP/jeter.code |\\
+    java -Djava.io.tmpdir=TMP -jar ${jvarkitJar()} bioalcidaejdk -F VCF -f TMP/jeter.code |\\
     sed 's/\\[-Inf/[0/' > TMP/jeter.tsv
 
 
@@ -638,7 +639,7 @@ bcftools concat \\
     ${optional_bed?"-a --regions-file \"${optional_bed}\"":""} \\
     --file-list TMP/jeter.list \\
     -Ov |\\
-    jvarkit -Djava.io.tmpdir=TMP bioalcidaejdk -F VCF -f TMP/jeter.code > TMP/jeter.tsv
+    java -Djava.io.tmpdir=TMP -jar ${jvarkitJar()} bioalcidaejdk -F VCF -f TMP/jeter.code > TMP/jeter.tsv
 
 if test -s TMP/jeter.tsv
 then
@@ -701,7 +702,7 @@ bcftools concat \\
     ${optional_bed?"-a --regions-file \"${optional_bed}\"":""} \\
     --file-list TMP/jeter.list \\
     -Ov |\\
-    jvarkit -Djava.io.tmpdir=TMP bioalcidaejdk -F VCF -f TMP/jeter.code |\\
+    java -Djava.io.tmpdir=TMP -jar ${jvarkitJar()} bioalcidaejdk -F VCF -f TMP/jeter.code |\\
     sed 's/\\[-Inf/[-/' > TMP/jeter.tsv
 
 if test -s TMP/jeter.tsv
@@ -776,7 +777,7 @@ bcftools concat \\
     ${optional_bed?"-a --regions-file \"${optional_bed}\"":""} \\
     --file-list TMP/jeter.list \\
     -Ov |\\
-    jvarkit -Djava.io.tmpdir=TMP bioalcidaejdk -F VCF -f TMP/jeter.code |\\
+    java -Djava.io.tmpdir=TMP -jar ${jvarkitJar()}  bioalcidaejdk -F VCF -f TMP/jeter.code |\\
     sed 's/\\[-Inf/[0/' > TMP/jeter.tsv
 
 
@@ -838,7 +839,7 @@ bcftools concat \\
     ${optional_bed?"-a --regions-file \"${optional_bed}\"":""} \\
     --file-list TMP/jeter.list \\
     -Ov |\\
-    jvarkit -Djava.io.tmpdir=TMP bioalcidaejdk -F VCF -f TMP/jeter.code |\\
+    java -Djava.io.tmpdir=TMP -jar ${jvarkitJar()} bioalcidaejdk -F VCF -f TMP/jeter.code |\\
     sed 's/\\[-Inf/[0/' > TMP/jeter.tsv
 
 if test -s TMP/jeter.tsv

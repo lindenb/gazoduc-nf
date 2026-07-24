@@ -19,6 +19,19 @@
           <param name="vcf" type="path">
             <description>path to the rawk vcf file. Must be tabix indexed. If the path ends with '.list' it is considered as a list of paths (one vcf path per chromosome)</description>
         </param>
+
+         <param name="with_stats">
+            <description>if true, compute statistics about the VCF</description>
+            <type>boolean</type>
+            <default>false</default>
+        </param>
+
+         <param name="group_by_contig">
+            <description>Group output per contig</description>
+            <type>boolean</type>
+            <default>false</default>
+        </param>
+        
     </section>
     <section name="Filtering">
         <param name="with_alphamissense">
@@ -41,11 +54,7 @@
             <default>100000</default>
         </param>
 
-         <param name="group_by_contig">
-            <description>Group output per contig</description>
-            <type>boolean</type>
-            <default>false</default>
-        </param>
+        
         
          <param name="soacn">
             <description>if not blank, use jvarkit/filterso to filter the variant with those sequence ontology terms. Use <code>--soacn="" </code> to disable consequence filtering.</description>
@@ -53,12 +62,7 @@
             <default>SO:0001629,SO:0001818</default>
         </param>
 
-        <param name="with_stats">
-            <description>if true, compute statistics about the VCF</description>
-            <type>boolean</type>
-            <default>false</default>
-        </param>
-
+       
         <param name="filter1">
             <description>extra arguments in bcftools when getting the variants in the region</description>
             <type>string</type>
@@ -76,14 +80,26 @@
             <type>boolean</type>
             <default>true</default>
         </param>
+
+        <param name="with_panmask" type="boolean">
+            <description>filter out variants in Panmask. Panmask provides a list of hard regions for short-read variant calling against the human genome GRCh38</description>
+        </param>
+
         <param name="filterjdk_code">
             <description>option custom script for <code>jvarkit/vcffilterjdk</code>.</description>
-            <type>boolean</type>
-            <default>true</default>
+            <type>path</type>
+        </param>
+
+    <param name="with_contrast" type="boolean">
+            <description>flatten the vcf, run bcftools contrast and qqplot+manhattan</description>
+        </param>
+            
+
+         <param name="with_multiqc" type="boolean">
+            <description>fat the end, run multiqc</description>
         </param>
 
 
-        
     </section>
 </params>
 </schema>

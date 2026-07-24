@@ -24,7 +24,6 @@ SOFTWARE.
 */
 include { isBlank       } from '../../modules/utils/functions.nf'
 include { verify        } from '../../modules/utils/functions.nf'
-include { parseBoolean  } from '../../modules/utils/functions.nf'
 include { jvarkitJar    } from '../../modules/utils/functions.nf'
 
 process WGSELECT {
@@ -61,10 +60,10 @@ script:
 	def gnomadAF = ((task.ext.gnomadAF?:0.01) as double)
 	def soacn = (task.ext.soacn?: "") // please setup in config like SO:0001629,SO:0001818
 	def exclude_soacn = task.ext.exclude_soacn?:""
-	def inverse_so = parseBoolean(task.ext.inverse_so?:false)
+	def inverse_so = (task.ext.inverse_so as boolean)
 	def f_missing = (task.ext.f_missing?:0.01) as double
 	
-	def with_homvar = (task.ext.with_homvar?:true) as boolean
+	def with_homvar = (task.ext.with_homvar as boolean)
 	def max_maf = ((task.ext.max_maf?:0.1) as double)
 	def fisherh = ((task.ext.fisherh?:0.05) as double)
 	def minDP= ((task.ext.minDP?:20) as int)
@@ -76,22 +75,21 @@ script:
 	def cadd_phred = ((task.ext.cadd_phred?:-1.0) as double)
 	// filters like --apply-filters 'PASS,.'
 	def args1 = task.ext.args1?:""
-	def with_count = parseBoolean(task.ext.with_count?:false)
-	def with_contrast  = parseBoolean(task.ext.with_contrast?:true)
+	def with_count = (task.ext.with_count as boolean)
+	def with_contrast  = (task.ext.with_contrast as boolean)
 	def jvm = task.ext.jvm?:" -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
 	def prefix = task.ext.prefix?:"${meta.id}${bed?".${bed.name}":""}.wgselect"
-	def with_gnomad_filtered_out = parseBoolean(task.ext.with_gnomad_filtered_out?:true)
-	def rename_contigs = parseBoolean(task.ext.rename_contigs?:false)
+	def with_gnomad_filtered_out =(task.ext.with_gnomad_filtered_out as boolean)
+	def rename_contigs =  (task.ext.rename_contigs as boolean)
 	def jvarkit = "java ${jvm} -jar ${jvarkitJar()}"
 	def id_format = task.ext.id_format?:"+'%VKX'"
-	def with_setid = parseBoolean(task.ext.with_setid?:!isBlank(id_format))
 	def filterjdk_args = task.ext.filterjdk_args?:""
-	def with_norm =  parseBoolean(task.ext.with_norm?:true)
+	def with_norm =  (task.ext.with_norm as boolean)
 	/** alpha missense */
 	def alphamissense_treshold = ((task.ext.alphamissense_treshold?:-1) as double)
-	def with_alphamissense = parseBoolean(task.ext.with_alphamissense?:true)
+	def with_alphamissense = (task.ext.with_alphamissense as boolean)
 	def phyloP_treshold = ((task.ext.phyloP_treshold?:-1) as double)
-	def with_phyloPBigWig = parseBoolean(task.ext.with_phyloPBigWig?:true)
+	def with_phyloPBigWig = (task.ext.with_phyloPBigWig as boolean)
 	def args_vcfgnomad = task.ext.args_vcfgnomad?:""
 """
 hostname 1>&2
@@ -101,7 +99,8 @@ touch TMP/variant_list.txt
 
 
 	function countIt {
-		if ${with_count} ; then
+		if ${with_count}
+		then
 			echo -n "\$1\t" >> TMP/variant_list.txt
 			bcftools query -f '%CHROM:%POS:%REF:%ALT\\n' "\$2" | sed 's/^chr//' | LC_ALL=C sort -S ${task.memory.kilo} -T . | uniq  > TMP/tmp.A.txt
 			bcftools query -f '%CHROM:%POS:%REF:%ALT\\n' "\$3" | sed 's/^chr//' | LC_ALL=C sort -S ${task.memory.kilo} -T . | uniq  > TMP/tmp.B.txt
@@ -161,7 +160,8 @@ touch TMP/variant_list.txt
 	fi
 
 	# prevent empty blacklisted file
-	if [ ! -s TMP/jeter.blacklisted.bed ] ; then
+	if [ ! -s TMP/jeter.blacklisted.bed ]
+	then
 		tail -1 "${fai}" | awk '{printf("%s\t0\t1\\n",\$1);}' > TMP/jeter.blacklisted.bed
 	fi
 	
@@ -170,7 +170,8 @@ touch TMP/variant_list.txt
 	bcftools view ${(bed?true:false)?"--regions-file \"${bed}\"":""} -O u -o TMP/jeter1.bcf "${vcf}"
 
 	
-	if ${with_count} ; then
+	if ${with_count}
+	then
 		bcftools query -f '.\\n' TMP/jeter1.bcf | awk 'END{printf("initial\t%d\t%d\t0\t\\n",NR,NR);}' >> TMP/variant_list.txt
 	fi
 
@@ -185,7 +186,8 @@ touch TMP/variant_list.txt
 
 
 	# gatk hard filtering #############################################################
-	if ${apply_hard_filters_arguments?true:false} ; then
+	if ${apply_hard_filters_arguments?true:false} 
+	then
 		## conflic betwen java for jvarkit and gatk "Duplicate cpuset controllers detected" on stdout
 		bcftools view -O z -o TMP/jeter1.vcf.gz TMP/jeter1.bcf
 		bcftools index -f -t TMP/jeter1.vcf.gz
@@ -229,7 +231,8 @@ touch TMP/variant_list.txt
 
 
 	# could happen that some variant are discarded here: saw some gatk4 variants where *NO* genotype was called. #############################
-	if test -s TMP/cases.txt || test -s TMP/controls.txt ; then
+	if test -s TMP/cases.txt || test -s TMP/controls.txt
+	then
 		cat TMP/cases.txt TMP/controls.txt | sort -T TMP | uniq > TMP/jeter.samples
 		bcftools view \\
 			--trim-alt-alleles \\
@@ -248,7 +251,8 @@ touch TMP/variant_list.txt
 
 	
 	## sex et homvar (1 homvar and 0 het) ################################################################
-	if ${with_homvar == true } ; then
+	if ${with_homvar == true }
+	then
 		bcftools view -O v -o TMP/jeter2.vcf TMP/jeter1.bcf
 		${jvarkit} vcfpar TMP/jeter2.vcf > TMP/jeter1.vcf
 		bcftools view -e 'INFO/SEX=0 &&  COUNT(GT="RA")==0 && COUNT(GT="AA")>0' -O u -o TMP/jeter2.bcf TMP/jeter1.vcf
@@ -293,7 +297,8 @@ touch TMP/variant_list.txt
 	## polyx ###################################################################################
 
 
-	if ${ (polyx as int) > 1 } ; then
+	if ${ (polyx as int) > 1 }
+	then
 		echo "##show me vcf" 1>&2
 		head TMP/jeter1.vcf  1>&2
 
@@ -307,7 +312,8 @@ touch TMP/variant_list.txt
 	## CADD ######################################################################################
 
 
-	if ${(cadd_tabix?true:false) && (cadd_phred as double) > 0}  ; then
+	if ${(cadd_tabix?true:false) && (cadd_phred as double) > 0}
+	then
         	${jvarkit} vcfcadd \
 			--tabix "${cadd_tabix}" TMP/jeter1.vcf > TMP/jeter2.vcf
 	      	mv TMP/jeter2.vcf TMP/jeter1.vcf
@@ -322,7 +328,8 @@ touch TMP/variant_list.txt
 
 	# test MAF
 	
-	if ${max_maf>=0} && test -s TMP/pedigree.ped ; then
+	if ${max_maf>=0} && test -s TMP/pedigree.ped 
+	then
 		${jvarkit} vcfburdenmaf \
 			--pedigree TMP/pedigree.ped --prefix "" --min-maf 0  --max-maf "${max_maf}"  TMP/jeter1.vcf   > TMP/jeter2.vcf
 		countIt "MAF" TMP/jeter1.vcf TMP/jeter2.vcf
@@ -331,7 +338,8 @@ touch TMP/variant_list.txt
 	fi
 
 	# fisher per variant
-	if ${fisherh >= 0.0} && test -s TMP/pedigree.ped ; then
+	if ${fisherh >= 0.0} && test -s TMP/pedigree.ped
+	then
 		${jvarkit} vcfburdenfisherh --filter '' \\
 			--pedigree TMP/pedigree.ped \\
 			--min-fisher "${fisherh}"  TMP/jeter1.vcf   > TMP/jeter2.vcf
@@ -371,9 +379,18 @@ __EOF__
 
 	# all genotypes with ALT must have GQ >= 'x'
 
-	if [ "${lowGQ}" -gt 0 ] ; then
+	if [ "${lowGQ}" -gt 0 ]
+	then
+
+cat << __EOF__ > TMP/jeter.code
+return variant.getGenotypes()
+	.stream()
+	.filter(g->g.hasAltAllele() && g.hasGQ())
+	.allMatch(g->g.getGQ()>=${lowGQ});
+__EOF__
+
 		## low GQ all genotypes carrying a ALT must be GQ > 'x'
-		${jvarkit} vcffilterjdk --nocode  -e 'return variant.getGenotypes().stream().filter(g->g.isCalled() && !g.isHomRef() && g.hasGQ()).allMatch(g->g.getGQ()>=${lowGQ});' TMP/jeter1.vcf > TMP/jeter2.vcf
+		${jvarkit} vcffilterjdk --nocode  -f  TMP/jeter.code  TMP/jeter1.vcf > TMP/jeter2.vcf
 		countIt "lowGQ${lowGQ}" TMP/jeter1.vcf TMP/jeter2.vcf
 		mv TMP/jeter2.vcf TMP/jeter1.vcf
 
@@ -418,7 +435,8 @@ __EOF__
 	### mapability_bigwig #####################################################################################
 
 
-	if ${mapability_bigwig?true:false} ; then
+	if ${mapability_bigwig?true:false}
+	then
 
 		# DukeMapability
 		${jvarkit} vcfbigwig -tag mapability \
@@ -455,32 +473,19 @@ __EOF__
 
 	### GNOMAD GENOME #####################################################################################
 
-	if ${gnomad?true:false} ; then
-
+	if ${gnomad?true:false}
+	then
 		test -f "${gnomad}"
 
         	# gnomad genome
         	${jvarkit} vcfgnomad \\
 			${args_vcfgnomad} \\
-			--bufferSize 1000 \\
+			${with_gnomad_filtered_out?"--skip-filtered":""} \\
+			--bufferSize 2000 \\
 			-F '${gnomadPop}' \\
-                	-g "${gnomad}" \\
+            -g "${gnomad}" \\
 			--max-af "${gnomadAF}" TMP/jeter1.vcf   > TMP/jeter2.vcf
 		mv TMP/jeter2.vcf TMP/jeter1.vcf
-
-		if ${with_gnomad_filtered_out} ; then
-
-			bcftools view --header-only TMP/jeter1.vcf |\\
-				grep "^##FILTER" |\\
-				tr "<," "\\n" |\\
-				grep '^ID=GNOMAD_' |\\
-				awk -F '=' '{printf("%s FILTER ~ \\"%s\\" ",(NR==1?"":" ||"),\$2);}' | tr '"' "'"  > TMP/gnomad.filters
-
-			bcftools view -e "`cat TMP/gnomad.filters`"  -O v -o TMP/jeter2.vcf TMP/jeter1.vcf
-			countIt "gnomadgenome.${gnomadPop}" TMP/jeter1.vcf TMP/jeter2.vcf
-
-			mv TMP/jeter2.vcf TMP/jeter1.vcf
-		fi	
 
 	fi
 
@@ -489,8 +494,8 @@ __EOF__
 
 
 
-	    if  ${snpEffDir?true:false} ; then 
-
+	    if  ${snpEffDir?true:false}
+		then 
 	   	 # snpeff
 		 snpEff ${jvm}  eff -dataDir "\${PWD}/${snpEffDir}" \\
 			-nodownload -noNextProt -noMotif -noInteraction -noLog -noStats -chr chr -i vcf -o vcf `cat ${snpeff_dbname}`  TMP/jeter1.vcf > TMP/jeter2.vcf
@@ -498,7 +503,8 @@ __EOF__
 
 	    fi
 
-	    if ${!soacn.isEmpty()} ; then
+	    if ${!soacn.isEmpty()}
+		then
 	    
 	    	# filter prediction
 		${jvarkit} vcffilterso \
@@ -513,7 +519,8 @@ __EOF__
 	    fi
 
 
-	    if ${!exclude_soacn.isEmpty()} ; then
+	    if ${!exclude_soacn.isEmpty()}
+		then
 	    
 	    	# filter prediction
 			${jvarkit} vcffilterso \
@@ -550,13 +557,13 @@ __EOF__
 
     # CONTRAST #############################################################################################
 
-	if ${with_contrast}  && test -s TMP/cases.txt && test -s TMP/controls.txt ; then
+	if ${with_contrast}  && test -s TMP/cases.txt && test -s TMP/controls.txt
+	then
 		bcftools +contrast \
 			-0 "TMP/controls.txt" \
 			-1 "TMP/cases.txt" \
 			-a PASSOC,FASSOC,NASSOC,NOVELAL,NOVELGT -O v -o TMP/jeter2.vcf TMP/jeter1.vcf
 		mv TMP/jeter2.vcf TMP/jeter1.vcf
-
 	fi	
 
 	if ${rename_contigs}
@@ -568,7 +575,8 @@ __EOF__
 	fi
 
 	## update VCF ID. Useful for plink stuff, AFTER rename contig if chromosome was renamed #########################################################
-	if ${with_setid} ; then
+	if ${!isBlank(id_format)}
+	then
 		bcftools annotate --set-id ${id_format}  -O v -o TMP/jeter2.vcf TMP/jeter1.vcf
 		mv TMP/jeter2.vcf TMP/jeter1.vcf
 	fi
@@ -594,8 +602,12 @@ fi
 
 cat << __EOF__ > versions.yml
 ${task.process}:
+	minDP : ${minDP}
+	maxDP: ${maxDP}
 	snpeffdb : \$(cat ${snpeff_dbname})
 	so-acn: ${soacn}
+    jvarkit: "\$(java -jar ${jvarkitJar()} --version)"
+	bcftools: "\$(bcftools version | awk '(NR==1) {print \$NF;}')"
 __EOF__
 """
 stub:

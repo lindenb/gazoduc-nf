@@ -23,6 +23,10 @@
 		    <param name="gff3" type="path">
                 <description>GFF3 file for annotation</description>
             </param>
+ 
+		<param name="smoove_cpus" type="int">
+                <description>number of cpus for smoove call|genotype</description>
+            </param>
 
         </section>
     </params>

@@ -36,7 +36,6 @@ workflow PLOT_COVERAGE_01 {
 		bams //[meta,bam,bai]
 	main:
 		versions = channel.empty()
-		multiqc = channel.empty()
 		EXTEND_BED(fasta,fai,dict, bed)
 		versions = versions.mix(EXTEND_BED.out.versions)
 
@@ -60,7 +59,7 @@ workflow PLOT_COVERAGE_01 {
 	emit:
 		zip =PDF_NAVIGATION.out.zip
 		versions
-		multiqc
+		multiqc = channel.empty()
 	}
 
 

@@ -41,7 +41,6 @@ workflow WALLY {
         bams // Channel[meta,bam,bai] //meta contains contig/start/end
     main:
         versions = channel.empty()
-        multiqc = channel.empty()
 
         DGV_DOWNLOAD(dict)
         versions = versions.mix(DGV_DOWNLOAD.out.versions)
@@ -96,7 +95,7 @@ workflow WALLY {
 
     emit:
         versions
-        multiqc 
+        multiqc = channel.empty()
 }
 
 

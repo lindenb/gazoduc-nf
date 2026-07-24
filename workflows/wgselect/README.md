@@ -52,7 +52,10 @@ path to the rawk vcf file. Must be tabix indexed. If the path ends with '.list' 
 | `--filter1` |  | string |  |
 | `--with_encode_blacklist` |  | boolean |  |
 | `--with_lcr` |  | boolean |  |
+| `--with_panmask` |  |  |  |
 | `--filterjdk_code` |  | boolean |  |
+| `--with_contrast` |  |  |  |
+| `--with_multiqc` |  |  |  |
 
 
 `--with_alphamissense` :  (boolean)
@@ -91,9 +94,21 @@ filter out variants in ENCODE blacklist BED
     
 filter out variants in LOW Complexity regions 
 
+`--with_panmask` :  (boolean)
+    
+filter out variants in Panmask. Panmask provides a list of hard regions for short-read variant calling against the human genome GRCh38
+
 `--filterjdk_code` :  (boolean)
     
 option custom script for `jvarkit/vcffilterjdk`.
+
+`--with_contrast` :  (boolean)
+    
+flatten the vcf, run bcftools contrast and qqplot+manhattan
+
+`--with_multiqc` :  (boolean)
+    
+fat the end, run multiqc
 
 
 
@@ -113,4 +128,4 @@ Fortunately, nextflow  some freedom to users to insert additional parameters tha
 
 If you would like to contribute to this pipeline, please submit a pull-request
 
-This documentation was generated on : 2026-07-23T13:17:33+02:00.
+This documentation was generated on : 2026-07-24T15:19:32+02:00.

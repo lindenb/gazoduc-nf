@@ -22,25 +22,24 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include {k1_signature} from '../../../modules/utils/k1.nf'
+include {jvarkitJar} from '../../../modules/utils/functions.nf'
+
 
 process PANMASK_DOWNLOAD{
-tag "${meta1.id?:fasta.name}"
+tag "${meta.id}"
 afterScript "rm -rf TMP"
 label "process_single"
 conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 input:
-    tuple val(meta1),path(fasta)
-    tuple val(meta2),path(fai)
-    tuple val(meta3),path(dict)
+    tuple val(meta),path(fai)
 output:
-	tuple val(meta1),path("*.bed.gz"), path("*.bed.gz.tbi"), path("*.header"),emit:output
+	tuple val(meta),path("*.bed.gz"), path("*.bed.gz.tbi"), emit:tabix
+	tuple val(meta),path("*.headers.txt"),emit:headers
 	path("versions.yml"),emit:versions
-	path("doc.md"),emit:doc
 script:
-	def k1 = k1_signature()
-    def base = "https://zenodo.org/records/15683328/files/"
+    def url = meta.ucsc_name=="hg38"?"https://zenodo.org/records/15683328/files/hg38.pm151a-v2.easy.bed.gz?download=1":""
 	def TAG = task.ext.tag?:"PANMASK"
+	def prefix = task.ext.prefix?:"${meta.id}.panmask"
 
 """
 hostname 1>&2
@@ -49,30 +48,15 @@ mkdir -p TMP
 export LC_ALL=C
 set -x
 
-cat << EOF | sort -T TMP -t '\t' -k1,1 > TMP/jeter1.tsv
-1:${k1.hg38}\t${base}/hg38.pm151a-v2.easy.bed.gz?download=1
-EOF
-
-awk -F '\t' '{printf("%s:%s\\n",\$1,\$2);}' '${fai}' |\\
-    sed 's/^chr//' |\\
-    sort -T TMP -t '\t' -k1,1 > TMP/jeter2.tsv
-
-join -t '\t' -1 1 -2 1 -o '1.2' TMP/jeter1.tsv TMP/jeter2.tsv |\\
-	sort | uniq > TMP/jeter.url
-
-
-
-URL=`cat TMP/jeter.url`
-
-if test -s TMP/jeter.url
+if ${!url.isEmpty()}
 then
 
 	cut -f1,2 ${fai} | sort  -T TMP -t '\t' -k1,1 -k2,2n > TMP/genome.size
 
-	wget --no-check-certificate -O - "\${URL}" |\\
+	${task.attempt>1?"wget --no-check-certificate -O -":"curl -s -L"} "${url}" |\\
 		gunzip -c |\\
 		cut -f1,2,3 |\\
-		jvarkit -XX:-UsePerfData  -Djava.io.tmpdir=TMP bedrenamechr -f "${fasta}" --column 1 --convert SKIP  |\\
+		java -XX:-UsePerfData  -Djava.io.tmpdir=TMP -jar ${jvarkitJar()} bedrenamechr -f "${fai}" --column 1 --convert SKIP  |\\
 		sort  -T TMP -t '\t' -k1,1 -k2,2n |\\
 		bedtools merge |\\
 		sort -T TMP -t '\t' -k1,1 -k2,2n |\\
@@ -80,40 +64,35 @@ then
 		awk -F '\t' '(\$1 ~ /^(chr)?[0-9XY]+\$/)' |\\
 		sort -T TMP -t '\t' -k1,1 -k2,2n |\\
 		sed 's/\$/\t1/' |\\
-		bgzip  > TMP/${TAG}.bed.gz
+		bgzip  > TMP/${prefix}.bed.gz
 
-	echo '##INFO=<ID=${TAG},Number=0,Type=Flag,Description="Panmask provides a list of hard regions for short-read variant calling against the human genome GRCh38 . See https://zenodo.org/records/15683328">' > ${TAG}.header
+	echo '##INFO=<ID=${TAG},Number=0,Type=Flag,Description="Panmask provides a list of hard regions for short-read variant calling against the human genome GRCh38 . See https://zenodo.org/records/15683328">' > ${prefix}.headers.txt
 
 
 else
-	touch TMP/${TAG}.bed
-	bgzip TMP/${TAG}.bed
+	touch TMP/${prefix}.bed
+	bgzip TMP/${prefix}.bed
 
-	echo '##INFO=<ID=${TAG},Number=0,Type=Flag,Description="Panmask was NOT available for this build">' > ${TAG}.header
+	echo '##INFO=<ID=${TAG},Number=0,Type=Flag,Description="Panmask was NOT available for this build">' > ${prefix}.headers.txt
 
 fi
 
-tabix -p bed -f TMP/${TAG}.bed.gz
+tabix -p bed -f TMP/${prefix}.bed.gz
 
-mv TMP/${TAG}.bed.gz ./
-mv TMP/${TAG}.bed.gz.tbi ./
+mv TMP/${prefix}.bed.gz ./
+mv TMP/${prefix}.bed.gz.tbi ./
 
-
-cat << 'EOF' > doc.md
-# annotations:panmask
-
-> Panmask (https://zenodo.org/records/15683328) provides a list of easy/hard regions for short-read variant calling against the 
-> human genome GRCh38. 
-
-The flag ` TAG` means that the region is hard to call.
-
-EOF
 
 
 cat << END_VERSIONS > versions.yml
 "${task.process}":
-	url: "\${URL}"
+	url: "${url}"
 END_VERSIONS
+"""
+stub:
+def prefix = task.ext.prefix?:"panmask"
+"""
+touch  ${prefix}.bed.gz ${prefix}.bed.gz.tbi  ${prefix}.headers.txt
 """
 }
 

@@ -38,7 +38,6 @@ take:
 	fasta //meta,fasta
 main:
 	versions = channel.empty()
-	multiqc = channel.empty()
 
 	fai0_ch = fasta
 		.map{meta,fa->[meta,fa,file("${fa}.fai")]}
@@ -141,7 +140,7 @@ emit:
 	versions
 	fasta
 	fai
-	multiqc
+	multiqc = channel.empty()
 	dict = dict_ch
 	bed = FAI2BED.out.bed
 	scatter_bed
