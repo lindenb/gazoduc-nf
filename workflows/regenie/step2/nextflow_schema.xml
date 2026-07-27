@@ -44,13 +44,13 @@ After regenie, the outputs are split by method.
 
 </description>
 <params>
-  
+  <section>
   <param name="fasta" type="path" required="true">
     <description>Reference genome fasta file</description>
   </param>
 
 <param name="use_aaf_file" type="boolean">
-     <description> use user's AAF file instead of regenie internal AAF</description>
+     <description> use user's AAF file instead of regenie internal AAF. See also <code>--gnomadPop</code></description>
 </param>
 
  <param name="without_mask_score" type="boolean">
@@ -134,6 +134,12 @@ upstream_gene_variant    0.1    upstream,updownstream</pre>
   </param>
 
   <param name="with_vcf_stats" type="boolean" default="false" description="run stats about the input VCF"/>
+
+  <param name="gnomadPop" type="string">
+	<description>name of the INFO/xxx field in the input VCF that will be used to extract the gnomad frequency in the VCF. Blank=use the internal MAF. Useless is <code>--use_aaf_file=false</code></description>
+  </param>
+
+</section>
 </params>
 
 

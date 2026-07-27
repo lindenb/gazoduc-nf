@@ -112,7 +112,7 @@ workflow {
             .map{_meta,bed->bed}
             .map{t->(t instanceof List)?t:[t]}
             .flatMap()
-            .map{bed->[[id:bed.baseName],bed]}
+            .map{bed->[[id:makeKey([bed])],bed]}
 
     VCF_INPUT(metadata.plus([
 		path: params.samplesheet,
@@ -144,7 +144,7 @@ workflow {
     versions = versions.mix(BCFTOOLS_MERGE.out.versions)
     vcf_ch = BCFTOOLS_MERGE.out.vcf
 
-   BCFTOOLS_CONCAT(
+    BCFTOOLS_CONCAT(
         vcf_ch.flatMap{_meta,vcf,tbi->[vcf,tbi]}
             .collect()
             .map{files->[[id:metadata.id],files.sort()]}
@@ -156,7 +156,6 @@ workflow {
 
 process PREPARE_BED {
 label "process_single"
-label "array100"
 tag "${meta.id}"
 afterScript "rm -rf TMP"
 conda   "${moduleDir}/../../conda/bioinfo.01.yml"

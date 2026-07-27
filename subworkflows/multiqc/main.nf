@@ -41,7 +41,7 @@ main:
     // in case of problem multiqc_ch.filter{!(it instanceof List) || it.size()!=2}.view{"### FIX ME ${it} MULTIQC"}
     MQC1(
 	multiqc_config,
-	multiqc_ch.map{t->t[1]}.collect().map{t->[meta,t]}
+	multiqc_ch.map{t->t[1]}.collect().map{t->[meta,t.sort()]}
 	)
 	
     JVARKIT_MULTIQCPOSTPROC(sample2collection.filter{_meta,sample2pop->(sample2pop?true:false)}, 

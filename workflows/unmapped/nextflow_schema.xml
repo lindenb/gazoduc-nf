@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="unmapped" description="find stuff in unmapped reads">
+    <params>
+        <section>
+            <param name="fasta" type="path" required="true">
+                <description>reference genome </description>
+            </param>
+            <param name="prefix" type="string">
+                <description>output file prefix</description>
+            </param>
+            <param name="outdir" type="path">
+                <description>output directory</description>
+            </param>
+
+            <param name="samplesheet" type="path" required="true">
+                <description>CSV file with <code>sample,bam</code></description>
+            </param>
+            
+            <param name="acn_file" type="path">
+                <description>optional custom list of NCBI accession number used as known contanminantes</description>
+            </param>
+
+            <param name="with_spades" type="boolean">
+                <description>apply spades (de novo assembly) to unmapped reads</description>
+            </param>
+
+            <param name="with_multiqc" type="boolean">
+                <description>apply multiqc</description>
+            </param>
+
+
+        </section>
+    </params>
+</schema>

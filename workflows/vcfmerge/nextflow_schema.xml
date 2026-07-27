@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="vcfmerge" description="merge a list of vcf files">
+<parameters>
+    <section>
+         <param name="fasta" description="path">
+            <description>Reference fasta genome</description>
+        </param>
+        <param name="outdir" description="path">
+            <description>output directory</description>
+        </param>
+        <param name="prefix" description="string">
+            <description>output file prefix</description>
+        </param>
+         <param name="vcf" description="path">
+            <description>file with the '.list' suffix containing the vcf to index.</description>
+        </param>
+        <param name="cluster_size" description="int">
+            <description>split the input bed file by window of size 'x'</description>
+        </param>
+        <param name="bed" type="path">
+            <description>merge the VCF in that area. If the name is just 'exome', the exome will be extracted from a GTF file.</description>
+        </param>
+         <param name="gtf" type="path">
+            <description>GTF file when genes positions need to be extracted</description>
+        </param>
+    
+        <param name="with_stats" type="boolean">
+            <description>run basic statistics on the vcf</description>
+        </param>
+        <param name="with_multiqc" type="boolean">
+            <description>run  multiqc at the end </description>
+        </param>
+     <section>
+</parameters>
+</schema>

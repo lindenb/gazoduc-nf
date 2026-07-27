@@ -42,7 +42,7 @@ script:
     def slop = task.ext.slop?:0
     def prefix = task.ext.prefix?:"${meta.id}.slop${slop}"
     def cmd1 = task.ext.cmd1?:"cat"
-    def sort = parseBoolean("${task.ext.sort?:true}")
+    def sort = (task.ext.sort==null || (task.ext.sort as boolean))
 """
 hostname 1>&2
 mkdir -p TMP

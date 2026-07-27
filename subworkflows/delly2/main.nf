@@ -126,7 +126,7 @@ main:
         MERGE_EXCLUDE(
             fasta,
             fai,
-            SCATTER_TO_BED.out.bed.map{t->t[1]}.mix(GET_EXCLUDE.out.bed).collect()
+            SCATTER_TO_BED.out.bed.map{t->t[1]}.mix(GET_EXCLUDE.out.bed).collect().map{f->f.sort()}
             )
         versions_ch = versions_ch.mix(MERGE_EXCLUDE.out.versions)
 
@@ -151,7 +151,7 @@ main:
                 .map{T->[T[3],T[4]]}
                 .flatten()
                 .collect()
-                .map{t->[[id:"delly"],t]}
+                .map{t->[[id:"delly"],t.sort()]}
             )
         versions_ch = versions_ch.mix(MERGE_DELLY.out.versions)
       

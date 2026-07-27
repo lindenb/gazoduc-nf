@@ -62,7 +62,7 @@ output:
 script:
 	def sample=meta.id
 	def args1 = task.ext.args1?:""
-	def prefix = task.ext.prefix?:meta.id+".genotype"
+	def prefix = task.ext.prefix?:"${meta.id}.genotyped"
 """
 	hostname 1>&2
 	# smoove will write to the system TMPDIR. For large cohorts, make sure to set this to something with a lot of space
@@ -78,19 +78,40 @@ script:
 		${args1} \\
 		${bam}
 
+	find TMP 1>&2
+
 	bcftools sort  \\
 		--max-mem ${task.memory.giga}G \\
 		-T TMP/sort \\
-		-o ${prefix}.vcf.gz \\
+		-O b -o TMP/jeter.bcf \\
+		TMP/*-smoove.genotyped.vcf.gz
+
+	bcftools index --threads ${task.cpus}  -f TMP/jeter.bcf
+
+
+	#
+	# run bcftools norm because there was a bug with duplicates when I ran it
+	# no fasta because I got some surprises....
+	#
+	bcftools norm \\
+		--threads ${task.cpus} \\
+		-d none \\
+		-o TMP/${prefix}.vcf.gz \\
 		-O z \\
-		TMP/${sample}-smoove.genotyped.vcf.gz
+		TMP/jeter.bcf
+
+	bcftools index --threads ${task.cpus} -t -f TMP/${prefix}.vcf.gz
 	
-	bcftools index --threads ${task.cpus} -t -f ${prefix}.vcf.gz
+	
+	mv -v TMP/${prefix}.vcf.gz ./
+	mv -v TMP/${prefix}.vcf.gz.tbi ./
+	
 
 
 cat <<- EOF > versions.yml
 "${task.process}":
     smoove: \$(smoove 2>&1 | awk '(NR==1) {print \$3;}')
+    bcftools: todo
 EOF
 """
 
