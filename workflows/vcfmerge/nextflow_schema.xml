@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schema name="vcfmerge" description="merge a list of vcf files">
-<parameters>
+	<params>
     <section>
          <param name="fasta" description="path">
             <description>Reference fasta genome</description>
@@ -23,13 +23,26 @@
          <param name="gtf" type="path">
             <description>GTF file when genes positions need to be extracted</description>
         </param>
-    
+        <param name="concat_by_contigs" type="boolean" description="at the end concatenate by contigs. Otherwise, create a big vcf">
+        </param>
+         <param name="cpus_per_merge" type="int">
+            <description>number of cpus per bcftools merge</description>
+        </param>
+         <param name="sites_only" type="boolean">
+            <description>produces site-only vcf</description>
+        </param>
+        <param name="merge_options" type="string">
+            <description>options for bcftools merge eg. <code>--missing-to-ref</code></description>
+        </param>
+        
+
+
         <param name="with_stats" type="boolean">
             <description>run basic statistics on the vcf</description>
         </param>
         <param name="with_multiqc" type="boolean">
             <description>run  multiqc at the end </description>
         </param>
-     <section>
-</parameters>
+     </section>
+	</params>
 </schema>

@@ -1,0 +1,63 @@
+
+final  VariantContextBuilder vcb = new VariantContextBuilder(variant);
+
+if(variant.hasGenotypes()) {
+    vcb.attribute("N_HET" , variant.getGenotypes().stream().filter(G->G.isHet()).count());
+    vcb.attribute("N_HOM_VAR" , variant.getGenotypes().stream().filter(G->G.isHomVar()).count());
+    vcb.attribute("N_HOM_REF" , variant.getGenotypes().stream().filter(G->G.isHomRef()).count());
+    vcb.attribute("N_MISSING" , variant.getGenotypes().stream().filter(G->G.isNoCall()).count());
+    vcb.attribute("N_ALT" , variant.getGenotypes().stream().filter(G->G.hasAltAllele()).count());
+    vcb.attribute("N_SAMPLES" , variant.getNSamples());
+    
+    OptionalDouble avg = variant.getGenotypes().stream().filter(G->!G.isNoCall() && G.hasDP() && G.getDP()>0).mapToDouble(G->G.getDP()).average();
+    if(avg.isPresent()) {
+        vcb.attribute("AVG_DP" ,avg.getAsDouble());
+        }
+    avg = variant.getGenotypes().stream().filter(G->!G.isNoCall() && G.hasDP() && G.getDP()>0).mapToDouble(G->G.getDP()).min();
+    if(avg.isPresent()) {
+        vcb.attribute("MIN_DP" ,avg.getAsDouble());
+        }
+    avg = variant.getGenotypes().stream().filter(G->!G.isNoCall() && G.hasDP() && G.getDP()>0).mapToDouble(G->G.getDP()).max();
+    if(avg.isPresent()) {
+        vcb.attribute("MAX_DP" ,avg.getAsDouble());
+        }
+    
+    avg = variant.getGenotypes().stream().filter(G->!G.isNoCall() && G.hasGQ()).mapToDouble(G->G.getGQ()).average();
+    if(avg.isPresent()) {
+        vcb.attribute("AVG_GQ" ,avg.getAsDouble());
+        }
+    
+    avg = variant.getGenotypes().stream().filter(G->G.isHet() && G.hasAD() && G.getAD().length==2).mapToDouble(G->{
+        final int[] array = G.getAD();
+        final double sum = array[0]+array[1];
+        if(sum==0.0) return 0.0;
+        return array[1]/sum;
+        }).average();
+    if(avg.isPresent()) {
+        vcb.attribute("VAF_HET" ,avg.getAsDouble());
+        }
+
+    avg = variant.getGenotypes().stream().filter(G->G.isHomRef() && G.hasAD() && G.getAD().length==2).mapToDouble(G->{
+        final int[] array = G.getAD();
+       final  double sum = array[0]+array[1];
+        if(sum==0.0) return 0.0;
+        return array[1]/sum;
+        }).average();
+    if(avg.isPresent()) {
+        vcb.attribute("VAF_HOM_REF" ,avg.getAsDouble());
+        }
+
+    avg = variant.getGenotypes().stream().filter(G->G.isHomVar() && G.hasAD() && G.getAD().length==2).mapToDouble(G->{
+        final int[] array = G.getAD();
+        final double sum = array[0]+array[1];
+        if(sum==0.0) return 0.0;
+        return array[1]/sum;
+        }).average();
+    if(avg.isPresent()) {
+        vcb.attribute("VAF_HOM_VAR" ,avg.getAsDouble());
+        }
+
+    }
+
+
+return vcb.make();

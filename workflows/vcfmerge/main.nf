@@ -28,18 +28,20 @@ include { runOnComplete                     } from '../../modules/utils/function
 include { isBlank                           } from '../../modules/utils/functions.nf'
 include { makeKey                           } from '../../modules/utils/functions.nf'
 include { parseBoolean                      } from '../../modules/utils/functions.nf'
+include { jvarkitJar                        } from '../../modules/utils/functions.nf'
 include { PREPARE_ONE_REFERENCE             } from '../../subworkflows/samtools/prepare.one.ref'
-include { BCFTOOLS_MERGE                    } from '../../modules/bcftools/merge'
+include { BCFTOOLS_MERGE                    } from '../../subworkflows/bcftools/merge'
 include { BCFTOOLS_CONCAT                   } from '../../modules/bcftools/concat3'
 include { GTF_INPUT                         } from '../../subworkflows/nf/gtf_input'
 include { GTF_TO_EXOME                      } from '../../modules/gtf/gtf2exome1'
 include { VCF_INPUT                         } from '../../subworkflows/nf/vcf_input'
 include { BEDTOOLS_MAKEWINDOWS              } from '../../modules/bedtools/makewindows'
 include { BED_CLUSTER                       } from '../../modules/jvarkit/bedcluster'
+include { BCFTOOLS_CONCAT_NAIVE             } from '../../modules/bcftools/concat.naive'
 
 workflow {
     versions = channel.empty()
-    _multiqc = channel.empty()
+    multiqc = channel.empty()
     metadata = [id: "vcfmerge"]
 
     if(isBlank(params.samplesheet)) {
@@ -48,9 +50,7 @@ workflow {
     if(isBlank(params.fasta)) {
         exit(-1,"undefined --fasta");
         }
-   if(isBlank(params.gtf)) {
-        exit(-1,"undefined --gtf");
-        }
+  
 
   /***************************************************
    *
@@ -78,6 +78,9 @@ workflow {
         exit(-1,"bot defined --bed and --genes");
         }
      else if (params.bed=="exome") {
+         if(isBlank(params.gtf)) {
+            exit(-1,"undefined --gtf");
+            }
         GTF_TO_EXOME(
 			PREPARE_ONE_REFERENCE.out.fai,
 			GTF_INPUT.out.gtf.map{meta,gtff,_tbi->[meta,gtff]}
@@ -86,6 +89,9 @@ workflow {
 		bed_ch  = GTF_TO_EXOME.out.bed
         }
     else if(params.genes!=null) {
+        if(isBlank(params.gtf)) {
+            exit(-1,"undefined --gtf");
+            }
         PREPARE_BED(
             PREPARE_ONE_REFERENCE.out.dict,
             GTF_INPUT.out.gtf.map{meta,gtff,_tbi->[meta,gtff]},
@@ -123,34 +129,62 @@ workflow {
 		]))
 	versions = versions.mix(VCF_INPUT.out.versions)
 
-   vcf_ch = VCF_INPUT.out.vcf
-
-
-    vcf_ch = vcf_ch
-        .flatMap{_meta,vcf,tbi->[vcf,tbi]}
-        .collect()
-        .map{files->[[id:metadata.id],files.sort()]}
-
-    dispatch2_ch = bed_ch.combine(vcf_ch)
-        .multiMap{meta1,bed,_meta2,vcf_files->
-                bed: [meta1,bed]
-                vcfs: [[id:meta1.id, bed_id:meta1.id],vcf_files]
-            }
-
     BCFTOOLS_MERGE(
-        dispatch2_ch.bed,
-        dispatch2_ch.vcfs
+        metadata.plus([limit:30]),
+        bed_ch,
+        VCF_INPUT.out.vcf
         )
     versions = versions.mix(BCFTOOLS_MERGE.out.versions)
     vcf_ch = BCFTOOLS_MERGE.out.vcf
+    multiqc = multiqc.mix(BCFTOOLS_MERGE.out.multiqc)
 
-    BCFTOOLS_CONCAT(
-        vcf_ch.flatMap{_meta,vcf,tbi->[vcf,tbi]}
-            .collect()
-            .map{files->[[id:metadata.id],files.sort()]}
-         )
-    versions = versions.mix(BCFTOOLS_CONCAT.out.versions)
-    vcf_ch = BCFTOOLS_CONCAT.out.vcf
+    merged_ch = BCFTOOLS_MERGE.out.vcf
+
+    if(parseBoolean(params.sites_only)) {
+            SITES_ONLY(
+                [[id:"code"],file("${moduleDir}/sites_only.code")],
+                merged_ch.map{meta,vcf,_tbi->[meta,vcf]}
+                )
+            versions = versions.mix(SITES_ONLY.out.versions)
+            merged_ch = SITES_ONLY.out.vcf
+        }
+
+
+	if(parseBoolean(params.concat_by_contigs)) {
+        bed_ctg_ch = bed_ch
+                .map{meta,bed->[meta,bed,bed]} //duplicated bed to save chromosome in splitCsv
+                .splitCsv(header:false,sep:'\t',limit:1) // limit to one row per bed 
+                .map{meta,bed_line,bed->[meta.plus([contig:bed_line[0]]),bed]}
+
+
+
+        to_merge = merged_ch
+            .combine(bed_ctg_ch)
+            .filter{meta1,_vcf,_tbi,meta2,_bed->meta1.bed_id == meta2.id}
+            .flatMap{_meta1,vcf,tbi,meta2,_bed->[
+					[[id:meta2.contig],vcf],
+					[[id:meta2.contig],tbi]
+					]}
+				.groupTuple()
+				.map{meta,files->[meta,files.sort()]}
+        }
+    else
+        {
+        to_merge = merged_ch
+                .map{_meta,vcf,tbi->[vcf,tbi]}
+				.flatMap()
+				.collect()
+				.map{files->[metadata,files.sort()]}
+        }
+
+
+    BCFTOOLS_CONCAT_NAIVE(to_merge )
+    versions = versions.mix(BCFTOOLS_CONCAT_NAIVE.out.versions)
+    vcf_ch = BCFTOOLS_CONCAT_NAIVE.out.vcf
+
+
+    runOnComplete(workflow)
+
 }
 
 
@@ -176,7 +210,7 @@ set -x
 
 grep -v '^#' ${gene_names} | sort | uniq > TMP/genes.txt
 
-jvarkit -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP gtf2bed  \\
+java -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP -jar ${jvarkitJar()} gtf2bed  \\
     --columns "gtf.feature,gene_name" -R "${dict}"  "${gtf}" |\\
   awk -F '\t' '\$4=="${type}" && \$5!="." && \$5!=""' |\\
   grep -f TMP/genes.txt -F |\\
@@ -194,4 +228,72 @@ touch versions.yml
 }
 
 
+
+process SITES_ONLY {
+	label "process_single"
+	conda "${moduleDir}/../../conda/bioinfo.01.yml"
+	afterScript "rm -rf TMP"
+	tag "${meta.id?:vcf.name}"
+	input:
+        tuple val(meta0),path(code)
+		tuple val(meta ),path(vcf)
+	output:
+		tuple val(meta ),path("*.vcf.gz"),path("*.tbi"),emit:vcf
+		path("versions.yml"),emit:versions
+	script:
+		def prefix  = task.ext.prefix?:"${meta.id}.sites"
+        def args1 = task.args1?:""
+        def args2 = task.args2?:""
+	"""
+	hostname 1>&2
+	set -o pipefail
+
+	mkdir -p TMP
+
+bcftools view --header-only ${vcf} > TMP/jeter1.hdr
+grep -v '^#CHROM' TMP/jeter1.hdr > TMP/jeter2.hdr
+
+cat << 'EOF' >> TMP/jeter2.hdr
+##INFO=<ID=N_HET,Number=1,Type=Integer,Description="Number of Heterozygous genotypes">
+##INFO=<ID=N_HOM_VAR,Number=1,Type=Integer,Description="Number of Homozygous ALT genotypes">
+##INFO=<ID=N_HOM_REF,Number=1,Type=Integer,Description="Number of Homozygous REF genotypes">
+##INFO=<ID=N_MISSING,Number=1,Type=Integer,Description="Number of NO_CALL genotypes">
+##INFO=<ID=N_SAMPLES,Number=1,Type=Integer,Description="Number of genotypes">
+##INFO=<ID=N_ALT,Number=1,Type=Integer,Description="Number of genotypes with at least one ALT">
+##INFO=<ID=AVG_DP,Number=1,Type=Float,Description="Average Depth of called genotypes">
+##INFO=<ID=MIN_DP,Number=1,Type=Integer,Description="Min Depth of called genotypes">
+##INFO=<ID=MAX_DP,Number=1,Type=Integer,Description="Max Depth of called genotypes">
+##INFO=<ID=AVG_GQ,Number=1,Type=Float,Description="Average Quality of called genotypes">
+##INFO=<ID=VAF_HET,Number=1,Type=Float,Description="Average Heterozygous Allele Fraction for diallelic HET">
+##INFO=<ID=VAF_HOM_REF,Number=1,Type=Float,Description="Average Heterozygous Allele Fraction for diallelic HOM_REF">
+##INFO=<ID=VAF_HOM_VAR,Number=1,Type=Float,Description="Average Heterozygous Allele Fraction for diallelic HOM_VAR">
+EOF
+
+grep '^#CHROM' TMP/jeter1.hdr >> TMP/jeter2.hdr
+
+ bcftools annotate -O u -x 'ID,FILTER,QUAL,INFO' -o TMP/jeter.bcf -O b "${vcf}" 
+
+bcftools reheader ${args1} --header TMP/jeter2.hdr TMP/jeter.bcf |\\
+    bcftools  +fill-tags -- -t "AN,AC,AF,AC_Hom,AC_Het,AC_Hemi,NS" |\\
+	java -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP -jar ${jvarkitJar()} vcffilterjdk \\
+            -f ${code} |\\
+	bcftools view ${args2} -G -O z -o TMP/${prefix}.vcf.gz
+
+    bcftools index -f -t  TMP/${prefix}.vcf.gz
+
+	mv TMP/${prefix}.vcf.gz ./
+    mv TMP/${prefix}.vcf.gz.tbi ./
+    
+
+cat << END_VERSIONS > versions.yml
+"${task.process}":
+	jvarkit: "\$(java -jar ${jvarkitJar()} --version)"
+END_VERSIONS
+	"""
+stub:
+def prefix  = task.ext.prefix?:"${meta.id}.lowqual"
+"""
+touch versions.yml ${prefix}.vcf.gz
+"""
+}
 
