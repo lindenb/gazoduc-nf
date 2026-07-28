@@ -111,7 +111,8 @@ workflow INDEXCOV_TO_SVG {
 
 
 	emit:
-		versions
+		versions= versions
+		multiqc = channel.empty()
 	}
 
 

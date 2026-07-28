@@ -162,6 +162,6 @@ main:
         }
 
 emit:
-    versions
+    versions = versions
     vcf = ch1
 }

@@ -67,8 +67,8 @@ main:
         )
     versions = versions.mix(XSLTPROC.out.versions)
 emit:
-    versions
-    multiqc
+    versions = versions
+    multiqc = multiqc
     dict = dict2
     svg = XSLTPROC.out.xml
 }

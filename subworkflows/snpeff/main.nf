@@ -33,7 +33,6 @@ workflow SNPEFF {
         vcfs
     main:
         versions = channel.empty()
-        multiqc = channel.empty()
         
         SNPEFF_DOWNLOAD(snpeff_directory)
         SNPEFF_DOWNLOAD.out.versions.view()
@@ -49,6 +48,6 @@ workflow SNPEFF {
 
     emit:
         vcf = vcfs
-        multiqc
+        multiqc = channel.empty()
         versions
 }

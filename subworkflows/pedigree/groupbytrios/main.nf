@@ -108,7 +108,6 @@ workflow GROUP_BY_TRIOS {
         _workflow_meta
         rows //[meta,any...] , first element must be a meta containing sample id/father/mother
     main:
-        versions = channel.empty()
         ch1 =  rows
                 .map{t->
                         if(!(t instanceof List)) throw new IllegalStateException("GROUP_BY_TRIOS: input should be a list");
@@ -124,6 +123,6 @@ workflow GROUP_BY_TRIOS {
             .flatMap{t->groupBy(t)}
 
     emit:
-        versions
+        versions = channel.empty()
         output = ch1.sporadic.mix(ch2)
 }

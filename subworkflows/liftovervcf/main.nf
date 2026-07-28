@@ -114,6 +114,6 @@ workflow LIFTOVER_VCF {
     emit:
         vcf = MERGE_VCFS_LIFTED.out.vcf
         fail = MERGE_VCFS_FAIL.out.vcf
-        versions
-        multiqc
+        versions = versions
+        multiqc = multiqc
 }

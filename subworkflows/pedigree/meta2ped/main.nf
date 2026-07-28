@@ -33,7 +33,6 @@ take:
 	metas
 main:
 	versions = channel.empty()
-	multiqc = channel.empty()
 
 	ch1 = limit_samples.branch{_meta,file->
 		vcf: file.name.endsWith(".vcf") || file.name.endsWith(".vcf.gz") || file.name.endsWith(".bcf")
@@ -90,21 +89,21 @@ main:
 	select_code = MAKE_DEFAULT_SELECT_CODE.out.select_code.ifEmpty([[id:"no.code"],[]])
 	
 emit:
-	cases
-	controls
-	pedigree
-	pedigree_gatk
-	plink_fam
-	all_samples
-	sample2collection
-	sample2group
-	sample2status
-	males
-	females
-	rvtests_ped
-	select_code
+	cases = cases
+	controls = controls
+	pedigree = pedigree
+	pedigree_gatk = pedigree_gatk
+	plink_fam = plink_fam
+	all_samples = all_samples
+	sample2collection = sample2collection
+	sample2group = sample2group
+	sample2status = sample2status
+	males = males
+	females = females
+	rvtests_ped = rvtests_ped
+	select_code = select_code
 	versions
-	multiqc
+	multiqc = channel.empty()
 }
 
 process MAKE_PED {

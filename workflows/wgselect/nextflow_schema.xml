@@ -26,7 +26,7 @@
             <default>false</default>
         </param>
 
-         <param name="group_by_contig">
+        <param name="group_by_contig">
             <description>Group output per contig</description>
             <type>boolean</type>
             <default>false</default>
@@ -85,12 +85,16 @@
             <description>filter out variants in Panmask. Panmask provides a list of hard regions for short-read variant calling against the human genome GRCh38</description>
         </param>
 
+        <param name="with_simple_repeats" type="boolean">
+            <description>filter out variants in UCSC/simple repeats track</description>
+        </param>
+
         <param name="filterjdk_code">
             <description>option custom script for <code>jvarkit/vcffilterjdk</code>.</description>
             <type>path</type>
         </param>
 
-    <param name="with_contrast" type="boolean">
+        <param name="with_contrast" type="boolean">
             <description>flatten the vcf, run bcftools contrast and qqplot+manhattan</description>
         </param>
             

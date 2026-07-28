@@ -42,6 +42,6 @@ main:
 		.filter{meta1,_contig,meta2,_vcf,_tbi->meta1.id==meta2.id}
 		.map{meta1,ctg,_meta2,vcffile,tbi->[meta1.plus(contig:ctg),vcffile,tbi]}
 emit:
-    vcf
-    versions
+    vcf = vcf
+    versions = versions
 }

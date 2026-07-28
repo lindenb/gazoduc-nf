@@ -64,5 +64,5 @@ workflow REGENIE_MAKE_ANNOT {
     emit:
         versions
         multiqc = channel.empty()
-        annotations // [meta,annot,sefile,aaf,mask]
+        annotations = annotations // [meta,annot,sefile,aaf,mask]
 }   

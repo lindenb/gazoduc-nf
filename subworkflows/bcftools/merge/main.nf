@@ -75,8 +75,8 @@ main:
 	ch3 = ch2.need_step2
 		.combine(beds)
 		.filter{meta1,_files,meta2,_bed->meta1.bed_id==meta2.id}
-		.multiMap{meta1,row,meta2,bed->
-			bed:  [meta2,bed]
+		.multiMap{meta1,row,meta2,_bed->
+			bed:  [meta2,[]] // in config you must use '--no-index'
 			vcfs: [meta1,row.flatten().sort()]
 			}
 	

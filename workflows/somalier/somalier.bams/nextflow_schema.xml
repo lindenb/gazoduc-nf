@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<schema>
+<schema name="somalier bam" description="run somalier for bams">
 	<title>Somalier - bams</title>
 	<section id="input_and_output" title="Input/Output">
 		<macro id="help" />
@@ -34,6 +34,9 @@
 		</param>
 		<param name="somalier_version">
 			<type>string</type>
+		</param>
+		<param name="with_multiqc" type="boolean">
+			<description>run multiqc at the end</description>
 		</param>
 	</section>
 </schema>

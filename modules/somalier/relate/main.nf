@@ -31,16 +31,18 @@ input:
 	tuple val(meta1),path(fasta)
 	tuple val(meta2),path(fai)
 	tuple val(meta3),path(dict)
-	tuple val(meta),path("EXTRACT/*")
+	tuple val(meta),path(extracts)
 	tuple val(meta4),path(pedigree)
 output:
 	tuple val(meta),path("somalier.bams/*"),emit:output
 	tuple val(meta),path("somalier.bams.zip"),emit:zip
 	tuple val(meta),path("somalier_mqc.html"),emit:multiqc
+	tuple val(meta),path("average.tsv"),emit:average
 	path("versions.yml"),emit:versions
 script:
-	def max_rows_html = 50
+	def max_rows_html = task.ext.max_rows?:50
 	def prefix=task.ext.prefix?:""
+	def args1 = task.ext.args1?:""
 """
 hostname 1>&2
 set -x
@@ -48,15 +50,20 @@ set -x
 mkdir -p TMP
 mkdir -p "${prefix}somalier.bams"
 
-somalier relate --output-prefix=${prefix}somalier.bams/${prefix}bams \\
+cat << EOF | grep -v '^\$'  | sort -T TMP -V > TMP/extract.list
+${extracts.join("\n")}
+EOF
+
+somalier relate \\
+	${args1} \\
+	--output-prefix=${prefix}somalier.bams/${prefix}bams \\
 	${pedigree?"-p '${pedigree}'":""} \\
-	EXTRACT/*.somalier
+	TMP/extract.list
 
 # may not exist
 touch "${prefix}somalier.bams/${prefix}bams.groups.tsv"
 zip -9 -r "${prefix}somalier.bams.zip" "${prefix}somalier.bams"
 
-set +o pipefail
 
 cat << EOF > TMP/jeter.html
 <!--
@@ -74,6 +81,8 @@ description: 'Somalier: relatedness among samples from extracted, genotype-like 
 </thead>
 <tbody>
 EOF
+
+set +o pipefail
 
 cut -f1,2,3  "${prefix}somalier.bams"/*.pairs.tsv |\
 	tail -n+2 |\
@@ -94,9 +103,10 @@ cat << EOF >> TMP/jeter.html
 <tbody>
 EOF
 
-awk '(NR>1) {P[\$1]+=1.0*(\$3);P[\$2]+=1.0*(\$3);C[\$1]++;C[\$2]++;} END{for(S in P) printf("%s\t%f\\n",S,P[S]/C[S]);}' "${prefix}somalier.bams"/*.pairs.tsv  |\
-	LC_ALL=C sort -T TMP -t \$'\\t' -k2,2gr |\
-	awk -F '\t' '{printf("<tr><td>%s</td><td>%s</td></tr>\\n",\$1,\$2);}'  >> TMP/jeter.html
+awk '(NR>1 && \$3!="-nan" && \$3!="nan") {P[\$1]+=1.0*(\$3);P[\$2]+=1.0*(\$3);C[\$1]++;C[\$2]++;} END{for(S in P) printf("%s\t%f\\n",S,P[S]/C[S]);}' "${prefix}somalier.bams"/*.pairs.tsv  |\
+	LC_ALL=C sort -T TMP -t \$'\\t' -k2,2gr > average.tsv
+
+awk -F '\t' '{printf("<tr><td>%s</td><td>%s</td></tr>\\n",\$1,\$2);}'  average.tsv >> TMP/jeter.html
 
 cat << EOF >> TMP/jeter.html
 </tbody>

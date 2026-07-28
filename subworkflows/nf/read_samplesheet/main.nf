@@ -108,6 +108,6 @@ main:
 	ch1.count().filter{c->c==0}.subscribe{r->log.warn("No data (N=${r}) was found for --${meta.arg_name?:"sampleheet"} = ${filename}");}
 
 emit:
-	versions
+	versions = versions
 	samplesheet  = ch1
 }

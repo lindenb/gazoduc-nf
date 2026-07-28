@@ -58,6 +58,9 @@ include { JVARKIT_VCF_TO_INTERVALS                                } from '../../
 include { LINUX_SPLIT as LINUX_SPLIT_FOR_BED                      } from '../../modules/utils/linuxsplit'
 include { LCR_DOWNLOAD                                            } from '../../modules/lcr/download'
 include { PANMASK_DOWNLOAD                                        } from '../../modules/panmask/download'
+include { SIMPLE_REPEATS_DOWNLOAD                                 } from '../../modules/ucsc/simplerepeats/download'
+
+
 workflow {
 	
 	if( params.help ) {
@@ -174,6 +177,18 @@ workflow {
 			versions = versions.mix(PANMASK_DOWNLOAD.out.versions)
 			concat_exclude_bed_ch =concat_exclude_bed_ch.mix(PANMASK_DOWNLOAD.out.tabix.map{meta,bed,_tbi->[meta,bed]})
 			}
+
+		if(parseBoolean(params.with_simple_repeats)) {
+			/***************************************************
+			*
+			* Download UCSC simple repeats
+			*
+			*/
+			SIMPLE_REPEATS_DOWNLOAD(PREPARE_ONE_REFERENCE.out.dict)
+			versions = versions.mix(SIMPLE_REPEATS_DOWNLOAD.out.versions)
+			concat_exclude_bed_ch =concat_exclude_bed_ch.mix(SIMPLE_REPEATS_DOWNLOAD.out.tabix.map{meta,bed,_tbi->[meta,bed]})
+			}
+
 
 		/** concatenate LCR and Encode blacklist */
 		BEDTOOLS_CONCAT(

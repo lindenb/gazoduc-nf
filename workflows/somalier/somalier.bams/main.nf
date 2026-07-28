@@ -37,6 +37,7 @@ include {MULTIQC                    } from '../../../subworkflows/multiqc'
 include {PREPARE_REFERENCE          } from '../../../subworkflows/samtools/prepare.ref'
 include {assertKeyExistsAndNotEmpty } from '../../../modules/utils/functions.nf'
 include {runOnComplete              } from '../../../modules/utils/functions.nf'
+include {parseBoolean               } from '../../../modules/utils/functions.nf'
 include {META_TO_PED                } from '../../../subworkflows/pedigree/meta2ped'
 include {SOMALIER_FIND_SITES        } from '../../../modules/somalier/find.sites'
 
@@ -132,15 +133,18 @@ if (params.help) {
 		pedigree,
 		sites
 		)
-	multiqc = multiqc.mix(SOMALIER_BAMS.out.multiqc)
+
+	if(parseBoolean(params.with_multiqc)) {
+		multiqc = multiqc.mix(SOMALIER_BAMS.out.multiqc)
 	
-	MULTIQC(
-		hash_ref.plus("id":"somalier"),
-		META_TO_PED.out.sample2collection,
-		versions,
-		[[id:"no_mqc_config"],[]],
-		multiqc
-		)
+		MULTIQC(
+			hash_ref.plus("id":"somalier"),
+			META_TO_PED.out.sample2collection,
+			versions,
+			[[id:"no_mqc_config"],[]],
+			multiqc
+			)
+		}
 	runOnComplete(workflow)
 	}
 

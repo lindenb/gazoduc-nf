@@ -22,6 +22,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include  {jvarkitJar } from "../../../../modules/utils/functions.nf"
+include  {isBlank    } from "../../../../modules/utils/functions.nf"
+include  {verify     } from "../../../../modules/utils/functions.nf"
 
 process SIMPLE_REPEATS_DOWNLOAD {
 tag "${meta.id}"
@@ -31,46 +34,46 @@ conda "${moduleDir}/../../../../conda/bioinfo.01.yml"
 input:
     tuple val(meta),path(dict)
 output:
-	tuple val(meta),path("*.bed.gz"), path("*.bed.gz.tbi"), path("*.header"),emit:bed
+	tuple val(meta),path("*.bed.gz"), path("*.bed.gz.tbi"),emit:tabix
+	tuple val(meta),path("*.headers.txt"),emit:headers
 	path("versions.yml"),emit:versions
 script:
     def url = task.ext.url?:""
 	if(url.isEmpty()) {
-    	if(meta.ucsc_name ==null || meta.ucsc_name.isEmpty()) throw new IllegalArgumentException("${task.process} no meta.ucsc_name");
+    	verify(!isBlank(meta.ucsc_name),"${task.process} no meta.ucsc_name")
 		url = "https://hgdownload.cse.ucsc.edu/goldenPath/${meta.ucsc_name}/database/simpleRepeat.txt.gz"
 		}
     def TAG = task.ext.tag?:"SREPEAT"
 	def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g  -Djava.io.tmpdir=TMP"
-	def prefix = task.ext.prefix?:"${meta.id}.${TAG}"
+	def prefix = task.ext.prefix?:"srepeats"
+	def curl = (task.attempt==1?"curl -L ":"wget --no-check-certificate -O - ")
 """
 hostname 1>&2
 mkdir -p TMP
 
-if ${!url.isEmpty()}
+if ${!isBlank(url)}
 then
 
-curl -L  "${url}" |\\
+${curl} "${url}" |\\
 	gunzip -c |\\
 	cut -f2-5 |\\
-	jvarkit ${jvm} bedrenamechr -f "${dict}" --column 1 --convert SKIP  |\\
+	java  ${jvm} -jar ${jvarkitJar()} bedrenamechr -f "${dict}" --column 1 --convert SKIP  |\\
 	LC_ALL=C sort -t '\t' -k1,1 -k2,2n -T TMP |\\
 	bgzip > TMP/${prefix}.bed.gz
 
-	echo '##INFO=<ID=${TAG},Number=.,Type=String,Description="Simple Repeats from UCSC ${url}">' > ${prefix}.header
+	echo '##INFO=<ID=${TAG},Number=.,Type=String,Description="Simple Repeats from UCSC ${url}">' > ${prefix}.headers.txt
 
 
 else
 	touch TMP/${prefix}.bed
 	bgzip TMP/${prefix}.bed
-	echo '##INFO=<ID=${TAG},Number=.,Type=String,Description="Simple Repeats from UCSC Not available">' > ${prefix}.header
+	
+	echo '##INFO=<ID=${TAG},Number=.,Type=String,Description="Simple Repeats from UCSC Not available">' > ${prefix}.headers.txt
 
 
 fi
 
 tabix -p bed -f TMP/${prefix}.bed.gz
-
-
-
 
 
 mv TMP/${prefix}.bed.gz ./

@@ -188,7 +188,7 @@ main:
 
 emit:
 	versions
-	all_references
+	all_references = all_references
 	bams = bams_out // meta,bam,bai,fasta,fai,dict
 
 }
