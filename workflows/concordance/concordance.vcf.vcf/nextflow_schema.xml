@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="concordance.vcf.vcf" description="concordance of VCF vs VCF">
+<params>
+    <section>
+        <param name="truth_vcf" type="path">
+            <description>list of VCFs used as the truth vcf. One vcf per line.</description>
+        </param>
+
+        <param name="call_vcf" type="path">
+            <description>list of VCFs used as the call vcf. One vcf per line.</description>
+        </param>
+
+        <param name="bed_cluster_size" type="string">
+            <description>--size value for jvarkit/bedcluster when parallelizing by bed</description>
+        </param>
+
+        <param name="bed" type="path">
+            <description>restrict analysis to this bed file</description>
+        </param>
+
+        <param name="max_af" type="double">
+            <description> max AF in gnomad</description>
+        </param>
+
+        <param name="min_depth" type="int">
+             <description>consider HET side where (AD[0] &gt; 'x' && AD[1] &gt; 'x')</description>
+        </param>
+        <param name="use_bed_for_concordance" type="boolean">
+            <description>use initial --regions-file your.bed for bcftools isec. Can improve speed for small BED</description>
+        </param>
+
+        <parm name="with_plot" type="boolean">
+            <description>make a plot for each sample</description>
+        </param>
+
+    </section>
+</params>
+</schema>

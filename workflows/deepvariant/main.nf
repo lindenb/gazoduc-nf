@@ -30,38 +30,41 @@ include {runOnComplete; dumpParams   } from '../../modules/utils/functions.nf'
 include {JVARKIT_BAM_RENAME_CONTIGS  } from '../../modules/jvarkit/bamrenamechr'
 
 
-Map assertKeyExists(final Map hash,final String key) {
-    if(!hash.containsKey(key)) throw new IllegalArgumentException("no key ${key}'in ${hash}");
+def assertKeyExists(def hash,def key) {
+    if(!hash.containsKey(key)) exit(-1,"no key ${key}'in ${hash}");
     return hash;
 }
 
-Map assertKeyExistsAndNotEmpty(final Map hash,final String key) {
+def assertKeyExistsAndNotEmpty(def hash,def key) {
     assertKeyExists(hash,key);
     def value = hash.get(key);
-    if(value.isEmpty()) throw new IllegalArgumentException("empty ${key}'in ${hash}");
+    if(value.isEmpty()) exit(-1,"empty ${key}'in ${hash}");
     return hash;
 }
 
-Map assertKeyMatchRegex(final Map hash,final String key,final String regex) {
-    assertKeyExists(hash,key);
+def assertKeyMatchRegex(def hash,def key,def regex) {
+ 	assertKeyExists(hash,key);
     def value = hash.get(key);
-    if(!value.matches(regex)) throw new IllegalArgumentException(" ${key}'in ${hash} doesn't match regex '${regex}'.");
+    if(!value.matches(regex)) exit(-1," ${key}'in ${hash} doesn't match regex '${regex}'.");
     return hash;
 }
 
 
-
-if( params.help ) {
-    dumpParams(params);
-    exit 0
-}  else {
-    dumpParams(params);
-}
 
 
 
 
 workflow {
+
+
+	if( params.help ) {
+		dumpParams(params);
+		exit 0
+	}  else {
+		dumpParams(params);
+	}
+
+
 	def refhash=[
 		id: file(params.fasta).baseName,
 		name: file(params.fasta).baseName,
@@ -154,7 +157,7 @@ workflow {
 		DEEPVARIANT_TRIOS.out.vcf.map{[it[0],[it[1],it[2]]]}
 		)
 	versions = versions.mix(BCFTOOLS_STATS.out.versions)
-	to_multiqc = to_multiqc.mix(BCFTOOLS_STATS.out.stats.map{it[1]})
+	to_multiqc = to_multiqc.mix(BCFTOOLS_STATS.out.stats.map{t->t[1]})
 	
 
 	COMPILE_VERSIONS(versions.collect())
@@ -178,9 +181,9 @@ workflow {
 			.map{[[id:"concat"],it]}}
 		)
 */	
-		
+
+	runOnComplete(workflow)
 	}
 
-runOnComplete(workflow)
 
 

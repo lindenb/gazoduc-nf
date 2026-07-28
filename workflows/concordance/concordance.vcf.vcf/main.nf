@@ -24,33 +24,31 @@ SOFTWARE.
 */
 include { runOnComplete                 } from '../../../modules/utils/functions.nf'
 include { parseBoolean                  } from '../../../modules/utils/functions.nf'
+include { jvarkitJar                    } from '../../../modules/utils/functions.nf'
 include { PREPARE_ONE_REFERENCE         } from '../../../subworkflows/samtools/prepare.one.ref'
 include { MULTIQC                       } from '../../../modules/multiqc'
 include { COMPILE_VERSIONS              } from '../../../modules/versions/main.nf'
 include { VCF_INPUT as VCF_INPUT_TRUTH  } from '../../../subworkflows/nf/vcf_input'
 include { VCF_INPUT as VCF_INPUT_CALL   } from '../../../subworkflows/nf/vcf_input'
 include { BED_CLUSTER                   } from '../../../modules/jvarkit/bedcluster'
-include { BCFTOOLS_MERGE                } from '../../../modules/bcftools/merge'
-include { BCFTOOLS_CONCAT               } from '../../../modules/bcftools/concat3'
-include { BCFTOOLS_INDEX                } from '../../../modules/bcftools/index'
+include { BCFTOOLS_MERGE                } from '../../../subworkflows/bcftools/merge'
+include { BCFTOOLS_CONCAT_NAIVE         } from '../../../modules/bcftools/concat.naive'
 include { BCFTOOLS_QUERY                } from '../../../modules/bcftools/query'
 include { BCFTOOLS_QUERY_SAMPLES        } from '../../../modules/bcftools/query.samples'
 include { JVARKIT_VCFGNOMAD             } from '../../../modules/jvarkit/vcfgnomad'
 include { GHOSTSCRIPT_MERGE             } from '../../../modules/gs/merge'
+include { BEDTOOLS_MAKEWINDOWS          } from '../../../modules/bedtools/makewindows'
 
 workflow {
 	
 	if(params.fasta==null) {
-		log.warn("undefined --fasta");
-		java.lang.System.exit(-1);
+		exit(-1,"undefined --fasta");
 		}
 	if(params.truth_vcf==null) {
-		log.warn("undefined --truth_vcf");
-		java.lang.System.exit(-1);
+		exit(-1,"undefined --truth_vcf");
 		}
     if(params.call_vcf==null) {
-		log.warn("undefined --call_vcf");
-		java.lang.System.exit(-1);
+		exit(-1,"undefined --call_vcf");
 		}
     
    versions = channel.empty()
@@ -61,21 +59,28 @@ workflow {
 
     PREPARE_ONE_REFERENCE(
    		metadata.plus(skip_scatter:true),
-   		channel.of(params.fasta).map{f->file(f)}.map{f->[[id:f.baseName],file(f)]}.first()
+   		channel.of(params.fasta)
+            .map{f->file(f)}
+            .map{f->[[id:f.baseName],file(f)]}
+            .first()
    		)
     versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
 
     /* if it's an exome , group the small genome together in BED */
     input_bed_ch =  [[id:"bed"],file(params.bed)]
+
+    BEDTOOLS_MAKEWINDOWS(input_bed_ch)
+     versions = versions.mix(BEDTOOLS_MAKEWINDOWS.out.versions)
+
     BED_CLUSTER(
         PREPARE_ONE_REFERENCE.out.dict,
-        input_bed_ch
+        BEDTOOLS_MAKEWINDOWS.out.bed
         )
     versions = versions.mix(BED_CLUSTER.out.versions)
     bed_ch = BED_CLUSTER.out.bed
         .map{_meta,bed->bed}
-        .map{it instanceof List?it:[it]}
+        .map{t->(t instanceof List)?t:[t]}
         .flatMap()
         .map{bed->[[id:bed.baseName],bed]}
     
@@ -89,21 +94,10 @@ workflow {
     versions = versions.mix(VCF_INPUT_TRUTH.out.versions)
 
 
-    all_truth_bed_ch = VCF_INPUT_TRUTH.out.vcf
-        .map{_meta,vcf,tbi->[vcf,tbi]}
-        .flatMap()
-        .collect()
-        .map{files->[files.sort()]}
-        .combine(bed_ch)
-        .map{files,meta,bed->[meta.plus(type:"truth_vcf"),bed,files]}
-        .multiMap{meta,bed,files->
-            bed: [meta,bed]
-            vcf: [meta, files]
-        }
-
     BCFTOOLS_MERGE(
-        all_truth_bed_ch.bed,
-        all_truth_bed_ch.vcf
+        metadata.plus([limit:10]),
+        bed_ch,
+        VCF_INPUT_TRUTH.out.vcf
         )
     versions = versions.mix(BCFTOOLS_MERGE.out.versions)
 
@@ -119,17 +113,18 @@ workflow {
         )
     versions = versions.mix(JVARKIT_VCFGNOMAD.out.versions)
 
-    BCFTOOLS_INDEX(JVARKIT_VCFGNOMAD.out.vcf)
-    versions = versions.mix(BCFTOOLS_INDEX.out.versions)
+    /** use bcf because it's faster for isec below */
+    TO_BCF(JVARKIT_VCFGNOMAD.out.vcf)
+    versions = versions.mix(TO_BCF.out.versions)
 
-    BCFTOOLS_CONCAT(
-        BCFTOOLS_INDEX.out.vcf  
-        .map{_meta,vcf,tbi->[vcf,tbi]}
-        .flatMap()
-        .collect()
-        .map{files->[[id:"truth"],files.sort()]}
+    BCFTOOLS_CONCAT_NAIVE(
+        TO_BCF.out.vcf  
+            .map{_meta,vcf,tbi->[vcf,tbi]}
+            .flatMap()
+            .collect()
+            .map{files->[[id:"truth"],files.sort()]}
         )
-    versions = versions.mix(BCFTOOLS_CONCAT.out.versions)
+    versions = versions.mix(BCFTOOLS_CONCAT_NAIVE.out.versions)
 
 
   /***************************************************
@@ -150,13 +145,13 @@ workflow {
         PREPARE_ONE_REFERENCE.out.fasta,
         PREPARE_ONE_REFERENCE.out.fai,
         PREPARE_ONE_REFERENCE.out.dict,
-        BCFTOOLS_CONCAT.out.vcf,
+        [[id:"bed"],(parseBoolean(params.use_bed_for_concordance)?file("${params.bed}"):([]))],
+        BCFTOOLS_CONCAT_NAIVE.out.bcf,
         VCF_INPUT_CALL.out.vcf
         )
     versions = versions.mix(CONCORDANCE.out.versions)
 
-    PLOT_CONCORDANCE(CONCORDANCE.out.concordance)
-    versions = versions.mix(PLOT_CONCORDANCE.out.versions)
+
 
     MERGE_CONCORDANCES( 
 		CONCORDANCE.out.concordance
@@ -167,22 +162,43 @@ workflow {
 	versions = versions.mix(MERGE_CONCORDANCES.out.versions)
 
 
-	GHOSTSCRIPT_MERGE(
-		PLOT_CONCORDANCE.out.pdf
-			.map{_meta,f->f}
-			.collect()
-			.map{files->[ [id:"plot"],files.sort()]}
-		)
-   	versions = versions.mix(GHOSTSCRIPT_MERGE.out.versions)
+    if(parseBoolean(params.with_plot)) {
+        PLOT_CONCORDANCE(CONCORDANCE.out.concordance)
+        versions = versions.mix(PLOT_CONCORDANCE.out.versions)
 
+        GHOSTSCRIPT_MERGE(
+            PLOT_CONCORDANCE.out.pdf
+                .map{_meta,f->f}
+                .collect()
+                .map{files->[ [id:"plot"],files.sort()]}
+            )
+        versions = versions.mix(GHOSTSCRIPT_MERGE.out.versions)
+        }
 
     COMPILE_VERSIONS(versions.collect())
     multiqc = multiqc.mix(COMPILE_VERSIONS.out.multiqc)
 
-
+    runOnComplete(workflow)
     }
 
-runOnComplete(workflow)
+process TO_BCF {
+tag "${meta.id}"
+label "process_single"
+afterScript "rm -rf TMP"
+conda "${moduleDir}/../../../conda/bioinfo.01.yml"
+input:
+	tuple val(meta),path(vcf)
+output:
+	tuple val(meta),path("*.bcf"),path("*.csi"),emit:vcf
+    path("versions.yml"),emit:versions
+script:
+    def prefix = task.ext.prefix?:"${meta.id}"
+"""
+bcftools view -O b -o ${prefix}.bcf ${vcf}
+bcftools index -f ${prefix}.bcf
+touch versions.yml
+"""
+}
 
 process CONCORDANCE {
 tag "${meta.id}"
@@ -193,6 +209,7 @@ input:
 	tuple val(meta1),path(fasta)
 	tuple val(meta2),path(fai)
 	tuple val(meta3),path(dict)
+    tuple val(meta4),path(opt_bed)
     tuple val(meta6),path(truth_vcf),path(truth_vcf_tbi)
     tuple val(meta ),path(call_vcf),path(tbi)
 output:
@@ -203,12 +220,34 @@ script:
   def prefix = task.ext.prefix?:"${meta.id}"
   def jvm = task.ext.jvm?:" -Djava.io.tmpdir=TMP"
   def keep_vcf = parseBoolean(task.ext.keep_vcf?:false)
+  def min_depth = task.ext.min_depth?:2
 """
 mkdir -p TMP/isec1  TMP/isec2
 set -x
-bcftools isec --threads "${task.cpus}" -c none ${call_vcf} "${truth_vcf}" -O z  -p TMP/isec1 -n =2 -w 1
+
+if ${opt_bed?true:false}
+then
+    bcftools view \\
+        --genotype het \\
+        --write-index \\
+        -m2 -M2 --types snps \\
+        --threads "${task.cpus}" \\
+        --regions-file "${opt_bed}" \\
+        -O b -o TMP/call.bcf \\
+        ${call_vcf}
+
+        bcftools index --stats TMP/call.bcf 1>&2
+
+fi
+
+bcftools isec \\
+    --threads "${task.cpus}" \\
+    -c none \\
+    ${opt_bed?"TMP/call.bcf":"${call_vcf}"} \\
+    "${truth_vcf}" -O z  -p TMP/isec1 -n =2 -w 1
+
 find TMP/isec1 -type f 1>&2
-cat TMP/isec1/sites.txt 1>&2
+head TMP/isec1/sites.txt 1>&2
 
 cat << 'EOF' > TMP/jeter.code
 if(!variant.getContig().matches("(chr)?[0-9]+")) return false;
@@ -220,23 +259,32 @@ for(Genotype g : variant.getGenotypes()) {
     if(!g.hasAD()) return false;
     final int[] ad = g.getAD();
     if(ad.length!=2) return false;
-    if(ad[0]< 2 || ad[1]<2) return false;
+    if(ad[0]< ${min_depth} || ad[1]< ${min_depth}) return false;
     return true;
 	}
 return false;
 EOF
 
 bcftools view  --apply-filters 'PASS,.' -m2 -M2 --types snps -Ov  TMP/isec1/0000.vcf.gz |\\
-   jvarkit ${jvm} vcffilterjdk -f TMP/jeter.code  |\\
-   bcftools view -O z -o TMP/jeter2.vcf.gz
+   java ${jvm} -jar ${jvarkitJar()} vcffilterjdk -f TMP/jeter.code  |\\
+   bcftools view -O b -o TMP/jeter2.bcf
 
-bcftools index --threads "${task.cpus}" -t -f  TMP/jeter2.vcf.gz
 
-bcftools isec --threads "${task.cpus}" --write-index -c none TMP/jeter2.vcf.gz "${truth_vcf}" -O b  -p TMP/isec2 -n =2 -w 2
+bcftools index --threads "${task.cpus}"  -f  TMP/jeter2.bcf
+bcftools index --stats TMP/jeter2.bcf 1>&2
+
+
+bcftools isec \\
+    --threads "${task.cpus}" \\
+    --write-index \\
+    -c none \\
+    TMP/jeter2.bcf "${truth_vcf}"\\
+    -O b  -p TMP/isec2 -n =2 -w 2
+
 find TMP/isec2 -type f  1>&2
-cat TMP/isec2/sites.txt 1>&2
+head TMP/isec2/sites.txt 1>&2
 
-bcftools gtcheck -u GT -g TMP/jeter2.vcf.gz  TMP/isec2/0001.bcf |\
+bcftools gtcheck -u GT -g TMP/jeter2.bcf  TMP/isec2/0001.bcf |\
 	grep  '^DCv2' | cut -f2- |\\
 	awk '{printf("%s\t%f\\n",\$0,(int(\$5)==0?-1:(int(\$6)/(1.0*int(\$5)))));}'  |\
 	LC_ALL=C sort -T TMP -t '\t' -k7,7gr |\\
@@ -244,7 +292,7 @@ bcftools gtcheck -u GT -g TMP/jeter2.vcf.gz  TMP/isec2/0001.bcf |\
 
 if ${keep_vcf}
 then
-    bcftools merge --threads "${task.cpus}" --force-samples -O z -o TMP/merge.vcf.gz TMP/jeter2.vcf.gz  TMP/isec2/0001.bcf
+    bcftools merge --threads "${task.cpus}" --force-samples -O z -o TMP/merge.vcf.gz TMP/jeter2.bcf  TMP/isec2/0001.bcf
     bcftools index --threads "${task.cpus}" -t -f  TMP/merge.vcf.gz
     mv TMP/merge.vcf.gz ${prefix}.merge.truth.call.vcf.gz
     mv TMP/merge.vcf.gz.tbi ${prefix}.merge.truth.call.vcf.gz.tbi

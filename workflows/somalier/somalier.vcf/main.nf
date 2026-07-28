@@ -39,7 +39,10 @@ if( params.help ) {
 workflow {
 	genome = channel.of(file(params.fasta), file(params.fai), file(params.dict)).collect()
 	SOMALIER_VCF_01(genome, file(params.vcf), file(params.pedigree))
+
+
+    runOnComplete(workflow)
 	}
 
 
-runOnComplete(workflow)
+

@@ -64,7 +64,7 @@ workflow CONCORDANCE_BAMS {
                 .map{_meta,vcf,tbi->[vcf,tbi]}
                 .flatMap()
                 .collect()
-                .map{[[id: (metadata.id?:"concordance")],it.sort()]}
+                .map{t->[[id: (metadata.id?:"concordance")],t.sort()]}
             )
         versions = versions.mix(BCFTOOLS_MERGE.out.versions)
 
@@ -106,7 +106,7 @@ workflow CONCORDANCE_BAMS {
         versions = versions.mix(MERGE_CONCORDANCES.out.versions)
     emit:
         versions
-        multiqc
+        multiqc = multiqc
     }
 
 

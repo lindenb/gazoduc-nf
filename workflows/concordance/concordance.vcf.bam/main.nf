@@ -30,16 +30,13 @@ include { COMPILE_VERSIONS              } from '../../../modules/versions/main.n
 
 workflow {
 	if(params.samplesheet==null) {
-		log.warn("undefined --samplesheet");
-		java.lang.System.exit(-1);
+		exit(-1,"undefined --samplesheet");
 		}
 	if(params.fasta==null) {
-		log.warn("undefined --fasta");
-		java.lang.System.exit(-1);
+		exit(-1,"undefined --fasta");
 		}
 	if(params.vcf==null) {
-		log.warn("undefined --vcf");
-		java.lang.System.exit(-1);
+		exit(-1,"undefined --vcf");
 		}
     
    versions = channel.empty()
@@ -75,15 +72,16 @@ workflow {
         bams
         )
     versions = versions.mix(CONCORDANCE_BAMS.out.versions)
+    multiqc = multiqc.mix(CONCORDANCE_BAMS.out.multiqc)
 
     COMPILE_VERSIONS(versions.collect())
     multiqc = multiqc.mix(COMPILE_VERSIONS.out.multiqc)
 
     MULTIQC(
                 [[id:"no_mqc_config"],[]],
-                multiqc.collect().map{[[id:metadata.id],it]}
+                multiqc.collect().map{t->[[id:metadata.id],t.sort()]}
                 )
 
+    runOnComplete(workflow)
     }
 
-runOnComplete(workflow)
