@@ -212,8 +212,8 @@ script:
 	def max_diff = task.ext.max_diff?:0.1	
 	def args1  = task.ext.args1?:""
 	def args2  = task.ext.args2?:""
-	def pdf = true
-	def image_size = ((task.ext.image_size?:500)/(pdf?72.0:1) as int)
+	def is_pdf = true
+	def image_size = ((task.ext.image_size?:500)/(is_pdf?72.0:1) as int)
 	def prefix = task.ext.prefix?:"${meta.id}"
 	def max_af = task.ext.max_af?:-1
 	def left_align = (task.ext.left_align as boolean)
@@ -244,7 +244,7 @@ else
 	sed 's/\$/\tuser/'  TMP/samples.txt >  TMP/sample2pop.tsv
 fi
 
-
+## ${is_pdf} TODO
 
 # convert the bed for the user vcf
 java ${jvm} -jar ${jvarkitJar()} bedrenamechr \\
@@ -252,6 +252,9 @@ java ${jvm} -jar ${jvarkitJar()} bedrenamechr \\
 	--column 1 \\
 	--convert SKIP \\
 	TMP/intervals.bed > TMP/user.bed
+
+## ${is_pdf} TODO
+
 
 # convert the bed for the gnomad
 java ${jvm} -jar ${jvarkitJar()} bedrenamechr \\
@@ -261,21 +264,31 @@ java ${jvm} -jar ${jvarkitJar()} bedrenamechr \\
 	TMP/intervals.bed > TMP/gnomad.bed
 
 
+## ${is_pdf} TODO
+
+
 ## extract variants for gnomad
 bcftools view -O u  ${args2} \
 	--regions-file TMP/gnomad.bed \\
 	"${gnomad}" |\\
 	${left_align?"bcftools norm --fasta-ref \"${fasta}\" -O u |":""} \\
-	bcftools query -f '%CHROM\t%POS\t%REF\t%ALT,%INFO/${af_tag}\\n' |\\
-	sort -T TMP -S ${task.memory.kilo} -t ',' -k1,1 > TMP/gnomad.af.csv
+	bcftools query --allow-undef-tags -f '%CHROM\t%POS\t%REF\t%ALT|%INFO/${af_tag}|%FILTER segdup=%INFO/lcr_segdup qc=%INFO/fail_interval_qc tain=%INFO/negative_train_site type=%INFO/variant_type\\n' |\\
+	sort -T TMP -S ${task.memory.kilo} -t '|' -k1,1 > TMP/gnomad.af.csv
 
 head TMP/gnomad.af.csv 1>&2
+
+
+## ${is_pdf} TODO
+
 
 cut -f2 TMP/sample2pop.tsv  | uniq | sort -T TMP | uniq | while read POP
 do
 
+## ${is_pdf} TODO
+
+
 	# label for outliers
-	echo "gnomad\tuser_vcf\tlabel\tpopulation" > TMP/labels.tsv
+	echo "gnomad\tuser_vcf\tlabel\tpopulation\tfilter_gnomad\tfilter_user" > TMP/labels.tsv
 
 	# subset samples for this population
 	awk -v P=\"\${POP}" -F '\t' '(\$2==P) {print \$1;}' TMP/sample2pop.tsv |\\
@@ -292,29 +305,35 @@ do
 		${left_align?"bcftools norm --fasta-ref \"${fasta}\" -O u |":""} \\
 		bcftools +fill-tags -i 'AC>0 && ALT!="*"' -O u -- -t AC,AF |\\
 		bcftools view -O u ${args1} |\\
-		bcftools query -f '%CHROM\t%POS\t%REF\t%ALT,%INFO/AF\\n' |\
+		bcftools query -f '%CHROM\t%POS\t%REF\t%ALT|%INFO/AF|%FILTER\\n' |\
 		java ${jvm} -jar ${jvarkitJar()} bedrenamechr \\
 			-f ${gnomad} \\
 			--column 1 \\
 			--convert SKIP |\\
-		sort -S ${task.memory.kilo} -T TMP -t ',' -k1,1 |\\
+		sort -S ${task.memory.kilo} -T TMP -t '|' -k1,1 |\\
 		uniq> TMP/user.af.csv
 	
-	join -o '1.1,2.1,1.2,2.2' -t ',' -1 1 -2 1 TMP/gnomad.af.csv TMP/user.af.csv > TMP/join.csv
+	join -o '1.1,2.1,1.2,2.2,1.3,2.3' -t '|' -1 1 -2 1 TMP/gnomad.af.csv TMP/user.af.csv > TMP/join.csv
+	tail TMP/join.csv 1>&2
+
 
 	# unmatched lines output is VAR1,VAR2,AF1,AF2
-	join -v 1 -t ',' -1 1 -2 1 TMP/gnomad.af.csv TMP/user.af.csv | awk -F, '{printf("%s,NA,%s,0.0\\n",\$1,\$2);}'  >> TMP/join.csv
-	join -v 2 -t ',' -1 1 -2 1 TMP/gnomad.af.csv TMP/user.af.csv | awk -F, '{printf("NA,%s,0.0,%s\\n",\$1,\$2);}'  >> TMP/join.csv
+	join -v 1 -t '|' -1 1 -2 1 TMP/gnomad.af.csv TMP/user.af.csv | awk -F '|' '{printf("%s|NA|%s|0.0|%s|%s\\n",\$1,\$2,\$3,".");}'  >> TMP/join.csv
+	tail TMP/join.csv 1>&2
+	join -v 2 -t '|' -1 1 -2 1 TMP/gnomad.af.csv TMP/user.af.csv | awk -F '|' '{printf("NA|%s|0.0|%s|%s|%s\\n",\$1,\$2,".",\$3);}'  >> TMP/join.csv
 	tail TMP/join.csv 1>&2
 
 	# remove '.' from data, sometimes shit happens
-	awk -F, '!(\$3=="." || \$4==".")' TMP/join.csv > TMP/join.csv.bis
+	awk -F '|' '!(\$3=="." || \$4==".")' TMP/join.csv > TMP/join.csv.bis
 	mv -v TMP/join.csv.bis TMP/join.csv
 
-	head TMP/join.csv 1>&2
+## ${is_pdf} TODO
+
+
+	head TMP/join.csv   1>&2
 
 	# high differences
-	awk -vPOP=\${POP} -F, '{
+	awk -vPOP=\${POP} -F '|' '{
 			T=\$1;
 			if(T=="NA") T=\$2;
 			split(T,a,/[\t]/);
@@ -324,17 +343,22 @@ do
 			D=A-B;
 			if(D<0) D=D*-1;
 			if(D>=${max_diff}) {
-				printf("%f\t%f\t%s\t%s\\n",\$3,\$4,W,POP);
+				printf("%f\t%f\t%s\t%s\t%s\t%s\\n",\$3,\$4,W,POP,\$5,\$6);
 				}
 			}' TMP/join.csv |\\
 		sort | uniq >> TMP/labels.tsv
 	
+	head TMP/labels.tsv  1>&2 
+
+
+
 
 	# publish if not empty
 	if [ -s "TMP/join.csv" ] ; then
 
-		echo "gnomad,user_vcf" > TMP/\${POP}.join.csv
-		cut -d, -f3,4  "TMP/join.csv" >> "TMP/\${POP}.join.csv"
+		echo "gnomad|user_vcf" > TMP/\${POP}.join.csv
+		cut -d '|' -f3,4  "TMP/join.csv" >> "TMP/\${POP}.join.csv"
+		tail TMP/\${POP}.join.csv 1>&2
 
 		echo -n "\${POP}\tTMP/\${POP}.join.csv" >> TMP/manifest.txt
 
@@ -342,16 +366,25 @@ do
 		awk -v P=\${POP} 'END{printf("\t%s (N=%d)\\n",P,NR);}' TMP/pop.samples.txt >> TMP/manifest.txt
 	fi
 
-	rm TMP/pop.samples.txt TMP/join.csv
-done
+	# for debug
+	awk -vPOP=\${POP} '{printf("%s|%s\\n",\$0,POP);}' TMP/join.csv >> TMP/debug.join.csv
 
+
+done
 
 
 cat << '__EOF__' > jeter.R
 TT<-read.table("TMP/manifest.txt",header = FALSE,sep="\t",comment.char="",col.names=c("title","path","title2"),stringsAsFactors=FALSE)
 head(TT)
 
-labels <-read.table("TMP/labels.tsv",header = TRUE,sep="\t",comment.char="", stringsAsFactors=FALSE,colClasses=c("numeric","numeric","character","character"))
+# af1, af2, id, pop, filter1, filter2
+labels <-read.table("TMP/labels.tsv",
+	header = TRUE,
+	sep="\t",
+	comment.char="",
+	stringsAsFactors=FALSE,
+	colClasses=c("numeric","numeric","character","character","character","character")
+	)
 head(labels)
 
 colors <-  rainbow(nrow(TT),alpha=0.6)
@@ -360,7 +393,7 @@ maxXY <- 0.0
 
 # get max AF in all files
 for(i in c(1:nrow(TT))) {
-        T2 <- read.table(TT[i,2],header = TRUE,sep=",",comment.char="",colClasses=c("numeric","numeric"))
+        T2 <- read.table(TT[i,2],header = TRUE,sep="|",comment.char="",colClasses=c("numeric","numeric"))
         if(nrow(T2)==0) continue;
 	maxXY = max(T2[,1])
 	maxXY = max(T2[,2])
@@ -378,10 +411,14 @@ if(${max_af} > 0) {
 	maxXY = ${max_af}
 	}
 
-${pdf?"pdf":"png"}("TMP/out.${pdf?"pdf":"png"}" ${pdf?"":",unit=\"px\""} ,width=${image_size},height=${image_size})
+if (${is_pdf?"TRUE":"FALSE"}) {
+pdf("TMP/out.pdf",width=${image_size},height=${image_size})
+} else {
+png("TMP/out.png",width=${image_size},height=${image_size})
+}
 
 for(i in c(1:nrow(TT))) {
-	T2<-read.table(TT[i,2],header = TRUE,sep=",",comment.char="",colClasses=c("numeric","numeric"))
+	T2<-read.table(TT[i,2],header = TRUE,sep="|",comment.char="",colClasses=c("numeric","numeric"))
 	if(nrow(T2)==0) continue;
 	if(i==1) {
 		plot(x=T2\$gnomad,
@@ -431,14 +468,22 @@ dev.off()
 __EOF__
 
 
+
+
+
+
 if test -s TMP/manifest.txt
 then
 	head TMP/manifest.txt 1>&2
-	R --vanilla --quiet < jeter.R
+	R --vanilla  < jeter.R
 fi
 
-
-mv -v "TMP/out.${pdf?"pdf":"png"}" "${prefix}_mqc.${pdf?"pdf":"png"}"
+if ${is_pdf?true:false}
+then
+	mv -v "TMP/out.pdf" "${prefix}_mqc.pdf"
+else
+	mv -v "TMP/out.png" "${prefix}_mqc.png"
+fi
 
 awk '{printf("${meta.id}\t%s\\n",\$0);}'
 
@@ -450,7 +495,9 @@ then
 fi
 
 # extract highest AF, sort
-awk -F '\t' '(NR>1) {M=(\$1*1.0 - \$2*1.0);if(M<0) {M=-M;}  printf("%f\t%s\\n",M,\$0);}' TMP/labels.tsv | sort -T TMP -t '\t' -k1,1gr | cut -f2- | head -n 10  > TMP/jeter1.txt
+awk -F '\t' '(NR>1) {M=(\$1*1.0 - \$2*1.0);if(M<0) {M=-M;}  printf("%f\t%s\\n",M,\$0);}' TMP/labels.tsv |\
+	sort -T TMP -t '\t' -k1,1gr |\
+	cut -f2- | head -n 10  > TMP/jeter1.txt
 
 
 if test -s TMP/jeter1.txt ; then
