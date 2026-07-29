@@ -46,10 +46,10 @@ workflow {
 	
 	ch1 = channel.fromPath(params.samplesheet).
 		splitCsv(header:true, sep:'\t').
-		map{T->{
+		map{T->
 			if(T.sex.equals("female")) return T.plus("sex":"XX");
 			if(T.sex.equals("male")) return T.plus("sex":"XY");
-			}}.
+			}.
 		map{[it.sample,it.bam,it.bai,it.sex,it.fasta,it.fai]}.
 		combine(bwa_idx_ch).
 		filter{it[3].equals(it[6])}

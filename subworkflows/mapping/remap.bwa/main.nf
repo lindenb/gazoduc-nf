@@ -50,7 +50,7 @@ workflow REMAP_BWA_01 {
 		version_ch = channel.empty()
 	
 		bams_ch = samplesheet.splitCsv(header:true,sep:'\t').
-			map{T->{
+			map{T->
 				if(T.sample==null || T.sample.isEmpty()) throw new IllegalArgumentException("sample missing");
 				def sample = T.sample;
 				if(T.bam==null || T.bam.isEmpty()) throw new IllegalArgumentException("bam missing");
@@ -65,7 +65,7 @@ workflow REMAP_BWA_01 {
 					}
 				def bed = (T.bed==null || T.bed.isEmpty() || T.bed.equals(".")?"NO_BED":T.bed);
 				return [sample,file(bam),file(bai),file(fasta),file(fai),file(bed)];
-				}}
+				}
 
 		index_bwa = BWA_INDEX(file(params.fasta))
 		remap_ch = REMAP_ONE(genome, bed, index_bwa.output ,bams_ch )

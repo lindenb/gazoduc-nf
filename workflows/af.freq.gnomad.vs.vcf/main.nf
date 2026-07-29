@@ -25,41 +25,75 @@ SOFTWARE.
 nextflow.enable.dsl=2
 
 
-include {runOnComplete;moduleLoad;dumpParams} from '../../modules/utils/functions.nf'
-include {MERGE_VERSION} from '../../modules/version/version.merge.02.nf'
-include {MULTIQC} from '../../subworkflows/multiqc/multiqc.nf'
-
-
-if( params.help ) {
-    dumpParams(params);
-    exit 0
-}  else {
-    dumpParams(params);
-}
-
-
-
+include { runOnComplete                            } from '../../modules/utils/functions.nf'
+include { isBlank                                  } from '../../modules/utils/functions.nf'
+include { GTF_TO_BED           					   } from '../../modules/jvarkit/gtf2bed'
+include { VCF_INPUT                                } from '../../subworkflows/nf/vcf_input'
+include { GTF_INPUT                                } from '../../subworkflows/nf/gtf_input'
 
 workflow {
-	ch = AF_FREQ_GNOMAD_VS_VCF([:],
-		params.genomeId,
-		params.vcf,
-		channel.fromPath(params.bed),
-		params.sample2pop
+	versions = channel.empty()	
+
+	if(isBlank(params.genes)) {
+		exit(-1,"--genes missing");
+		}
+	if(isBlank(params.vcf)) {
+		exit(-1,"--vcf missing");
+		}
+	if(isBlank(params.gtf)) {
+		exit(-1,"--gtf missing");
+		}
+
+	def metadata =[id:"freqgnomad"]
+
+	GTF_INPUT(
+		metadata.plus([
+			arg_name: "gtf",
+			require_index: false,
+			download: true,
+			path: params.gtf
+			]),
+		PREPARE_ONE_REFERENCE.out.dict
 		)
+   
 
-	}
+	gtf_ch = channel.FromPath("${params.genes}")
+			.splitText()
+			.map{t->t.trim()}
+			.filter{t->!isBlank(t) || t.startsWith("#")}
+			.combine(GTF_INPUT.out.gtf)
+			.map{name,meta,gtf->[meta.plus([gene_name:"${name}"]),gtf]}
 
 
-workflow AF_FREQ_GNOMAD_VS_VCF {
-	take:
-		meta
-		genomeId
-		vcf
-		bed
-		sample2pop
-	main:
+	
+	
+	
+	GTF_TO_BED(
+		[[id:"dict"],[]],
+		gtf_ch
+		)
+	versions  = versions.mix(GTF_TO_BED.out.versions)
 
+    VCF_INPUT(
+		metadata.plus([
+			path: params.samplesheet,
+			arg_name: "samplesheet",
+			require_index : true,
+			required: true,
+			unique : false
+			]))
+	versions = versions.mix(VCF_INPUT.out.versions)
+
+
+	gnomad_ch = [[id:"gnomad"],file("${params.gnomad}"),file("${params.gnomad}.tbi")]
+
+	
+	PLOT_INTERVAL(
+		gnomad_ch,
+		VCF_INPUT.out.vcf,
+		GTF_TO_BED.out.bed.map{meta,bed->[meta.plus(title:meta.gene_name,id:meta.gene_name),bed]}
+		)
+	/*
 		version_ch = channel.empty()
 
 		interval_ch = bed.splitCsv(header: false,sep:'\t',strip:true).
@@ -73,85 +107,107 @@ workflow AF_FREQ_GNOMAD_VS_VCF {
 			[[id:"no_mqc_config"],[]],
 			plot_ch.output.collect()
 			)
-
-		version_ch = MERGE_VERSION("vsgnomad",version_ch.collect())
-	emit:
-		version = version_ch
+	*/
+	runOnComplete(workflow)
 	}
 
-runOnComplete(workflow)
 
+/*
 
 process PLOT_INTERVAL {
-tag "${title} n=${L.size()}"
+tag "${meta.id}"
 afterScript "rm -rf TMP"
 input:
-	val(meta)
-	val(genomeId)
-	val(vcf)
+	tuple val(meta1),path(gnomad),path(gnomad_tbi)
+	tuple val(meta2 ),path(vcf),path(vcf_tbi)
+	tuple val(meta ),path(bed)
+	
 	val(sample2pop)
 	tuple val(title),val(L)
 output:
 	path("${params.prefix?:""}${title}.*"),emit:output
-	path("version.xml"),emit:version
+	path("versions"),emit:versions
 script:
+	def af_tag = task.ext.af_tag?:"AF_nfe"
+	def title  = meta.title?:"${bed.name}"
 	def genome = params.genomes[genomeId]
 	def reference = genome.fasta
 	def max_diff=0.1
 	def image_size = 600
+	def args1 = task.ext.args1?:"" 
+	def args2 = task.ext.args2?:"" 
 	def gnomad = genome.gnomad_genome
+	def jvm = task.ext.jvm?:""
 	def description = "compare VCF allele frequencies with <code>${params.af_tag}</code> in gnomad (<code>${gnomad}</code>)."
 """
 hostname 1>&2
-${moduleLoad("bcftools bedtools jvarkit")}
-set -o pipefail
 mkdir -p TMP
 set -x
 
+
+
 # merge exon bed
-cat << EOF |  cut -f1,2,3 | sort -T TMP -t '\t' -k1,1 -k2,2n | bedtools merge > TMP/intervals.bed
-${L.join("\n")}
-EOF
+ cut -f1,2,3 "${bed}"|\\
+ 	sort -T TMP -t '\t' -k1,1 -k2,2n |\\
+	bedtools merge > TMP/intervals.bed
 
 # get gnomad header
 bcftools view --header-only "${gnomad}" > TMP/header.gnomad.vcf
 
 # check INFO/af_xx is present in header
-grep -w -F '${params.af_tag}' TMP/header.gnomad.vcf 1>&2
+grep -F  ',ID=${af_tag},' TMP/header.gnomad.vcf 1>&2
 
-# convert bed for gnomad
-java -jar \${JVARKIT_DIST}/bedrenamechr.jar -f TMP/header.gnomad.vcf --column 1 --convert SKIP TMP/intervals.bed > TMP/gnomad.bed
+# convert bed for gnomad using gnomad dictionary
+java ${jvm} -jar ${jvarkitJar()} bedrenamechr \\
+	-f TMP/header.gnomad.vcf \\
+	--column 1 \\
+	--convert SKIP \\
+	TMP/intervals.bed > TMP/gnomad.bed
 
 # convert the bed for the vcf
 bcftools view --header-only "${vcf}" > TMP/header.user.vcf
-java -jar \${JVARKIT_DIST}/bedrenamechr.jar -f TMP/header.user.vcf --column 1 --convert SKIP TMP/intervals.bed > TMP/user.bed
+java ${jvm} -jar ${jvarkitJar()} bedrenamechr \\
+	-f TMP/header.user.vcf \\
+	--column 1 \\
+	--convert SKIP \\
+	TMP/intervals.bed > TMP/user.bed
 
 
 # extract BAD intervals for gnomad
-bcftools view -O u -G ${params.exclude_gnomad_expression} \
+bcftools view -O u -G \\
+		${args1} \
 		--regions-file TMP/gnomad.bed \
 		"${gnomad}" |\
 	bcftools query -f '%CHROM\t%POS0\t%END\\n' > TMP/exclude.01.bed
 
 # also multi allelic are split in gnomad
-bcftools query -f '%CHROM\t%POS0\t%REF\\n' --regions-file TMP/gnomad.bed "${gnomad}" |\
+bcftools query -f '%CHROM\t%POS0\t%REF\\n' \\
+	--regions-file TMP/gnomad.bed \\
+	"${gnomad}" |\
 	sort -T TMP | uniq -d |\
 	awk '{printf("%s\t%s\t%d\\n",\$1,\$2,int(\$2)+1);}' >> TMP/exclude.01.bed
 
 
 # extract BAD intervals for vcf
-bcftools view -O u -G ${params.exclude_vcf_expression} \
+bcftools view -O u -G \\
+		${args2} \
 		--regions-file TMP/user.bed \
 		"${vcf}" |\
 	bcftools query -f '%CHROM\t%POS0\t%END\\n' > TMP/exclude.02.bed
 
 # merge BAD intervals for gnomad
 cat TMP/exclude.01.bed TMP/exclude.02.bed |\
-	java -jar \${JVARKIT_DIST}/bedrenamechr.jar -f TMP/header.gnomad.vcf  --column 1 --convert SKIP > TMP/exclude.gnomad.bed
+	java ${jvm} -jar ${jvarkitJar()} bedrenamechr \\
+		-f TMP/header.gnomad.vcf \\
+		--column 1 \\
+		--convert SKIP > TMP/exclude.gnomad.bed
 
 # prevent empty file
-if test ! -s TMP/exclude.gnomad.bed ; then
-	awk -F '\t' '{printf("%s\t0\t1\\n",\$1);}' '${reference}.fai' | tail -n 1  > TMP/exclude.gnomad.bed
+if test ! -s TMP/exclude.gnomad.bed
+then
+	java ${jvm} -jar ${jvarkitJar()} dict2bed TMP/header.gnomad.vcf |\\
+		awk -F '\t' '{printf("%s\t0\t1\\n",\$1);}' |\\
+		tail -n 1  > TMP/exclude.gnomad.bed
 fi
 
 
@@ -160,8 +216,11 @@ cat TMP/exclude.01.bed TMP/exclude.02.bed |\
 	java -jar \${JVARKIT_DIST}/bedrenamechr.jar -f TMP/header.user.vcf  --column 1 --convert SKIP > TMP/exclude.user.bed
 
 # prevent empty file
-if test ! -s TMP/exclude.user.bed ; then
-	awk -F '\t' '{printf("%s\t0\t1\\n",\$1);}' '${reference}.fai' | tail -n 1  > TMP/exclude.user.bed
+if test ! -s TMP/exclude.user.bed
+then
+	java ${jvm} -jar ${jvarkitJar()} dict2bed TMP/header.gnomad.vcf |\\
+		awk -F '\t' '{printf("%s\t0\t1\\n",\$1);}' |\\
+		tail -n 1  > TMP/exclude.user.bed
 fi
 
 
@@ -396,3 +455,5 @@ EOF
 """
 }
 
+
+*/

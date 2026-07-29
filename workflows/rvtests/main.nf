@@ -217,7 +217,7 @@ workflow {
 	 */ 
 	if(!isBlank(params.sliding_windows) && "A"=="B") {
 		windows_ch = channel.of("${params.sliding_windows}").
-			flatMap{T->{
+			flatMap{T->
 			def L=[];
 			def a = T.split("[,]");
 			if(a.size()%2!=0) throw new IllegalArgumentException("not a pair ${params.sliding}");
@@ -225,7 +225,7 @@ workflow {
 				L.add([ (a[i+0] as int) , (a[i+1] as int) ]);
 				}
 			return L;
-			}}
+			}
 
 		SETFILE_FOR_SLIDING_WINDOWS(
 			vcf_ch

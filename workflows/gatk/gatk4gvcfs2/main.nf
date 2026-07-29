@@ -185,14 +185,14 @@ workflow {
 
 
 		beds2_ch = SPLIT_BED2(bed_gvcfs).output.
-			flatMap{L1->{
+			flatMap{L1->
 			def key = (L1.get(0) instanceof List? L1.get(0):[L1.get(0)]);
 			def L = []
 			for(i=0;i< key.size();i++) {
 				L.add([key.get(i),L1.get(1)])
 				}
 			return L;
-			}}
+			}
 		beds2_ch.view{"beds2_ch $it"}
 
 		if( params.combine_method.equalsIgnoreCase("genomicsDB")) {

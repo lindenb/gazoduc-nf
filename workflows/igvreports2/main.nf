@@ -48,15 +48,14 @@ workflow {
 	def pedigree = [[id:"pedigree"],(isBlank(params.pedigree)?([]):file("${params.pedigree}"))];
 	
 	if(params.json==null) {
-		log.error("undefined --json");
-		System.exit(-1);
+		exit(-1, "undefined --json");
 		}
 	
 	bams_ch = channel.empty()
 	if(params.samplesheet!=null) {
 		bams_ch  = channel.fromPath(params.samplesheet)
 			.splitCsv(header:true,sep:',')
-			.map{row->{
+			.map{row->
 				if(isBlank(row.bam)) {
 					throw new IllegalArgumentException("property 'bam' missing in ${params.samplesheet} : ${row}");
 					}
@@ -77,13 +76,13 @@ workflow {
 					id = "${row}".md5();
 					}
 				return [id:"${id}",sample:"${sample}",bam:"${row.bam}",bai:"${bai}"];
-				}
+				
 			}.collect()
 		}
 
 	dispatch1 = channel.fromPath(params.json)
 		.splitJson()
-		.map{obj1->{
+		.map{obj1->
 			def obj = obj1.clone();
 			// check object contains fasya
 			if(isBlank(obj.fasta)) {
@@ -167,17 +166,17 @@ workflow {
 				}
 
 			return obj;
-			}}
+			}
 			.filter{row->row.enabled==null || parseBoolean(row.enabled)}
 			.branch{row->
 					with_bam : row.bams!=null && (row.bams instanceof List) && row.bams.size()>1
 					without_bam : true
 				}
 
-		targets_ch = dispatch1.without_bam.map{obj->{
+		targets_ch = dispatch1.without_bam.map{obj->
 			if(params.samplesheet==null) throw new IllegalArgumentException("--samplesheet is undefined and there is no property 'bams' in ${obj}");
 			return obj;
-			}}.combine(bams_ch.map{files->[files]}) //protect from combine
+			}.combine(bams_ch.map{files->[files]}) //protect from combine
 			.map{obj,array->obj.plus(bams:array)}
 			.mix(dispatch1.with_bam)
 			

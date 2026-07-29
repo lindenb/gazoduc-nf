@@ -111,7 +111,7 @@ workflow INDEXCOV {
 		MERGE_BEDS.out.bed
 			.map{meta,bed,_tbi->[meta,bed,bed]} //duplicate bed
 			.splitCsv(header:false,sep:'\t',limit:1)
-			.flatMap{_meta,header,bed->{
+			.flatMap{_meta,header,bed->
 				def min_n_samples = 20;
 				def L=[];
 				if(header.size()-3 < min_n_samples) {
@@ -124,7 +124,7 @@ workflow INDEXCOV {
 						])
 					}
 				return L;
-				}}
+				}
 			)
 	versions = versions.mix(EXTRACT_SINGLETONS.out.versions)
 

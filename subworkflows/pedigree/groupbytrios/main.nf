@@ -34,7 +34,7 @@ def mapper(def id,def row){
 def groupBy(def L0) {
     def id2data = [:];
     def used = [:];
-    L0.each{item->{
+    L0.each{item->
         if(!(item instanceof List)) throw new IllegalArgumentException("Not a LIST: ${item}}");
         if(isBlank(item[0].id))  throw new IllegalArgumentException("id missing in ${item}}");
         def sn = item[0].id;
@@ -42,10 +42,10 @@ def groupBy(def L0) {
 
         id2data[sn]=item;
         used[sn]=false;
-        }}
+        }
     def L=[];
 
-    L0.each{item->{
+    L0.each{item->
         def meta = item[0];
         def sn = meta.id;
         if(used[sn]==true) return;
@@ -60,11 +60,11 @@ def groupBy(def L0) {
             used[father[0].id]=true;
             used[mother[0].id]=true;
             }
-        }}
+        }
 
 
 
-    L0.each{item->{
+    L0.each{item->
         def meta = item[0];
         def sn = meta.id;
         if(used[sn]==true) return;
@@ -76,9 +76,9 @@ def groupBy(def L0) {
             used.put(meta.id,true);
             used.put(father[0].id,true);
             }
-        }}
+        }
 
-      L0.each{item->{
+      L0.each{item->
         def meta = item[0];
         def sn = meta.id;
         if(used[sn]==true) return;
@@ -90,13 +90,13 @@ def groupBy(def L0) {
             used.put(meta.id,true);
             used.put(mother[0].id,true);
             }
-        }}
+        }
 
-     L0.each{item->{
+     L0.each{item->
         def sn = item[0].id;
         if(used[sn]==true) return;
         L.add(item);
-        }}
+        }
 
     if(L.size()!=L0.size()) exit(-1,"GROUP_BY_TRIOS L.size()=${L.size()}!=L0.size()=${L0.size()}");
     return L;

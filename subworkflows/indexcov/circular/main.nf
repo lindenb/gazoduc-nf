@@ -45,7 +45,7 @@ workflow INDEXCOV_TO_SVG {
 		ch1 = bed
 			.map{meta,bedf->[meta,bedf,bedf]}//duplicate bed
 			.splitCsv(header:false,sep:'\t',limit:1)
-			.flatMap{meta,header,bedf->{
+			.flatMap{meta,header,bedf->
 				def L=[];
 				def r_max = ((metadata.radius?:1000)*1.0)-50;
 				def r_min  = r_max*0.1;
@@ -65,7 +65,7 @@ workflow INDEXCOV_TO_SVG {
 					r -= dr;
 					}
 				return L;
-				}}
+				}
 
 		FAI_TO_SVG(metadata,fai,dict)
 		versions = versions.mix(FAI_TO_SVG.out.versions)

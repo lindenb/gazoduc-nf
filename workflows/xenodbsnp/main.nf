@@ -48,9 +48,6 @@ workflow {
 	
 		ch1 = channel.fromPath(params.samplesheet)
 			.splitCsv(headet:true,sep:',')
-			.map{row->{
-				return row;
-			}}
 
 
 		
@@ -61,7 +58,7 @@ workflow {
 			)
 		ch4_ch = DOWNLOAD_VCF(ch1_ch.
 			filter{it.liftover==true}.
-			map{T->{
+			map{T->
 			if(T.containsKey("vcf") && !T.containsKey("vcfs")) {
 				return T.plus("vcfs":[T.vcf]);
 				}
@@ -69,12 +66,12 @@ workflow {
 				{
 				return T;
 				}
-			}}.flatMap{T->T.vcfs.collect{V->[T.name,T.priority,V]}})	
+			}.flatMap{T->T.vcfs.collect{V->[T.name,T.priority,V]}})	
 
 		ch5_ch = VCF2INTERVALS(ch4_ch.output)
 		
 		ch6_ch = ch5_ch.output.splitText().
-			map{T->{T[2]=T[2].trim(); return T;}}.
+			map{T->T[2]=T[2].trim(); return T}.
 			join(ch3_ch.output)
 		
 		ch7_ch = LIFTOVER_INTERVAL(json.name,json.fasta,ch6_ch)
@@ -84,7 +81,7 @@ workflow {
 			json.fasta,
 			ch1_ch.
                         filter{it.liftover==false}.
-			map{T->{
+			map{T->
 			if(T.containsKey("vcf") && !T.containsKey("vcfs")) {
 				return T.plus("vcfs":[T.vcf]);
 				}
@@ -92,7 +89,7 @@ workflow {
 				{
 				return T;
 				}
-			}}.flatMap{T->T.vcfs.collect{V->[T.name,T.priority,V]}}
+			}.flatMap{T->T.vcfs.collect{V->[T.name,T.priority,V]}}
 			)
 	
 

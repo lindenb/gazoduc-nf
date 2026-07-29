@@ -273,15 +273,15 @@ workflow {
 	 */ 
 	if(!isBlank(params.sliding_windows)) {
 		windows_ch = channel.of("${params.sliding_windows}")
-			.flatMap{T->{
+			.flatMap{T->
 				def L=[];
 				def a = T.split("[,]");
-				if(a.size()%2!=0) exit(-1,"not a pair ${params.sliding}");
+				if(a.size()%2!=0) exit(-1,"not a serie of pairs of integer: ${params.sliding}");
 				a.collate(2).each{pair->
 					L.add([ (pair[0] as int) , (pair[1] as int) ]);
 					}
 				return L;
-				}}
+				}
 
 		REGENIE_SLIDING_ANNOT(
 			VCF_TO_CONTIGS.out.vcf

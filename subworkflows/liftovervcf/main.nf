@@ -59,10 +59,10 @@ workflow LIFTOVER_VCF {
             .map{meta,build->[meta,toUcsc(build)]}
             .unique()
             .groupTuple()
-            .map{meta,builds->{
+            .map{meta,builds->
                 verify(builds.size()==1,"multiple builds for ${meta}")
                 return [meta,builds[0]];
-                }}
+                }
             .map{meta,build->[meta,build]}
             .join(vcfs)
             .combine(dict_ch)

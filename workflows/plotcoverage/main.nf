@@ -120,12 +120,12 @@ workflow {
 			channel.of(bed).map{_meta,bed_file->bed_file}
 				.splitCsv(sep:'\t',header:false)
 				.map{row->[row[0],(row[1] as int)+1 ,(row[2] as int)]}
-				.map{row->{
+				.map{row->
 					def len =  row[2]-row[1];
 					def factor = 2.0;
 					def len2 = (len*factor+1) as int;
 					return [contig:row[0], start: (row[1]-len2>0?row[1]-len2:1), end: row[2]+len2];
-					}}
+					}
 				.combine(META_TO_BAMS.out.bams)
 				.map{row,meta,bam,bai->[meta.plus(row),bam,bai]}
 			)

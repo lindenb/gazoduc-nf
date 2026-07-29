@@ -46,15 +46,15 @@ workflow VCF_TO_INTERVALS_DEPRECATED {
 	
 		ch1 = VCF_TO_BED.out.bed.
 			map{it instanceof List?it:[it]}.
-			flatMap{v->{
+			flatMap{v->
 				def L1=[];
 				for(X in v[1]) {
 					L1.add([v[0],X]);
 					}
 				return L1;
-			}}.
+			}.
 			combine(bed).
-			map{[it[0],it[1],it[3]]}.
+			map{t->[t[0],t[1],t[3]]}.
 			view()
 
 		BEDTOOLS_INTERSECT(

@@ -101,7 +101,7 @@ workflow FASTMAP {
 		version_ch = channel.empty()
 
 		fastq_ch = fastqs.splitCsv(header:true,sep:'\t').
-			flatMap{T->{
+			flatMap{T->
 				int n = (params.fastq_nchunks as int);
 				def array = [];
 				for(int i=0;i< n;i++) {
@@ -109,7 +109,7 @@ workflow FASTMAP {
 					array.add(h);	
 					}
 				return array;
-				}}
+				}
 		splitter_ch = COMPILE_FASTQ_SPLITTER(meta)
 		version_ch = version_ch.mix(splitter_ch.version)
 

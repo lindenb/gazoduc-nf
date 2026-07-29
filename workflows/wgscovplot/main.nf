@@ -127,10 +127,7 @@ workflow PLOT_WGS_COVERAGE {
 
 		genome_length_ch = BEDTOOLS_INTERSECT.out.bed
             .splitCsv(sep:'\t',header:false)
-            .map{meta,tokens->{
-                return [meta,(tokens[2] as long)-(tokens[1] as long)];
-                }
-                }
+            .map{meta,tokens->[meta,(tokens[2] as long)-(tokens[1] as long)]}
             .groupTuple()
             .map{meta,lengths->[meta,lengths.sum()]}
 
@@ -167,7 +164,7 @@ workflow PLOT_WGS_COVERAGE {
 			.combine(max_cov)
 			.map{meta,bed,max_cov->[meta.plus(coverage_max:max_cov),bed]}
 			.collect(flat:false)
-			.flatMap{rows->{
+			.flatMap{rows->
 				def L=rows.collect();
 				def r_max = (metadata.radius*1.0)-50;
 				def r_min  = r_max*0.1;
@@ -189,7 +186,7 @@ workflow PLOT_WGS_COVERAGE {
 					}
 				
 				return L;
-				}}
+				}
 		MOSDEPTH_TO_BED(regions_ch)
 		versions = versions.mix(MOSDEPTH_TO_BED.out.versions)
 		

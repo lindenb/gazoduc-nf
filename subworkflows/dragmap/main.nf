@@ -65,20 +65,19 @@ workflow MAP_DRAGMAP {
 
 		if(metadata.with_fastp==null || metadata.with_fastp==true) {
 			FASTP(
-				fastqs.map{met,R1,R2->{
+				fastqs.map{met,R1,R2->
 					if(R2) return [met,[R1,R2]];
 					return [met,[R1]]
-					}}
+					}
 				)
 			versions = versions.mix(FASTP.out.versions)
 			
 
-			fastqs = FASTP.out.fastqs.map{meta2,fqs->{
+			fastqs = FASTP.out.fastqs.map{meta2,fqs->
 					if(fqs.size()==1) return [meta2,fqs[0],[]];
 					if(fqs.size()!=2) throw new IllegalArgumentException("Boum after FASTP ${meta2} ${fqs}"); 
 					def L1 = fqs.sort();
 					return [meta2,L1[0],L1[1] ];
-					}
 				}
 			}
 		

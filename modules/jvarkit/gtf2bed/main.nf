@@ -51,7 +51,7 @@ process GTF_TO_BED {
     ${gtf.name.endsWith(".gz")?"gunzip -c ":"cat"} ${gtf} |\\
 	${cmd1} |\\
         awk -F '\t' '${awk_expr}' |\\
-	java  ${jvm} -jar ${jvarkitJar()}  gtf2bed -R "${dict}" ${args} |\\
+	java  ${jvm} -jar ${jvarkitJar()}  gtf2bed ${dict?"-R \"${dict}\"":""} ${args} |\\
 	${cmd2} |\\
 	sort -S ${task.memory.kilo} -T TMP -t '\t' -k1,1 -k2,2n |\\
 	${cmd3} > TMP/jeter.bed

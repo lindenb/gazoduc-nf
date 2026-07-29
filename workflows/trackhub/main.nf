@@ -56,7 +56,7 @@ workflow {
 
 		vcf_ch = VCF_INPUT.out.vcf
 			.map{meta,vcf,tbi->[meta.plus(id:makeKey(vcf)),vcf,tbi]}
-			.map{meta,vcf,tbi->{
+			.map{meta,vcf,tbi->
 				if(!isBlank(meta.type)) return [meta,vcf,tbi];
 				def type = "undefined":
 				if(vcf.name.endsWith(".g.vcf.gz")) {
@@ -68,8 +68,7 @@ workflow {
 				else if(vcf.name.endsWith(".sv.vcf.gz")) {
 					type="sv"
 					}
-				return  [meta.plus(type:"${type}"),vcf,tbi];
-				}
+				return  [meta.plus(type:"${type}"),vcf,tbi];	
 			}
 			.filter{meta,_vcf,_tbi->meta.type!="skip"}
 		

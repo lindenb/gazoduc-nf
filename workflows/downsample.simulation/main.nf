@@ -162,16 +162,16 @@ workflow {
 	
 		bams_ch= bams_ch
 		   		.mix(DOWNSAMPLE.out.bam)
-		   		.map{meta,bam,bai->{[
+		   		.map{meta,bam,bai->[
 		   			meta.plus(collection: (meta.depth?"DP"+meta.depth:"RAW"), original_sample: meta.id), // ADD COLLECTION, SRC SAMPLE
 		   			bam,
 		   			bai
-		   			]}}
-		   		.map{meta,bam,bai->{[
+		   			]}
+		   		.map{meta,bam,bai->[
 		   			meta.plus(id: meta.id+(meta.depth?".DP"+meta.depth:"")), // MODIFY ID for GATK
 		   			bam,
 		   			bai
-		   			]}}
+		   			]}
 		 
 	META_TO_PED(
 		hash_ref,
