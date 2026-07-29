@@ -24,28 +24,52 @@ SOFTWARE.
 */
 
 
-process CONCAT_FILES_01 {
-afterScript "rm -rf TMP"
+process CAT {
+tag "${meta.id}"
 label "process_single"
-time "3h"
+afterScript "rm -rf TMP"
 input:
-        path("INPUT/*")
+        tuple val(meta),path(input_files)
 output:
-        path("concat*"),emit:output
+        tuple val(meta),path("*.concat.*"),optional:true,emit:output
+        path("versions.yml"),emit:versions
 script:
-	def suffix = (task.ext && task.ext.suffix ? task.ext.suffix : ".list")
-	def concat_n_files = (task.ext && task.ext.concat_n_files ? task.ext.concat_n_files:50)
-	def downstream_cmd  = (task.ext && task.ext.downstream_cmd ? task.ext.downstream_cmd:"")
+	def concat_n_files = task.ext.concat_n_files?:100
+	def cmd1 = task.ext.cmd1?:"cat"
+	def cmd2 = task.ext.cmd2?:"cat"
+	def prefix = task.ext.prefix?:"${meta.id}"
+	def suffix = task.ext.suffix?:"txt"
+	def ignore_empty = (task.ext.ignore_empty as boolean)
 """
-hostname 1>&2
-
 mkdir -p TMP
-find ./INPUT/ -type l > TMP/jeter.txt
 
-xargs -a TMP/jeter.txt -L ${concat_n_files} cat ${downstream_cmd} > TMP/concat.data
+if ${(input_files instanceof List)}
+then
 
-mv TMP/concat.data "concat${suffix}"
+cat << EOF | grep -v '^\$' > TMP/jeter.list
+${input_files.join("\n")}
+EOF
 
-sleep 5
+else
+
+echo "${input_files}" > TMP/jeter.list
+
+fi
+
+xargs -a TMP/jeter.list -L ${concat_n_files} ${cmd1} | ${cmd2} > TMP/concat.data
+
+if ${ignore_empty?"test -s TMP/concat.data":"true"}
+then
+	mv -v TMP/concat.data "${prefix}.concat.${suffix}"
+fi
+
+touch versions.yml
+sleep 2
+"""
+stub:
+	def prefix = task.ext.prefix?:"${meta.id}"
+	def suffix = task.ext.suffix?:"txt"
+"""
+touch versions.yml ${prefix}.concat.${suffix}
 """
 }

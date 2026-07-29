@@ -109,7 +109,9 @@ workflow {
 
     JVARKIT_VCFGNOMAD(
         gnomad_ch,
-        BCFTOOLS_MERGE.out.vcf.map{meta,vcf,_tbi->[meta,vcf]}
+        BCFTOOLS_MERGE.out.vcf
+		.mix(BCFTOOLS_MERGE.out.bcf)
+		.map{meta,vcf,_tbi->[meta,vcf]}
         )
     versions = versions.mix(JVARKIT_VCFGNOMAD.out.versions)
 

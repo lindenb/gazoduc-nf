@@ -24,57 +24,95 @@ SOFTWARE.
 */
 nextflow.enable.dsl=2
 
-
+include { parseBoolean                             } from '../../modules/utils/functions.nf'
 include { runOnComplete                            } from '../../modules/utils/functions.nf'
+include { jvarkitJar                               } from '../../modules/utils/functions.nf'
 include { isBlank                                  } from '../../modules/utils/functions.nf'
-include { GTF_TO_BED           					   } from '../../modules/jvarkit/gtf2bed'
+include { GTF_TO_BED                               } from '../../modules/jvarkit/gtf2bed'
 include { VCF_INPUT                                } from '../../subworkflows/nf/vcf_input'
-include { GTF_INPUT                                } from '../../subworkflows/nf/gtf_input'
+include { BED_TO_CONTIGS                           } from '../../subworkflows/bed/bed2contigs'
+include { VCF_TO_CONTIGS                           } from '../../subworkflows/bcftools/vcf2contigs'
+include { GHOSTSCRIPT_MERGE                        } from '../../modules/gs/merge'
+include { CAT as CAT_DIFF                          } from '../../modules/utils/cat'
+include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref'
+include { COMPILE_VERSIONS                         } from '../../modules/versions/main.nf'
+include { MULTIQC                                  } from '../../modules/multiqc'
 
 workflow {
-	versions = channel.empty()	
+	versions = channel.empty()
+	multiqc = channel.empty()	
 
-	if(isBlank(params.genes)) {
-		exit(-1,"--genes missing");
+	if(isBlank(params.fasta)) {
+		exit(-1,"--fasta missing");
 		}
-	if(isBlank(params.vcf)) {
-		exit(-1,"--vcf missing");
+	if(isBlank(params.samplesheet)) {
+		exit(-1,"--samplesheet missing");
 		}
-	if(isBlank(params.gtf)) {
+	if(params.genes!=null && isBlank(params.gtf)) {
 		exit(-1,"--gtf missing");
 		}
-
+	
 	def metadata =[id:"freqgnomad"]
 
-	GTF_INPUT(
-		metadata.plus([
-			arg_name: "gtf",
-			require_index: false,
-			download: true,
-			path: params.gtf
-			]),
-		PREPARE_ONE_REFERENCE.out.dict
+	PREPARE_ONE_REFERENCE(
+		metadata.plus([skip_scatter:true]),
+		channel.fromPath(params.fasta)
+			.map{f->[[id:f.baseName],f]}
 		)
+    versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
+
    
+	genes_ch = channel.empty()
 
-	gtf_ch = channel.FromPath("${params.genes}")
-			.splitText()
-			.map{t->t.trim()}
-			.filter{t->!isBlank(t) || t.startsWith("#")}
-			.combine(GTF_INPUT.out.gtf)
-			.map{name,meta,gtf->[meta.plus([gene_name:"${name}"]),gtf]}
+	if(params.genes!=null) {
+		if(isBlank(params.gtf)) {
+			exit(-1,"--gtf missing");
+			}
+
+		gtf_ch = channel.fromPath("${params.genes}")
+				.splitText()
+				.map{t->t.trim()}
+				.filter{t->!isBlank(t) || t.startsWith("#")}
+				.combine(channel.of([[id:"gtf"],file("${params.gtf}")]))
+				.map{name,meta,gtf->[meta.plus([id:"${name}",gene_name:"${name}",title:"${name}"]),gtf]}
+		
+		GTF_TO_BED(
+			PREPARE_ONE_REFERENCE.out.dict,
+			gtf_ch
+			)
+		versions  = versions.mix(GTF_TO_BED.out.versions)
+
+		genes_ch = genes_ch.mix(GTF_TO_BED.out.bed)
+		}
+	
+	if(params.bed!=null ) {
+		if(params.bed.endsWith(".list")) {
+			bed_ch = channel.fromPath("${params.bed}")
+				.splitText()
+				.map{t->t.trim()}
+				.filter{t->!t.isEmpty() || t.startsWith("#")}
+				.map{f->file(f)}
+				.map{f->[[id:"${f.simpleName}"],f]}
+			}
+		else
+			{
+			bed_ch = channel.fromPath("${params.bed}")
+				.map{f->[[id:"${f.simpleName}"],f]}
+			}
+		bed_ch = bed_ch.map{meta,bed->[meta.plus([gene_name:"${meta.id}",title:"${meta.id}"]),bed]}
+
+		genes_ch = genes_ch.mix(bed_ch)
+		}
+	
 
 
-	
-	
-	
-	GTF_TO_BED(
-		[[id:"dict"],[]],
-		gtf_ch
+	BED_TO_CONTIGS(
+		metadata.plus([first_line:(params.bed==null)]),
+		genes_ch
 		)
-	versions  = versions.mix(GTF_TO_BED.out.versions)
-
-    VCF_INPUT(
+	versions  = versions.mix(BED_TO_CONTIGS.out.versions)
+	
+        VCF_INPUT(
 		metadata.plus([
 			path: params.samplesheet,
 			arg_name: "samplesheet",
@@ -84,191 +122,183 @@ workflow {
 			]))
 	versions = versions.mix(VCF_INPUT.out.versions)
 
-
+	
 	gnomad_ch = [[id:"gnomad"],file("${params.gnomad}"),file("${params.gnomad}.tbi")]
+
+	VCF_TO_CONTIGS(
+		metadata,
+		VCF_INPUT.out.vcf
+		)
+	versions = versions.mix(VCF_TO_CONTIGS.out.versions)
+
+	/** group bed and vcf per contig */
+	dispatch1 = BED_TO_CONTIGS.out.bed
+		.combine(VCF_TO_CONTIGS.out.vcf)
+		.filter{meta1,_bed,meta2,_vcf,_tbi->meta1.contig==meta2.contig}
+		.map{meta1,bed,_meta2,vcf,tbi->[meta1,bed,[vcf,tbi]]}
+		.groupTuple()
+		.map{meta,beds,vcffiles->[meta,beds[0],vcffiles.flatten().sort()]}
+		.multiMap{meta,bed,vcffiles->
+			bed: [meta,bed]
+			vcf: [meta,vcffiles]
+		}
 
 	
 	PLOT_INTERVAL(
+		PREPARE_ONE_REFERENCE.out.fasta,
+		PREPARE_ONE_REFERENCE.out.fai,
 		gnomad_ch,
-		VCF_INPUT.out.vcf,
-		GTF_TO_BED.out.bed.map{meta,bed->[meta.plus(title:meta.gene_name,id:meta.gene_name),bed]}
+		[ [id:"sample2pop"],(params.sample2pop==null?([]):file("${params.sample2pop}"))],
+		dispatch1.vcf,
+		dispatch1.bed
 		)
-	/*
-		version_ch = channel.empty()
+	versions = versions.mix(PLOT_INTERVAL.out.versions)
+	multiqc = multiqc.mix(PLOT_INTERVAL.out.png)
 
-		interval_ch = bed.splitCsv(header: false,sep:'\t',strip:true).
-			map{T->[(T.size() < 4 ? "ALL":T[3]), T[0]+"\t"+T[1]+"\t"+T[2] ]}.
-			groupTuple()
+	CAT_DIFF(
+		PLOT_INTERVAL.out.diff
+			.map{_m,f->f}
+			.collect()
+			.map{f->[[id:metadata.id],f.sort()]}
+		)
 
-		plot_ch = PLOT_INTERVAL([:], genomeId, vcf, sample2pop, interval_ch)
-		version_ch = version_ch.mix(plot_ch.version)
+	
+	GHOSTSCRIPT_MERGE(
+		PLOT_INTERVAL.out.pdf
+			.map{_m,f->f}
+			.collect()
+			.map{f->[[id:metadata.id],f.sort()]}
+		)
 
+	versions = versions.mix(GHOSTSCRIPT_MERGE.out.versions)
+
+	if(parseBoolean(params.with_multiqc)) {
+		COMPILE_VERSIONS(versions.collect())
+		
 		MULTIQC(
-			[[id:"no_mqc_config"],[]],
-			plot_ch.output.collect()
+			[[id:"noconfig"],[]] ,
+			multiqc
+				.map{_meta,f->f}
+				.mix(COMPILE_VERSIONS.out.multiqc)
+				.collect()
+				.map{files->[metadata,files.sort()]}
 			)
-	*/
+		}
 	runOnComplete(workflow)
 	}
 
-
-/*
-
 process PLOT_INTERVAL {
+label "process_single"
 tag "${meta.id}"
 afterScript "rm -rf TMP"
+conda "${moduleDir}/../../conda/bioinfo.01.yml"
+
 input:
-	tuple val(meta1),path(gnomad),path(gnomad_tbi)
-	tuple val(meta2 ),path(vcf),path(vcf_tbi)
+	tuple val(meta1),path(fasta)
+	tuple val(meta2),path(fai)
+	tuple val(meta3),path(gnomad),path(gnomad_tbi)
+	tuple val(meta4),path(sample2pop)
+	tuple val(meta5),path(vcfs)
 	tuple val(meta ),path(bed)
-	
-	val(sample2pop)
-	tuple val(title),val(L)
 output:
-	path("${params.prefix?:""}${title}.*"),emit:output
-	path("versions"),emit:versions
+	tuple val(meta),path("*.differences.txt"),optional:true,emit:diff
+	tuple val(meta),path("*.pdf"),optional:true,emit:pdf
+	tuple val(meta),path("*.png"),optional:true,emit:png
+	path("versions.yml"),emit:versions
 script:
+	def vcfs_only =  vcfs.findAll{t->t.name.endsWith(".vcf.gz") || t.name.endsWith(".bcf")}
 	def af_tag = task.ext.af_tag?:"AF_nfe"
-	def title  = meta.title?:"${bed.name}"
-	def genome = params.genomes[genomeId]
-	def reference = genome.fasta
-	def max_diff=0.1
-	def image_size = 600
-	def args1 = task.ext.args1?:"" 
-	def args2 = task.ext.args2?:"" 
-	def gnomad = genome.gnomad_genome
 	def jvm = task.ext.jvm?:""
-	def description = "compare VCF allele frequencies with <code>${params.af_tag}</code> in gnomad (<code>${gnomad}</code>)."
+	def max_diff = task.ext.max_diff?:0.1	
+	def args1  = task.ext.args1?:""
+	def args2  = task.ext.args2?:""
+	def pdf = true
+	def image_size = ((task.ext.image_size?:500)/(pdf?72.0:1) as int)
+	def prefix = task.ext.prefix?:"${meta.id}"
+	def max_af = task.ext.max_af?:-1
+	def left_align = (task.ext.left_align as boolean)
 """
-hostname 1>&2
 mkdir -p TMP
 set -x
 
-
-
 # merge exon bed
- cut -f1,2,3 "${bed}"|\\
- 	sort -T TMP -t '\t' -k1,1 -k2,2n |\\
+
+cut -f1,2,3 "${bed}"|\\
+ 	sort -T TMP -S ${task.memory.kilo} -t '\t' -k1,1 -k2,2n |\\
 	bedtools merge > TMP/intervals.bed
 
-# get gnomad header
-bcftools view --header-only "${gnomad}" > TMP/header.gnomad.vcf
 
-# check INFO/af_xx is present in header
-grep -F  ',ID=${af_tag},' TMP/header.gnomad.vcf 1>&2
+# sample in vcf
+bcftools query -l "${vcfs_only[0]}" |\\
+	sort -T TMP |\\
+	uniq > TMP/samples.txt
 
-# convert bed for gnomad using gnomad dictionary
+if ${sample2pop?true:false}
+then
+	sort -t '\t' -k1,1 "${sample2pop}" |\\
+			join -t '\t' -o '1.1,2.2' -1 1 -2 1 TMP/samples.txt - > TMP/sample2pop.tsv
+	
+	cut -f1 TMP/sample2pop.tsv >  TMP/samples.txt
+
+else
+	sed 's/\$/\tuser/'  TMP/samples.txt >  TMP/sample2pop.tsv
+fi
+
+
+
+# convert the bed for the user vcf
 java ${jvm} -jar ${jvarkitJar()} bedrenamechr \\
-	-f TMP/header.gnomad.vcf \\
-	--column 1 \\
-	--convert SKIP \\
-	TMP/intervals.bed > TMP/gnomad.bed
-
-# convert the bed for the vcf
-bcftools view --header-only "${vcf}" > TMP/header.user.vcf
-java ${jvm} -jar ${jvarkitJar()} bedrenamechr \\
-	-f TMP/header.user.vcf \\
+	-f ${vcfs_only[0]} \\
 	--column 1 \\
 	--convert SKIP \\
 	TMP/intervals.bed > TMP/user.bed
 
+# convert the bed for the gnomad
+java ${jvm} -jar ${jvarkitJar()} bedrenamechr \\
+	-f "${gnomad}" \\
+	--column 1 \\
+	--convert SKIP \\
+	TMP/intervals.bed > TMP/gnomad.bed
 
-# extract BAD intervals for gnomad
-bcftools view -O u -G \\
-		${args1} \
-		--regions-file TMP/gnomad.bed \
-		"${gnomad}" |\
-	bcftools query -f '%CHROM\t%POS0\t%END\\n' > TMP/exclude.01.bed
 
-# also multi allelic are split in gnomad
-bcftools query -f '%CHROM\t%POS0\t%REF\\n' \\
+## extract variants for gnomad
+bcftools view -O u  ${args2} \
 	--regions-file TMP/gnomad.bed \\
-	"${gnomad}" |\
-	sort -T TMP | uniq -d |\
-	awk '{printf("%s\t%s\t%d\\n",\$1,\$2,int(\$2)+1);}' >> TMP/exclude.01.bed
+	"${gnomad}" |\\
+	${left_align?"bcftools norm --fasta-ref \"${fasta}\" -O u |":""} \\
+	bcftools query -f '%CHROM\t%POS\t%REF\t%ALT,%INFO/${af_tag}\\n' |\\
+	sort -T TMP -S ${task.memory.kilo} -t ',' -k1,1 > TMP/gnomad.af.csv
 
+head TMP/gnomad.af.csv 1>&2
 
-# extract BAD intervals for vcf
-bcftools view -O u -G \\
-		${args2} \
-		--regions-file TMP/user.bed \
-		"${vcf}" |\
-	bcftools query -f '%CHROM\t%POS0\t%END\\n' > TMP/exclude.02.bed
-
-# merge BAD intervals for gnomad
-cat TMP/exclude.01.bed TMP/exclude.02.bed |\
-	java ${jvm} -jar ${jvarkitJar()} bedrenamechr \\
-		-f TMP/header.gnomad.vcf \\
-		--column 1 \\
-		--convert SKIP > TMP/exclude.gnomad.bed
-
-# prevent empty file
-if test ! -s TMP/exclude.gnomad.bed
-then
-	java ${jvm} -jar ${jvarkitJar()} dict2bed TMP/header.gnomad.vcf |\\
-		awk -F '\t' '{printf("%s\t0\t1\\n",\$1);}' |\\
-		tail -n 1  > TMP/exclude.gnomad.bed
-fi
-
-
-# merge BAD intervals for vcf
-cat TMP/exclude.01.bed TMP/exclude.02.bed |\
-	java -jar \${JVARKIT_DIST}/bedrenamechr.jar -f TMP/header.user.vcf  --column 1 --convert SKIP > TMP/exclude.user.bed
-
-# prevent empty file
-if test ! -s TMP/exclude.user.bed
-then
-	java ${jvm} -jar ${jvarkitJar()} dict2bed TMP/header.gnomad.vcf |\\
-		awk -F '\t' '{printf("%s\t0\t1\\n",\$1);}' |\\
-		tail -n 1  > TMP/exclude.user.bed
-fi
-
-
-
-# extract gnomad
-bcftools view -O u -m 2 -M 2 --types '${params.variant_types}' \
-		${params.gnomadViewOpt?:""} \
-		--regions-file TMP/gnomad.bed \
-		"${gnomad}" |\
-	bcftools view -O u --targets-file ^TMP/exclude.gnomad.bed --targets-overlap 1 |\
-	bcftools query -f '%CHROM\t%POS\t%REF\t%ALT,%INFO/${params.af_tag}\\n' |\
-	java -jar \${JVARKIT_DIST}/bedrenamechr.jar -f TMP/header.user.vcf  --column 1 --convert SKIP |\
-	sort -T . -t ',' -k1,1 > TMP/gnomad.af.csv
-
-# extract samples in vcf
-bcftools query --list-samples "${vcf}" | sort | uniq > TMP/samples.vcf.txt
-
-touch TMP/labels.tsv
-
-
-# get a file sample/population
-if ${file(sample2pop).name.equals("NO_FILE")} ; then
-	bcftools query -l '${vcf}' | awk '{printf("%s\tALL\\n",\$1);}' > TMP/samples.txt
-else
-	cp -v "${sample2pop}" TMP/samples.txt
-fi
-
-
-cut -f2 TMP/samples.txt  | uniq | sort | uniq | while read POP
+cut -f2 TMP/sample2pop.tsv  | uniq | sort -T TMP | uniq | while read POP
 do
+
+	# label for outliers
+	echo "gnomad\tuser_vcf\tlabel\tpopulation" > TMP/labels.tsv
+
 	# subset samples for this population
-	awk -v P=\${POP} -F '\t' '(\$2==P) {print \$1;}' TMP/samples.txt |\
-		sort | uniq | comm -12 TMP/samples.vcf.txt - > TMP/pop.samples.txt 
+	awk -v P=\"\${POP}" -F '\t' '(\$2==P) {print \$1;}' TMP/sample2pop.tsv |\\
+		sort -T TMP | uniq > TMP/pop.samples.txt 
 	
 	if ! [ -s TMP/pop.samples.txt ] ; then
 		continue
 	fi
 
 	# extract samples
-	bcftools norm -f "${reference}" --regions-file TMP/user.bed --multiallelics -any -O u "${vcf}" |\\
-	bcftools view -O u -m 2 -M 2 \\
-		--types '${params.variant_types}' \\
-		${params.userViewOpt?:""} \\
-		--samples-file TMP/pop.samples.txt | \\
-	bcftools view -i 'ALT!="*"' -O u --targets-file ^TMP/exclude.user.bed --targets-overlap 1 |\
-	bcftools +fill-tags -O u -- -t AF |\
-	bcftools query -f '%CHROM\t%POS\t%REF\t%ALT,%INFO/AF\\n' |\
-	sort -T TMP -t ',' -k1,1 > TMP/user.af.csv
+	bcftools concat --regions-file TMP/user.bed  -a ${vcfs_only.join(" ")} -O u |\\
+		bcftools view --samples-file TMP/pop.samples.txt -O u |\\
+		bcftools norm --multiallelics -both -O u - |\\
+		${left_align?"bcftools norm --fasta-ref \"${fasta}\" -O u |":""} \\
+		bcftools +fill-tags -i 'AC>0 && ALT!="*"' -O u -- -t AC,AF |\\
+		bcftools view -O u ${args1} |\\
+		bcftools query -f '%CHROM\t%POS\t%REF\t%ALT,%INFO/AF\\n' |\
+		java ${jvm} -jar ${jvarkitJar()} bedrenamechr \\
+			-f ${gnomad} \\
+			--column 1 \\
+			--convert SKIP |\\
+		sort -S ${task.memory.kilo} -T TMP -t ',' -k1,1 |\\
+		uniq> TMP/user.af.csv
 	
 	join -o '1.1,2.1,1.2,2.2' -t ',' -1 1 -2 1 TMP/gnomad.af.csv TMP/user.af.csv > TMP/join.csv
 
@@ -281,16 +311,29 @@ do
 	awk -F, '!(\$3=="." || \$4==".")' TMP/join.csv > TMP/join.csv.bis
 	mv -v TMP/join.csv.bis TMP/join.csv
 
+	head TMP/join.csv 1>&2
 
 	# high differences
-	awk -vPOP=\${POP} -F, '{T=\$1;if(T=="NA") T=\$2; split(T,a,/[\t]/); W=sprintf("%s:%d:%s:%s:%s",a[1],a[2],a[3],a[4],POP);A=\$3*1.0;B=\$4*1.0;D=A-B; if(D<0) D=D*-1;if(D>=${max_diff}) {printf("%f\t%f\t%s\\n",\$3,\$4,W);}  }' TMP/join.csv |\\
+	awk -vPOP=\${POP} -F, '{
+			T=\$1;
+			if(T=="NA") T=\$2;
+			split(T,a,/[\t]/);
+			W=sprintf("%s:%d:%s:%s",a[1],a[2],a[3],a[4]);
+			A=\$3*1.0;
+			B=\$4*1.0;
+			D=A-B;
+			if(D<0) D=D*-1;
+			if(D>=${max_diff}) {
+				printf("%f\t%f\t%s\t%s\\n",\$3,\$4,W,POP);
+				}
+			}' TMP/join.csv |\\
 		sort | uniq >> TMP/labels.tsv
 	
 
 	# publish if not empty
 	if [ -s "TMP/join.csv" ] ; then
 
-		echo "gnomad,local" > TMP/\${POP}.join.csv
+		echo "gnomad,user_vcf" > TMP/\${POP}.join.csv
 		cut -d, -f3,4  "TMP/join.csv" >> "TMP/\${POP}.join.csv"
 
 		echo -n "\${POP}\tTMP/\${POP}.join.csv" >> TMP/manifest.txt
@@ -302,14 +345,13 @@ do
 	rm TMP/pop.samples.txt TMP/join.csv
 done
 
-echo "gnomad\tlocal\tlabel" > TMP/labels.tsv.bis
-sort -T TMP TMP/labels.tsv | uniq >> TMP/labels.tsv.bis && mv TMP/labels.tsv.bis TMP/labels.tsv
+
 
 cat << '__EOF__' > jeter.R
 TT<-read.table("TMP/manifest.txt",header = FALSE,sep="\t",comment.char="",col.names=c("title","path","title2"),stringsAsFactors=FALSE)
 head(TT)
 
-labels <-read.table("TMP/labels.tsv",header = TRUE,sep="\t",comment.char="", stringsAsFactors=FALSE,colClasses=c("numeric","numeric","character"))
+labels <-read.table("TMP/labels.tsv",header = TRUE,sep="\t",comment.char="", stringsAsFactors=FALSE,colClasses=c("numeric","numeric","character","character"))
 head(labels)
 
 colors <-  rainbow(nrow(TT),alpha=0.6)
@@ -332,23 +374,23 @@ if(maxXY==0.0 || maxXY > 0.8) {
 	}
 
 # max af was specified by user
-if(${params.max_af} > 0) {
-	maxXY = ${params.max_af}
+if(${max_af} > 0) {
+	maxXY = ${max_af}
 	}
 
-png("TMP/out.png",width=${image_size},height=${image_size})
+${pdf?"pdf":"png"}("TMP/out.${pdf?"pdf":"png"}" ${pdf?"":",unit=\"px\""} ,width=${image_size},height=${image_size})
 
 for(i in c(1:nrow(TT))) {
 	T2<-read.table(TT[i,2],header = TRUE,sep=",",comment.char="",colClasses=c("numeric","numeric"))
 	if(nrow(T2)==0) continue;
 	if(i==1) {
 		plot(x=T2\$gnomad,
-			y=T2\$local,
+			y=T2\$user_vcf,
 			type = "p",
-			main="${title}",
-			sub ="INFO/${params.af_tag}",
-			xlab="AF ${file(gnomad).name}",
-			ylab="AF ${file(vcf).name}",
+			main="${meta.id}",
+			sub ="INFO/${af_tag}",
+			xlab="AF ${gnomad}",
+			ylab="AF ${vcfs_only[0].name}",
 			las=2,
 			xlim=c(0,maxXY),
 			ylim=c(0,maxXY),
@@ -365,12 +407,12 @@ for(i in c(1:nrow(TT))) {
 
 		# labels
 		if(nrow(labels)>0) {
-			text(x=labels\$gnomad,y=labels\$local,labels\$label, cex=0.4)
+			text(x=labels\$gnomad,y=labels\$user_vcf,labels\$label, cex=0.4)
 			}
 	} else {
 		par(new = TRUE)
 		plot(x=T2\$gnomad,
-			y=T2\$local,
+			y=T2\$user_vcf,
 			type = "p",
 			axes=FALSE,
 			ann=FALSE,
@@ -389,71 +431,44 @@ dev.off()
 __EOF__
 
 
-R --vanilla --quiet < jeter.R
+if test -s TMP/manifest.txt
+then
+	head TMP/manifest.txt 1>&2
+	R --vanilla --quiet < jeter.R
+fi
 
 
+mv -v "TMP/out.${pdf?"pdf":"png"}" "${prefix}_mqc.${pdf?"pdf":"png"}"
 
-mv -v "TMP/out.png" "${params.prefix?:""}${title}.png"
+awk '{printf("${meta.id}\t%s\\n",\$0);}'
 
-cut -f 3 TMP/labels.tsv | sort | uniq > "${params.prefix?:""}${title}.differences.intervals"
+awk '(NR==1){printf("#%s\tgene\\n",\$0);next;} {printf("%s\t${meta.id}\\n",\$0);}' TMP/labels.tsv | sort | uniq > "TMP/diff.txt"
+
+if test -s TMP/diff.txt
+then
+	mv -v TMP/diff.txt	"${prefix}.differences.txt"
+fi
 
 # extract highest AF, sort
 awk -F '\t' '(NR>1) {M=(\$1*1.0 - \$2*1.0);if(M<0) {M=-M;}  printf("%f\t%s\\n",M,\$0);}' TMP/labels.tsv | sort -T TMP -t '\t' -k1,1gr | cut -f2- | head -n 10  > TMP/jeter1.txt
 
 
 if test -s TMP/jeter1.txt ; then
-
-
-cat << __EOF__ > TMP/jeter.html
-<!--
-parent_id: af_section_diff
-parent_name: "VCF vs Gnomad. Major AF differences"
-parent_description: "A few points for each gene where the AF in the VCF was different from the AF in Gnomad"
-id: '${title}_table_diff'
-section_name: '${title} differences'
-description: 'Some of the worst differences (&Delta;AF greater than <code>${max_diff}</code>) between the VCF and gnomad in <b>${title}</b>.'
--->
-<pre>
-__EOF__
-
-awk 'BEGIN {print "GNOMAD\tUSER\tVARIANT";} {print}'  TMP/jeter1.txt | column -t >> TMP/jeter.html
-
-echo "</pre>" >> TMP/jeter.html
-
-mv TMP/jeter.html "${params.prefix?:""}${title}.table_mqc.html"
-
+	echo "todo"
 fi
 
 
-##
-## create MULTIQC CONFIG
-##
-cat << EOF > "${params.prefix?:""}${title}.multiqc_config.yaml"
-custom_data:
-  af_${title}:
-    parent_id: af_section
-    parent_name: "VCF vs Gnomad"
-    parent_description: "${description}"
-    section_name: "${title}"
-    description: "Compare allele frequencies for <b>${title}</b> in <code>${vcf}</code> ${params.max_af>0?"max AF:<code>${params.max_af}</code>":""}."
-sp:
-  af_${title}:
-    fn: "${params.prefix?:""}${title}.png"
-ignore_images: false
+cat << EOF > versions.yml
+${task.name}:
+	R : todo
+	jvarkit : todo
+	bcftools: todo
 EOF
 
 
-
-
-##################
-cat << EOF > version.xml
-<properties id="${task.process}">
-        <entry key="name">${task.process}</entry>
-        <entry key="description">plot AF vs AF</entry>
-</properties>
-EOF
 """
-}
-
-
-*/
+stub:
+"""
+touch versions.yml
+"""
+}	

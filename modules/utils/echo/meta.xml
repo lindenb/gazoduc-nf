@@ -18,5 +18,4 @@
     <ext name="here_document" description="use a here document to print the message"/>
     <ext name="cmd1" description="downstream command"/>
 </exts>
-</exts>
 </process>

@@ -62,6 +62,7 @@ main:
 	versions = versions.mix(BCFTOOLS_MERGE_LEVEL1.out.versions)
 	
 	ch2 = BCFTOOLS_MERGE_LEVEL1.out.vcf
+		.mix(BCFTOOLS_MERGE_LEVEL1.out.bcf)
 		.map{meta,vcf,tbi->[meta.plus(id:meta.bed_id),[vcf,tbi]]}
 		.groupTuple()
 		.branch{_meta,files->
@@ -84,6 +85,7 @@ main:
 	versions = versions.mix(BCFTOOLS_MERGE_LEVEL2.out.versions)
 	
 	out_vcf = out_vcf.mix(BCFTOOLS_MERGE_LEVEL2.out.vcf)
+		.mix(BCFTOOLS_MERGE_LEVEL2.out.bcf)
 
 emit:
 	versions

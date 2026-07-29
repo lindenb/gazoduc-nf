@@ -35,7 +35,8 @@ input:
 	tuple val(meta1),path(optional_bed)
 	tuple val(meta ),path("VCFS/*")
 output:
-    tuple val(meta),path("*.vcf.gz"),path("*.vcf.gz.tbi"),emit:vcf
+    tuple val(meta),path("*.vcf.gz"),path("*.vcf.gz.tbi"),optional:true,emit:vcf
+	tuple val(meta),path("*.bcf"),path("*.bcf.csi"),optional:true,emit:bcf
 	path("versions.yml"),emit:versions
 script:
         def args1  = task.ext.args1?:""
@@ -45,6 +46,10 @@ script:
 		def limit = (task.ext.limit?:100) as int
 		def cmd = task.ext.cmd?:"view"
 		def tags = task.ext.tags?:"AN,AC,AF,AC_Hom,AC_Het,AC_Hemi,NS"
+		def is_bcf = (task.ext.is_bcf==true)
+		def suffix = (is_bcf?".bcf":".vcf.gz")
+		def suffix2 = (is_bcf?".bcf.csi":".vcf.gz.tbi")
+		def O_format = (is_bcf?"b":"z")
 
 """
 set -x
@@ -121,8 +126,8 @@ then
 bcftools ${cmd} \\
 	${args2} \\
 	--threads ${task.cpus} \\
-	-O z9 \\
-	-o TMP/jeter.vcf.gz \\
+	-O ${O_format}9 \\
+	-o TMP/jeter.${suffix} \\
 	TMP/jeter2.bcf
 
 else
@@ -132,15 +137,15 @@ else
 	bcftools  +fill-tags \\
 		${args3} \\
 		--threads ${task.cpus} \\
-		-O z9  \\
-		-o TMP/jeter.vcf.gz \\
+		-O ${O_format}9 \\
+		-o TMP/jeter.${suffix} \\
 		-- -t ${tags}
 fi
 
-bcftools index  -f -t --threads ${task.cpus}  TMP/jeter.vcf.gz
+bcftools index  ${is_bcf?"":"-t"} -f --threads ${task.cpus}  TMP/jeter.${suffix}
 
-mv TMP/jeter.vcf.gz  ${prefix}.vcf.gz
-mv TMP/jeter.vcf.gz.tbi  ${prefix}.vcf.gz.tbi
+mv TMP/jeter.${suffix}   ${prefix}.${suffix}
+mv TMP/jeter.${suffix2}  ${prefix}.${suffix2}
 
 
 cat << END_VERSIONS > versions.yml
@@ -152,6 +157,6 @@ END_VERSIONS
 stub:
         def prefix = task.ext.prefix?:"${meta.id}"
 """
-touch versions.yml ${prefix}.vcf.gz ${prefix}.vcf.gz.tbi
+touch versions.yml ${prefix}.vcf.gz ${prefix}.vcf.gz.tbi ${prefix}.bcf ${prefix}.csi
 """
 }

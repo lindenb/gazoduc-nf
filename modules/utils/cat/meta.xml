@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="CAT">
+<description>concatenate files</description>
+<input>
+    <vat name="meta"/>
+    <vat name="input_files"/>
+</input>
+<output>
+    <tuple name="output">
+        <val name="meta"/>
+        <path pattern="*.concat.*"/>
+    </tuple>
+</output>
+<tools>
+    <tool name="echo"/>
+</tools>
+</process>
