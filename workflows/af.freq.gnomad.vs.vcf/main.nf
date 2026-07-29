@@ -244,7 +244,6 @@ else
 	sed 's/\$/\tuser/'  TMP/samples.txt >  TMP/sample2pop.tsv
 fi
 
-## ${is_pdf} TODO
 
 # convert the bed for the user vcf
 java ${jvm} -jar ${jvarkitJar()} bedrenamechr \\
@@ -252,8 +251,6 @@ java ${jvm} -jar ${jvarkitJar()} bedrenamechr \\
 	--column 1 \\
 	--convert SKIP \\
 	TMP/intervals.bed > TMP/user.bed
-
-## ${is_pdf} TODO
 
 
 # convert the bed for the gnomad
@@ -264,27 +261,23 @@ java ${jvm} -jar ${jvarkitJar()} bedrenamechr \\
 	TMP/intervals.bed > TMP/gnomad.bed
 
 
-## ${is_pdf} TODO
-
 
 ## extract variants for gnomad
 bcftools view -O u  ${args2} \
 	--regions-file TMP/gnomad.bed \\
 	"${gnomad}" |\\
 	${left_align?"bcftools norm --fasta-ref \"${fasta}\" -O u |":""} \\
-	bcftools query --allow-undef-tags -f '%CHROM\t%POS\t%REF\t%ALT|%INFO/${af_tag}|%FILTER segdup=%INFO/lcr_segdup qc=%INFO/fail_interval_qc tain=%INFO/negative_train_site type=%INFO/variant_type\\n' |\\
+	bcftools query --allow-undef-tags -f '%CHROM\t%POS\t%REF\t%ALT|%INFO/${af_tag}|%FILTER lcr=%INFO/lcr_segdup qc=%INFO/fail_interval_qc train=%INFO/negative_train_site type=%INFO/variant_type\\n' |\\
+	sed -r 's/ (qc|train|lcr)=\\.//g' |\\
+	sed 's/ type=snv//g' |\\
 	sort -T TMP -S ${task.memory.kilo} -t '|' -k1,1 > TMP/gnomad.af.csv
 
 head TMP/gnomad.af.csv 1>&2
 
 
-## ${is_pdf} TODO
-
 
 cut -f2 TMP/sample2pop.tsv  | uniq | sort -T TMP | uniq | while read POP
 do
-
-## ${is_pdf} TODO
 
 
 	# label for outliers
@@ -327,8 +320,6 @@ do
 	awk -F '|' '!(\$3=="." || \$4==".")' TMP/join.csv > TMP/join.csv.bis
 	mv -v TMP/join.csv.bis TMP/join.csv
 
-## ${is_pdf} TODO
-
 
 	head TMP/join.csv   1>&2
 
@@ -350,7 +341,7 @@ do
 	
 	head TMP/labels.tsv  1>&2 
 
-
+	cat TMP/labels.tsv >> TMP/all.labels.tsv
 
 
 	# publish if not empty
@@ -487,7 +478,7 @@ fi
 
 awk '{printf("${meta.id}\t%s\\n",\$0);}'
 
-awk '(NR==1){printf("#%s\tgene\\n",\$0);next;} {printf("%s\t${meta.id}\\n",\$0);}' TMP/labels.tsv | sort | uniq > "TMP/diff.txt"
+awk '/^gnomad/ {printf("#%s\tgene\\n",\$0);next;} {printf("%s\t${meta.id}\\n",\$0);}' TMP/all.labels.tsv | sort -t '\t' -T TMP -k3,3V | uniq > "TMP/diff.txt"
 
 if test -s TMP/diff.txt
 then
