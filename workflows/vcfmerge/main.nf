@@ -258,12 +258,15 @@ cat << 'EOF' >> TMP/jeter2.hdr
 ##INFO=<ID=N_HOM_VAR,Number=1,Type=Integer,Description="Number of Homozygous ALT genotypes">
 ##INFO=<ID=N_HOM_REF,Number=1,Type=Integer,Description="Number of Homozygous REF genotypes">
 ##INFO=<ID=N_MISSING,Number=1,Type=Integer,Description="Number of NO_CALL genotypes">
+##INFO=<ID=N_FILT,Number=1,Type=Integer,Description="Number of called but FILTERed genotypes">
 ##INFO=<ID=N_SAMPLES,Number=1,Type=Integer,Description="Number of genotypes">
 ##INFO=<ID=N_ALT,Number=1,Type=Integer,Description="Number of genotypes with at least one ALT">
 ##INFO=<ID=AVG_DP,Number=1,Type=Float,Description="Average Depth of called genotypes">
+##INFO=<ID=MEDIAN_DP,Number=1,Type=Float,Description="Median Depth of called genotypes">
 ##INFO=<ID=MIN_DP,Number=1,Type=Integer,Description="Min Depth of called genotypes">
 ##INFO=<ID=MAX_DP,Number=1,Type=Integer,Description="Max Depth of called genotypes">
-##INFO=<ID=AVG_GQ,Number=1,Type=Float,Description="Average Quality of called genotypes">
+##INFO=<ID=AVG_GQ,Number=1,Type=Float,Description="Average Genotype Quality of called genotypes">
+##INFO=<ID=MEDIAN_GQ,Number=1,Type=Float,Description="Median Genotype Quality of called genotypes">
 ##INFO=<ID=VAF_HET,Number=1,Type=Float,Description="Average Heterozygous Allele Fraction for diallelic HET">
 ##INFO=<ID=VAF_HOM_REF,Number=1,Type=Float,Description="Average Heterozygous Allele Fraction for diallelic HOM_REF">
 ##INFO=<ID=VAF_HOM_VAR,Number=1,Type=Float,Description="Average Heterozygous Allele Fraction for diallelic HOM_VAR">

@@ -35,14 +35,30 @@ output:
 script:
 	def prefix = task.ext.prefix?:"${meta.id}"
 	def compression_level = task.ext.level?:"5"
+	def has_image = L.collect{t->t.name.toLowerCase()}.any{t->t.matches(".*\.(pdf|png|git|jpg|jpeg)") }
+	def has_index = L.any{t->t.name=="index.html" }
 """
 
 
 mkdir -p "${prefix}.archive"
 
-cat << EOF | while read F ; do ln -v -s "\${PWD}/\${F}" "./${prefix}.archive/" ; done
+cat << EOF | grep -v '^\$' | while read F ; do ln -v -s "\${PWD}/\${F}" "./${prefix}.archive/" ; done
 ${L.join("\n")}
 EOF
+
+## generate index.html one can find any images
+if ${has_image && !has_index}
+then
+
+cat << 'EOF' >> "./${prefix}.archive/index.html"
+<html><head><title>${prefix}</title></head><body><div><ol>
+${L.sort().findAll{t->t.name.toLowerCase().matches(".*\.(png|git|jpg|jpeg)")}.collect{t->"<li><b>${t.name}</b>:<br/><a target=\"_blank\" title=\"${t.name}\" href=\"${t.name}\"><img width=\"200px\" src=\"${t.name}\" alt=\"${t.name}\"/></a></li>"}.join("\n")}
+${L.sort().findAll{t->t.name.toLowerCase().matches(".*\.(pdf)")}.collect{t->"<li><a title=\"${t.name}\" href=\"${t.name}\">${t.name}</a></li>"}.join("\n")}
+</ol></div></body></html>
+EOF
+
+
+fi
 
 zip -r -${compression_level} "${prefix}.archive.zip" "${prefix}.archive/"
 

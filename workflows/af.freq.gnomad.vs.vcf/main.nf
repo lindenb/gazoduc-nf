@@ -33,7 +33,8 @@ include { VCF_INPUT                                } from '../../subworkflows/nf
 include { BED_TO_CONTIGS                           } from '../../subworkflows/bed/bed2contigs'
 include { VCF_TO_CONTIGS                           } from '../../subworkflows/bcftools/vcf2contigs'
 include { GHOSTSCRIPT_MERGE                        } from '../../modules/gs/merge'
-include { CAT as CAT_DIFF                          } from '../../modules/utils/cat'
+include { CAT as CAT_DIFF1                         } from '../../modules/utils/cat'
+include { CAT as CAT_DIFF2                         } from '../../modules/utils/cat'
 include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref'
 include { COMPILE_VERSIONS                         } from '../../modules/versions/main.nf'
 include { MULTIQC                                  } from '../../modules/multiqc'
@@ -123,7 +124,6 @@ workflow {
 	versions = versions.mix(VCF_INPUT.out.versions)
 
 	
-	gnomad_ch = [[id:"gnomad"],file("${params.gnomad}"),file("${params.gnomad}.tbi")]
 
 	VCF_TO_CONTIGS(
 		metadata,
@@ -132,39 +132,81 @@ workflow {
 	versions = versions.mix(VCF_TO_CONTIGS.out.versions)
 
 	/** group bed and vcf per contig */
-	dispatch1 = BED_TO_CONTIGS.out.bed
+	bed_and_vcf_ch = BED_TO_CONTIGS.out.bed
 		.combine(VCF_TO_CONTIGS.out.vcf)
 		.filter{meta1,_bed,meta2,_vcf,_tbi->meta1.contig==meta2.contig}
 		.map{meta1,bed,_meta2,vcf,tbi->[meta1,bed,[vcf,tbi]]}
 		.groupTuple()
 		.map{meta,beds,vcffiles->[meta,beds[0],vcffiles.flatten().sort()]}
-		.multiMap{meta,bed,vcffiles->
+
+	
+
+	merge_pdf_ch = channel.empty();
+
+	/**
+	 * PLOT FREQ vs GNOMAD
+	 */
+	if(params.gnomad!=null) {
+		gnomad_ch = [[id:"gnomad"],file("${params.gnomad}"),file("${params.gnomad}.tbi")]
+
+		dispatch1 = 	bed_and_vcf_ch.multiMap{meta,bed,vcffiles->
 			bed: [meta,bed]
 			vcf: [meta,vcffiles]
+			}
+
+		PLOT_INTERVAL(
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+			gnomad_ch,
+			[ [id:"sample2pop"],(params.sample2pop==null?([]):file("${params.sample2pop}"))],
+			dispatch1.vcf,
+			dispatch1.bed
+			)
+		versions = versions.mix(PLOT_INTERVAL.out.versions)
+		multiqc = multiqc.mix(PLOT_INTERVAL.out.png)
+
+		CAT_DIFF1(
+			PLOT_INTERVAL.out.diff
+				.map{_m,f->f}
+				.collect()
+				.map{f->[[id:metadata.id],f.sort()]}
+			)
+		
+		merge_pdf_ch = merge_pdf_ch.mix(PLOT_INTERVAL.out.pdf)
 		}
-
-	
-	PLOT_INTERVAL(
-		PREPARE_ONE_REFERENCE.out.fasta,
-		PREPARE_ONE_REFERENCE.out.fai,
-		gnomad_ch,
-		[ [id:"sample2pop"],(params.sample2pop==null?([]):file("${params.sample2pop}"))],
-		dispatch1.vcf,
-		dispatch1.bed
-		)
-	versions = versions.mix(PLOT_INTERVAL.out.versions)
-	multiqc = multiqc.mix(PLOT_INTERVAL.out.png)
-
-	CAT_DIFF(
-		PLOT_INTERVAL.out.diff
-			.map{_m,f->f}
-			.collect()
-			.map{f->[[id:metadata.id],f.sort()]}
-		)
-
+	/**
+	 * PLOT POP1 vs POP2
+	 */
+	if(params.sample2pop!=null) {
+		pop_ch = channel.fromPath("${params.sample2pop}")
+			.splitCsv(sep:'\t',header:false)
+			.filter{row->!row[0].startsWith("#") && row.size()>1 && !isBlank(row[0])}
+			.map{row->row[1]} //population
+			.unique()
+		
+		POP_VS_POP(
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+			[ [id:"sample2pop"],file("${params.sample2pop}")],
+			pop_ch.combine(pop_ch)
+				.filter{C1,C2 -> C1.compareTo(C2)<0}
+				.combine(bed_and_vcf_ch)
+				.map{C1,C2,meta,bed,vcfs->[meta.plus([pop1:C1,pop2:C2,id:"${meta.id}_${C1}_vs_${C2}"]),bed,vcfs]}
+			)
+		
+		versions = versions.mix(POP_VS_POP.out.versions)
+		merge_pdf_ch = merge_pdf_ch.mix(POP_VS_POP.out.pdf)
+		
+		CAT_DIFF2(
+			POP_VS_POP.out.diff
+				.map{_m,f->f}
+				.collect()
+				.map{f->[[id:"${metadata.id}.pop_vs_pop"],f.sort()]}
+			)
+		}
 	
 	GHOSTSCRIPT_MERGE(
-		PLOT_INTERVAL.out.pdf
+		merge_pdf_ch
 			.map{_m,f->f}
 			.collect()
 			.map{f->[[id:metadata.id],f.sort()]}
@@ -186,6 +228,234 @@ workflow {
 		}
 	runOnComplete(workflow)
 	}
+
+process POP_VS_POP {
+label "process_single"
+tag "${meta.id}"
+afterScript "rm -rf TMP"
+conda "${moduleDir}/../../conda/bioinfo.01.yml"
+input:
+	tuple val(meta1),path(fasta)
+	tuple val(meta2),path(fai)
+	tuple val(meta3),path(sample2pop)
+	tuple val(meta ),path(bed),path(vcfs)
+output:
+	tuple val(meta),path("*.differences.txt"),optional:true,emit:diff
+	tuple val(meta),path("*.pdf"),optional:true,emit:pdf
+	tuple val(meta),path("*.png"),optional:true,emit:png
+	path("versions.yml"),emit:versions
+script:
+	def vcfs_only =  vcfs.findAll{t->t.name.endsWith(".vcf.gz") || t.name.endsWith(".bcf")}
+	def max_diff = task.ext.max_diff?:0.1	
+	def jvm = task.ext.jvm?:""
+	def args1  = task.ext.args1?:""
+	def is_pdf = true
+	def image_size = ((task.ext.image_size?:500)/(is_pdf?72.0:1) as int)
+	def prefix = task.ext.prefix?:"${meta.id}"
+	def max_af = task.ext.max_af?:-1
+	def left_align = (task.ext.left_align as boolean)
+"""
+
+mkdir -p TMP
+set -x
+
+extract_pop() {
+	awk -F '\t' -vPOP="\${1}" '(\$2==POP) {print \$1;}' '${sample2pop}' |\\
+		sort -T TMP |\\
+		uniq > "TMP/jeter.samples.txt"
+	# common with vcf
+	comm -1 -2 TMP/jeter.samples.txt TMP/samples.txt  > "TMP/\${1}.samples.txt"
+
+	test -s  "TMP/\${1}.samples.txt"
+
+	# extract samples
+	bcftools concat --regions-file TMP/user.bed  -a ${vcfs_only.join(" ")} -O u |\\
+		bcftools view --samples-file TMP/\${1}.samples.txt -O u |\\
+		bcftools norm --multiallelics -both -O u - |\\
+		${left_align?"bcftools norm --fasta-ref \"${fasta}\" -O u |":""} \\
+		bcftools +fill-tags -i 'AC>0 && ALT!="*"' -O u -- -t AC,AF |\\
+		bcftools view -O u ${args1} |\\
+		bcftools query -f '%CHROM:%POS:%REF:%ALT\t%INFO/AF\t%FILTER\\n' |\
+		sort -S ${task.memory.kilo} -T TMP -t '\t' -k1,1 |\\
+		uniq> TMP/\${1}.variants.csv
+
+	head TMP/\${1}.variants.csv 1>&2
+	}
+
+
+# merge exon bed
+
+cut -f1,2,3 "${bed}"|\\
+ 	sort -T TMP -S ${task.memory.kilo} -t '\t' -k1,1 -k2,2n |\\
+	bedtools merge > TMP/intervals.bed
+
+
+# sample in vcf
+bcftools query -l "${vcfs_only[0]}" |\\
+	sort -T TMP |\\
+	uniq > TMP/samples.txt
+
+# convert the bed for the user vcf
+java ${jvm} -jar ${jvarkitJar()} bedrenamechr \\
+	-f ${vcfs_only[0]} \\
+	--column 1 \\
+	--convert SKIP \\
+	TMP/intervals.bed > TMP/user.bed
+
+
+
+extract_pop "${meta.pop1}"
+extract_pop "${meta.pop2}"
+
+join -o '1.1,2.1,1.2,2.2,1.3' -t '\t' -1 1 -2 1 TMP/${meta.pop1}.variants.csv TMP/${meta.pop2}.variants.csv >> TMP/join.csv
+
+tail TMP/join.csv 1>&2
+
+# unmatched lines output is VAR1,VAR2,AF1,AF2
+join -v 1 -t '\t' -1 1 -2 1 TMP/${meta.pop1}.variants.csv TMP/${meta.pop2}.variants.csv |\\
+	awk -F '\t' '{printf("%s\tNA\t%s\t0.0\t%s\\n",\$1,\$2,\$3);}'  >> TMP/join.csv
+tail TMP/join.csv 1>&2
+
+join -v 2 -t '\t' -1 1 -2 1 TMP/${meta.pop1}.variants.csv TMP/${meta.pop2}.variants.csv |\\
+	awk -F '\t' '{printf("NA\t%s\t0.0\t%s\t%s\\n",\$1,\$2,\$3);}'  >> TMP/join.csv
+tail TMP/join.csv 1>&2
+
+# remove '.' from data, sometimes shit happens
+awk -F '\t' '!(\$3=="." || \$4==".")' TMP/join.csv > TMP/join.csv.bis
+mv -v TMP/join.csv.bis TMP/join.csv
+
+
+head TMP/join.csv   1>&2
+
+echo 'pop1\tpop2' >  "TMP/${meta.id}.join.csv"
+cut -d '\t' -f3,4  "TMP/join.csv" >> "TMP/${meta.id}.join.csv"
+tail TMP/${meta.id}.join.csv 1>&2
+
+echo "pop1\tpop2\tlabel\tpop\tfilter" > TMP/labels.tsv
+
+
+# high differences
+awk -F '\t' '{
+		T=\$1;
+		if(T=="NA") T=\$2;
+		split(T,a,/[:]/);
+		W=sprintf("%s:%d:%s:%s",a[1],a[2],a[3],a[4]);
+		A=\$3*1.0;
+		B=\$4*1.0;
+		D=A-B;
+		if(D<0) D=D*-1;
+		if(D>=${max_diff}) {
+			printf("%f\t%f\t%s\t%s\t%s\\n",\$3,\$4,W,"${meta.id}",\$5);
+			}
+		}' TMP/join.csv |\\
+	sort | uniq >> TMP/labels.tsv
+
+head TMP/labels.tsv  1>&2 
+
+
+
+cat << '__EOF__' > jeter.R
+
+# af1, af2, id, pop, filter1
+labels <-read.table("TMP/labels.tsv",
+	header = TRUE,
+	sep="\t",
+	comment.char="",
+	stringsAsFactors=FALSE,
+	colClasses=c("numeric","numeric","character","character","character")
+	)
+head(labels)
+
+
+
+maxXY <- 0.0
+
+T2 <- read.table("TMP/${meta.id}.join.csv",header = TRUE,sep="\t",comment.char="",colClasses=c("numeric","numeric"))
+head(T2)
+maxXY = max(T2[,1])
+maxXY = max(T2[,2])
+	
+
+# extend a little so see max points
+maxXY <- maxXY + maxXY*0.01
+
+if(maxXY==0.0 || maxXY > 0.8) {
+	maxXY <- 1.001
+	}
+
+# max af was specified by user
+if(${max_af} > 0) {
+	maxXY = ${max_af}
+	}
+
+if (${is_pdf?"TRUE":"FALSE"}) {
+pdf("TMP/out.pdf",width=${image_size},height=${image_size})
+} else {
+png("TMP/out.png",width=${image_size},height=${image_size})
+}
+
+plot(x=T2\$pop1,
+	y=T2\$pop2,
+	type = "p",
+	main="${meta.id}",
+	sub ="INFO/AF",
+	xlab="${meta.pop1}",
+	ylab="${meta.pop2}",
+	las=2,
+	xlim=c(0,maxXY),
+	ylim=c(0,maxXY),
+	col= "red",
+	pch=16
+	)
+# diagonal
+segments(0.,0,1.0,1.0,col="gray",lty="dotted")
+
+# plot vertical and horizontal delim for rares frequencies
+rareAF <- 0.01
+abline(v = rareAF, col="gray",lty="dotted")
+abline(h = rareAF, col="gray",lty="dotted")
+
+# labels
+if(nrow(labels)>0) {
+	text(x=labels\$pop1,y=labels\$pop2,labels\$label, cex=0.4)
+	}
+dev.off()
+__EOF__
+
+
+R --vanilla  < jeter.R
+
+if ${is_pdf?true:false}
+then
+	mv -v "TMP/out.pdf" "${prefix}_mqc.pdf"
+else
+	mv -v "TMP/out.png" "${prefix}_mqc.png"
+fi
+
+awk '{printf("${meta.id}\t%s\\n",\$0);}'
+
+awk '/^gnomad/ {printf("#%s\tgene\\n",\$0);next;} {printf("%s\t${meta.id}\\n",\$0);}' TMP/labels.tsv | sort -t '\t' -T TMP -k3,3V | uniq > "TMP/diff.txt"
+
+if test -s TMP/diff.txt
+then
+	mv -v TMP/diff.txt	"${prefix}.differences.txt"
+fi
+
+
+
+cat << EOF > versions.yml
+${task.name}:
+	R : todo
+	jvarkit : todo
+	bcftools: todo
+EOF
+"""
+stub:
+"""
+touch versions.yml
+"""
+}	
+
 
 process PLOT_INTERVAL {
 label "process_single"

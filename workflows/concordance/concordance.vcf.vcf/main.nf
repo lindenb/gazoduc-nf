@@ -50,7 +50,9 @@ workflow {
     if(params.call_vcf==null) {
 		exit(-1,"undefined --call_vcf");
 		}
-    
+    if(params.gnomad==null) {
+		exit(-1,"undefined --gnomad");
+		}
    versions = channel.empty()
    multiqc = channel.empty()
    metadata = [
@@ -110,8 +112,7 @@ workflow {
     JVARKIT_VCFGNOMAD(
         gnomad_ch,
         BCFTOOLS_MERGE.out.vcf
-		.mix(BCFTOOLS_MERGE.out.bcf)
-		.map{meta,vcf,_tbi->[meta,vcf]}
+            .map{meta,vcf,_tbi->[meta,vcf]}
         )
     versions = versions.mix(JVARKIT_VCFGNOMAD.out.versions)
 

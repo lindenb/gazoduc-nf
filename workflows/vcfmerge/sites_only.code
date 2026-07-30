@@ -8,7 +8,8 @@ if(variant.hasGenotypes()) {
     vcb.attribute("N_MISSING" , variant.getGenotypes().stream().filter(G->G.isNoCall()).count());
     vcb.attribute("N_ALT" , variant.getGenotypes().stream().filter(G->G.hasAltAllele()).count());
     vcb.attribute("N_SAMPLES" , variant.getNSamples());
-    
+    vcb.attribute("N_FILT" , variant.getGenotypes().stream().filter(G->!G.isNoCall()).filter(G->G.isFiltered()).count());
+
     OptionalDouble avg = variant.getGenotypes().stream().filter(G->!G.isNoCall() && G.hasDP() && G.getDP()>0).mapToDouble(G->G.getDP()).average();
     if(avg.isPresent()) {
         vcb.attribute("AVG_DP" ,avg.getAsDouble());
@@ -22,10 +23,55 @@ if(variant.hasGenotypes()) {
         vcb.attribute("MAX_DP" ,avg.getAsDouble());
         }
     
+    double[] array =  variant.getGenotypes().stream().filter(G->!G.isNoCall() && G.hasDP() && G.getDP()>0).mapToDouble(G->G.getDP()).toArray();
+    if(array.length>0) {
+        Arrays.sort(array);
+        double v;
+        if(array.length==1) {
+            v=array[0];
+            }
+        else
+            {
+            final int mid_x= array.length/2;
+            if(this.count%2==0)
+                {
+                v= (array[mid_x-1]+array[mid_x])/2.0;
+                }
+            else
+                {
+                v = array[mid_x];
+                }
+            }
+        vcb.attribute("MEDIAN_DP" ,avg.getAsDouble());
+        }
+    
     avg = variant.getGenotypes().stream().filter(G->!G.isNoCall() && G.hasGQ()).mapToDouble(G->G.getGQ()).average();
     if(avg.isPresent()) {
         vcb.attribute("AVG_GQ" ,avg.getAsDouble());
         }
+    
+    array =  variant.getGenotypes().stream().filter(G->!G.isNoCall() && G.hasGQ()).mapToDouble(G->G.getGQ()).toArray();
+    if(array.length>0) {
+        Arrays.sort(array);
+        double v;
+        if(array.length==1) {
+            v=array[0];
+            }
+        else
+            {
+            final int mid_x= array.length/2;
+            if(this.count%2==0)
+                {
+                v= (array[mid_x-1]+array[mid_x])/2.0;
+                }
+            else
+                {
+                v = array[mid_x];
+                }
+            }
+        vcb.attribute("MEDIAN_GQ" ,avg.getAsDouble());
+        }
+
     
     avg = variant.getGenotypes().stream().filter(G->G.isHet() && G.hasAD() && G.getAD().length==2).mapToDouble(G->{
         final int[] array = G.getAD();
