@@ -31,6 +31,13 @@ include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/sa
 include { COMPILE_VERSIONS                         } from '../../modules/versions/main.nf'
 include { MULTIQC                                  } from '../../modules/multiqc'
 include { BCFTOOLS_CONCAT_NAIVE                    } from '../../modules/bcftools/concat.naive'
+include { BCFTOOLS_QUERY as BCFTOOLS_VCF_TO_BED    } from '../../modules/bcftools/query'
+include { BCFTOOLS_VIEW as BCFTOOLS_VIEW_SITES     } from '../../modules/bcftools/view'
+include { JVARKIT_VCFGNOMADSV                      } from '../../modules/jvarkit/vcfgnomadsv'
+include { GTF_ANNOTATION                           } from '../../modules/gtf/annot1'
+include { DOWNLOAD_CHROM_INFO                      } from '../../modules/ucsc/download.chrominfo'
+include { BED_TO_BIGBED                            } from '../../modules/ucsc/bed2bigbed'
+include { ECHO  as ECHO_AS                         } from '../../modules/utils/echo'
 
 
 workflow {
@@ -64,17 +71,92 @@ workflow {
 		)
 	 versions = versions.mix(MERGE_SV.out.versions)
 
+	vcf_ch = MERGE_SV.out.vcf.map{meta,vcf_file,_tbi->[meta,vcf_file]}
+
+	if(parseBoolean(params.with_gnomad) && params.gnomad_sv!=null) {
+		JVARKIT_VCFGNOMADSV(
+				[[id:"gnomadsv"],file("${params.gnomad_sv}"),file("${params.gnomad_sv}.tbi")],
+				vcf_ch
+				)
+		versions = versions.mix(JVARKIT_VCFGNOMADSV.out.versions)
+		vcf_ch = JVARKIT_VCFGNOMADSV.out.vcf
+		}
+
+	if(params.gtf!=null && parseBoolean(params.with_gtf)) {
+		GTF_ANNOTATION(
+				PREPARE_ONE_REFERENCE.out.fai,
+				[[id:"gtf"],file("${params.gtf}")],
+				[[id:"nogeneofinterest"],[]],
+				vcf_ch
+				)
+		versions = versions.mix(GTF_ANNOTATION.out.versions)
+		vcf_ch = GTF_ANNOTATION.out.vcf
+		}
 
 	BCFTOOLS_CONCAT_NAIVE(
-			MERGE_SV.out.vcf
-				.map{_meta,vcf_file,tbi->[[id:metadata.id],[vcf_file,tbi]]}
+			vcf_ch
+				.map{_meta,vcf_file->[[id:metadata.id],vcf_file]}
 				.groupTuple()
-				.map{meta,array->[meta,array.flatten().sort()]}
+				.map{meta,array->[meta,array.sort()]}
 			)
 	versions = versions.mix(BCFTOOLS_CONCAT_NAIVE.out.versions)
 
-	vcfs = BCFTOOLS_CONCAT_NAIVE.out.vcf.mix(BCFTOOLS_CONCAT_NAIVE.out.bcf)
+	vcf_ch = BCFTOOLS_CONCAT_NAIVE.out.vcf.mix(BCFTOOLS_CONCAT_NAIVE.out.bcf)
 
+	if(parseBoolean(params.with_sites_only)) {
+		BCFTOOLS_VIEW_SITES(
+			[[id:"nobed"],[]],
+			[[id:"nosample"],[]],
+			vcf_ch
+			)
+		versions = versions.mix(BCFTOOLS_VIEW_SITES.out.versions)
+		vcf_ch = BCFTOOLS_VIEW_SITES.out.vcf
+			.map{meta,vcf->[meta.plus([id:"${meta.id}.sites"]),vcf]}
+		}
+
+	if(parseBoolean(params.with_bigbed)) {
+		DOWNLOAD_CHROM_INFO(PREPARE_ONE_REFERENCE.out.dict)
+		versions = versions.mix(DOWNLOAD_CHROM_INFO.out.versions)
+
+		BCFTOOLS_VCF_TO_BED(vcf_ch)
+		versions = versions.mix(DOWNLOAD_CHROM_INFO.out.versions)
+
+		ECHO_AS([
+                id:"as",
+                here_document: true,
+                message:"""
+					table allsv
+					"allsv"
+						(
+							string   chrom;              "Reference sequence chromosome or scaffold"
+							uint     chromStart;         "Start position in chrom"
+							uint     chromEnd;           "End position in chrom"
+							string   name;               "ID"
+							uint     score;              "Score from 0-1000, derived from p-value"
+							char[1]  strand;             "Unused.  Always '.'"
+							uint     thickStart;         "Start position in chrom"
+							uint     thickEnd;           "End position in chrom"
+							uint     color;              "Red (positive effect) or blue (negative). Brightness reflects pvalue"
+							string   svtype;             "SVTYPE"
+							uint     svlen;              "SVLEN"
+							uint     n_samples;          "number of samples/genotypes"
+							uint     n_samples_alt;      "number of samples/genotypes with an alt alleles"
+							uint     n_samples_alt_pass; "number of samples/genotypes with an alt alleles and PASSing filters"
+							double   f_samples_alt;      "fraction of samples/genotypes with an alt alleles"
+							double   f_samples_alt_pass; "fraction of samples/genotypes with an alt alleles and PASSing filters"
+						)
+                    """
+                ])
+
+
+
+	    BED_TO_BIGBED(
+                BCFTOOLS_VCF_TO_BED.out.output,
+                ECHO_AS.out.output,
+                DOWNLOAD_CHROM_INFO.out.chromInfo
+                )
+        versions = versions.mix(BED_TO_BIGBED.out.versions)
+		}
 
 	runOnComplete(workflow)
 	}
@@ -154,8 +236,11 @@ fi
 cat << '__EOF__' > TMP/jeter.code
 
 final VariantContextBuilder vc = new VariantContextBuilder(variant);
+vc.attribute("T", variant.getNSamples());
 vc.attribute("N_FILTERED", variant.getGenotypes().stream().filter(G->G.hasAltAllele()  && G.isFiltered()).count());
 vc.attribute("N_SAMPLES", variant.getGenotypes().stream().filter(G-> G.hasAltAllele()).count());
+vc.attribute("F_SAMPLES", variant.getGenotypes().stream().filter(G-> G.hasAltAllele()).count()/ (double)variant.getNSamples());
+vc.attribute("F_PASS_SAMPLES", variant.getGenotypes().stream().filter(G->G.hasAltAllele() && !G.isFiltered()).count()/ (double)variant.getNSamples());
 vc.attribute("N_PASS_SAMPLES", variant.getGenotypes().stream().filter(G-> G.hasAltAllele() && !G.isFiltered()).count());
 int len= variant.getLengthOnReference();
 if(variant.hasAttribute("SVLEN")) {
@@ -181,8 +266,11 @@ bcftools view TMP/jeter.bcf |\\
 	awk '/^#CHROM/ {
 		printf("##INFO=<ID=N_FILTERED,Number=1,Type=Integer,Description=\\"Number of filtered Genotypes with ALT.\\">\\n");
 		printf("##INFO=<ID=N_SAMPLES,Number=1,Type=Integer,Description=\\"Number  Genotypes with ALT.\\">\\n");
+		printf("##INFO=<ID=F_SAMPLES,Number=1,Type=Float,Description=\\"Fraction of  Genotypes with ALT.\\">\\n");
+		printf("##INFO=<ID=F_PASS_SAMPLES,Number=1,Type=Float,Description=\\"Fraction of  Genotypes with ALT.\\">\\n");
 		printf("##INFO=<ID=N_PASS_SAMPLES,Number=1,Type=Integer,Description=\\"Number of PASSing Genotypes with ALT.\\">\\n");
 		printf("##INFO=<ID=ABS_SVLEN,Number=1,Type=Integer,Description=\\"ABS(SVLEN).\\">\\n");
+		printf("##INFO=<ID=T,Number=1,Type=Integer,Description=\\"Number of Genotypes (called or not)\\">\\n");
 		printf("##FILTER=<ID=ALL_FILTERED,Description=\\"All genotypes are filtered\\">\\n");
 		}
 		{

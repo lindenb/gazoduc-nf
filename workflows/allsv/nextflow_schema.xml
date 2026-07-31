@@ -2,8 +2,20 @@
 <schema name="allsv" description="create a catalog of all sv">
 <params>
     <section>
-       
+        <param name="with_gtf" type="boolean">
+            <description>annotate with gtf</description>
+        </param>
+        <param name="with_gnomad" type="boolean">
+            <description>annotate with gnomad</description>
+        </param>
 
+        <param name="with_sites_only" type="boolean">
+            <description>generate sites-only vcf</description>
+        </param>
+
+        <parma name="with_bigbed"  type="boolean">
+            <description>generate a bigbed file for UCSC custom tracks</description>
+        </param>
     </section>
 </params>
 </schema>
