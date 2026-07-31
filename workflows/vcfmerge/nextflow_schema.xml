@@ -35,7 +35,9 @@
             <description>options for bcftools merge eg. <code>--missing-to-ref</code></description>
         </param>
         
-
+        <param name="with_bigbed" type="boolean">
+            <description>generate a bigbed file for ucsc (need --concat_by_contigs=false)</code></description>
+        </param>
 
         <param name="with_stats" type="boolean">
             <description>run basic statistics on the vcf</description>

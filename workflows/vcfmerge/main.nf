@@ -38,6 +38,9 @@ include { VCF_INPUT                         } from '../../subworkflows/nf/vcf_in
 include { BEDTOOLS_MAKEWINDOWS              } from '../../modules/bedtools/makewindows'
 include { BED_CLUSTER                       } from '../../modules/jvarkit/bedcluster'
 include { BCFTOOLS_CONCAT_NAIVE             } from '../../modules/bcftools/concat.naive'
+include { DOWNLOAD_CHROM_INFO               } from '../../modules/ucsc/download.chrominfo'
+include { BED_TO_BIGBED                     } from '../../modules/ucsc/bed2bigbed'
+include { ECHO  as ECHO_AS                  } from '../../modules/utils/echo'
 
 workflow {
     versions = channel.empty()
@@ -181,6 +184,48 @@ workflow {
     BCFTOOLS_CONCAT_NAIVE(to_merge )
     versions = versions.mix(BCFTOOLS_CONCAT_NAIVE.out.versions)
     vcf_ch = BCFTOOLS_CONCAT_NAIVE.out.vcf
+
+    if(parseBoolean(params.with_bigbed) && !parseBoolean(params.concat_by_contigs)) {
+		DOWNLOAD_CHROM_INFO(PREPARE_ONE_REFERENCE.out.dict)
+		versions = versions.mix(DOWNLOAD_CHROM_INFO.out.versions)
+
+		BCFTOOLS_VCF_TO_BED(vcf_ch)
+		versions = versions.mix(DOWNLOAD_CHROM_INFO.out.versions)
+
+		ECHO_AS([
+                id:"as",
+                here_document: true,
+                message:"""
+					table allsnv
+					"allsnv"
+						(
+							string   chrom;              "Reference sequence chromosome or scaffold"
+							uint     chromStart;         "Start position in chrom"
+							uint     chromEnd;           "End position in chrom"
+							string   name;               "ID"
+							uint     score;              "Score from 0-1000, derived from p-value"
+							char[1]  strand;             "Unused.  Always '.'"
+							uint     thickStart;         "Start position in chrom"
+							uint     thickEnd;           "End position in chrom"
+							uint     itemRgb;            "Red (positive effect) or blue (negative). Brightness reflects pvalue"
+							string   REF;                "REF"
+							string   ALT;                "ALT"
+							string   AC                  "AC"
+                            uint     AN                  "AN"
+							string   AF                  "AF"
+						)
+                    """
+                ])
+
+
+
+	    BED_TO_BIGBED(
+                BCFTOOLS_VCF_TO_BED.out.output,
+                ECHO_AS.out.output,
+                DOWNLOAD_CHROM_INFO.out.chromInfo
+                )
+        versions = versions.mix(BED_TO_BIGBED.out.versions)
+		}
 
 
     runOnComplete(workflow)

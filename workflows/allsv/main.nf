@@ -136,7 +136,7 @@ workflow {
 							char[1]  strand;             "Unused.  Always '.'"
 							uint     thickStart;         "Start position in chrom"
 							uint     thickEnd;           "End position in chrom"
-							uint     color;              "Red (positive effect) or blue (negative). Brightness reflects pvalue"
+							uint     itemRgb;            "Red (positive effect) or blue (negative). Brightness reflects pvalue"
 							string   svtype;             "SVTYPE"
 							uint     svlen;              "SVLEN"
 							uint     n_samples;          "number of samples/genotypes"
