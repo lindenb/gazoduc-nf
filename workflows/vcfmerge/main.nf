@@ -38,6 +38,7 @@ include { VCF_INPUT                         } from '../../subworkflows/nf/vcf_in
 include { BEDTOOLS_MAKEWINDOWS              } from '../../modules/bedtools/makewindows'
 include { BED_CLUSTER                       } from '../../modules/jvarkit/bedcluster'
 include { BCFTOOLS_CONCAT_NAIVE             } from '../../modules/bcftools/concat.naive'
+include { BCFTOOLS_QUERY as BCFTOOLS_VCF_TO_BED    } from '../../modules/bcftools/query'
 include { DOWNLOAD_CHROM_INFO               } from '../../modules/ucsc/download.chrominfo'
 include { BED_TO_BIGBED                     } from '../../modules/ucsc/bed2bigbed'
 include { ECHO  as ECHO_AS                  } from '../../modules/utils/echo'
