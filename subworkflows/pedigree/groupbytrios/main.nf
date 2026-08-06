@@ -30,8 +30,8 @@ def mapper(def id,def row){
     L2.addAll(row.subList(1,row.size()));
     return L2;
     }
-
-def groupBy(def L0) {
+/* groupBy is a grooby keyword, use groupBY */
+def groupBY(def L0) {
     def id2data = [:];
     def used = [:];
     L0.each{item->
@@ -120,7 +120,7 @@ workflow GROUP_BY_TRIOS {
 
         ch2 = ch1.family
             .collect(flat:false)
-            .flatMap{t->groupBy(t)}
+            .flatMap{t->groupBY(t)}
 
     emit:
         versions = channel.empty()

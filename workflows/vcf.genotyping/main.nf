@@ -86,26 +86,23 @@ workflow {
 			}
 
 		if(params.fasta==null) {
-			log.error("undefined --fasta")
-			exit -1
+			exit(-1,"undefined --fasta")
 			}
 		//def main_fasta_id = file(params.fasta).toRealPath().toString().md5()
 
 		if(params.samplesheet==null) {
-			log.error("undefined --samplesheet")
-			exit -1
+			exit(-1,"undefined --samplesheet")
 			}
 
 		if(params.vcf==null) {
-			log.error("undefined --vcf")
-			exit -1
+			exit(-1,"undefined --vcf")
 			}
 
 		def metadata = [id:"genotyping"]
 
 		PREPARE_ONE_REFERENCE(
 			metadata.plus(skip_scatter:true),
-			channel.fromPath(params.fasta).map{[[id:it.baseName],it]}
+			channel.fromPath(params.fasta).map{t->[[id:t.baseName],t]}
 			)
 		versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -137,7 +134,7 @@ workflow {
 			dict
 			]}
 
-		all_references = bams.map{meta,bam,bai,fasta,fai,dict->[
+		all_references = bams.map{meta,_bam,_bai,fasta,fai,dict->[
 				[id:meta.fasta_id,fasta_id: meta.fasta_id],
 				fasta,
 				fai,
@@ -148,7 +145,7 @@ workflow {
 		
 		all_references.count().map{c->"number of references: ${c}"}.view()
 
-		bams= bams.map{meta,bam,bai,fasta,fai,dict->[meta,bam,bai]}
+		bams= bams.map{meta,bam,bai,_fasta,_fai,_dict->[meta,bam,bai]}
 
 		if(params.vcf.endsWith(".bim")) {
 			bim_ch = [[id:"bim"],file(params.vcf)]
@@ -186,15 +183,15 @@ workflow {
 				)
 			versions = versions.mix(SPLIT_N_VARIANTS.out.versions)
 			
-			vcfs = SPLIT_N_VARIANTS.out.vcf.flatMap(row->flatMapByIndex(row,1))
-				.combine(SPLIT_N_VARIANTS.out.tbi.flatMap(row->flatMapByIndex(row,1)))
+			vcfs = SPLIT_N_VARIANTS.out.vcf.flatMap{row->flatMapByIndex(row,1)}
+				.combine(SPLIT_N_VARIANTS.out.tbi.flatMap{row->flatMapByIndex(row,1)})
 				.filter{meta1,vcf,meta2,tbi->meta1.id==meta2.id && "${vcf.name}.tbi" == tbi.name}
-				.map{meta1,vcf,meta2,tbi->[meta1.plus(id:vcf.name.md5()),vcf,tbi]}
+				.map{meta1,vcf,_meta2,tbi->[meta1.plus(id:makeKey([vcf])),vcf,tbi]}
 			}
 		
 		/** convert VCF input for each type of reference */
 		dispatch_ch = vcfs.combine(all_references)
-			.multiMap{meta1,vcf,tbi,meta2,fasta,fai,dict->
+			.multiMap{meta1,vcf,tbi,meta2,_fasta,_fai,dict->
 				dict: [meta2, dict]
 				vcf: [meta1.plus(fasta_id:meta2.fasta_id),vcf,tbi]
 				}
@@ -217,15 +214,15 @@ workflow {
 		if(params.method.equals("gatk")) {
 			bamvcf_ch = grouped_ch
 				.combine(VCFSETDICT1.out.vcf)
-				.filter{meta1,bam_array,meta2,vcf,tbi->meta1.fasta_id==meta2.fasta_id}
+				.filter{meta1,_bam_array,meta2,_vcf,_tbi->meta1.fasta_id==meta2.fasta_id}
 				.combine(all_references)
-				.filter{meta1,bam_array,meta2,vcf,tbi,meta3,fasta,fai,dict->meta1.fasta_id==meta3.fasta_id}
-				.multiMap{meta1,bams,meta2,vcf,tbi,meta3,fasta,fai,dict->
+				.filter{meta1,_bam_array,_meta2,_vcf,_tbi,meta3,_fasta,_fai,_dict->meta1.fasta_id==meta3.fasta_id}
+				.multiMap{meta1,bamfiles,meta2,vcf,tbi,meta3,fasta,fai,dict->
 					fasta: [meta3,fasta]
 					fai: [meta3,fai]
 					dict: [meta3,dict]
 					vcf : [meta2,vcf,tbi]
-					bam : [meta1.plus(vcf_id:meta2.id),bams]
+					bam : [meta1.plus(vcf_id:meta2.id),bamfiles]
 				}
 			
 			GATK_GENOTYPE_VCF(
@@ -241,7 +238,7 @@ workflow {
 			}
 		else if(params.method.equals("graphtyper")) {
 
-			BCFTOOLS_QUERY(VCFSETDICT1.out.vcf)
+			BCFTOOLS_QUERY(VCFSETDICT1.out.vcf.map{meta,vcff,_tbi -> [meta,vcff]})
 			versions = versions.mix(BCFTOOLS_QUERY.out.versions)
 
 			BEDTOOLS_SLOP(
@@ -255,15 +252,15 @@ workflow {
 
 			bamvcf_ch = grouped_ch
 				.combine(VCFSETDICT1.out.vcf.join(BEDTOOLS_MERGE.out.bed))
-				.filter{meta1,bam_array,meta2,vcf,tbi,bed->meta1.fasta_id==meta2.fasta_id}
+				.filter{meta1,_bam_array,meta2,_vcf,_tbi,_bed->meta1.fasta_id==meta2.fasta_id}
 				.combine(all_references)
-				.filter{meta1,bam_array,meta2,vcf,tbi,bed,meta3,fasta,fai,dict->meta1.fasta_id==meta3.fasta_id}
-				.multiMap{meta1,bams,meta2,vcf,tbi,bed,meta3,fasta,fai,dict->
+				.filter{meta1,_bam_array,_meta2,_vcf,_tbi,_bed,meta3,_fasta,_fai,_dict->meta1.fasta_id==meta3.fasta_id}
+				.multiMap{meta1,bamfiles,meta2,vcffile,tbi,bed,meta3,fasta,fai,_dict->
 					fasta: [meta3,fasta]
 					fai: [meta3,fai]
 					bed : [meta2,bed]
-					vcf : [meta2,vcf,tbi]
-					bam : [meta1.plus(vcf_id:meta2.id),bams]
+					vcf : [meta2,vcffile,tbi]
+					bam : [meta1.plus([vcf_id:meta2.id,id:makeKey([bed,vcffile,fasta,bamfiles])]),bamfiles]
 				}
 
 
@@ -283,15 +280,15 @@ workflow {
 
 			bamvcf_ch = grouped_ch
 				.combine(VCFSETDICT1.out.vcf)
-				.filter{meta1,bam_array,meta2,vcf,tbi->meta1.fasta_id==meta2.fasta_id}
+				.filter{meta1,_bam_array,meta2,_vcf,_tbi->meta1.fasta_id==meta2.fasta_id}
 				.combine(all_references)
-				.filter{meta1,bam_array,meta2,vcf,tbi,meta3,fasta,fai,dict->meta1.fasta_id==meta3.fasta_id}
-				.multiMap{meta1,bams,meta2,vcf,tbi,meta3,fasta,fai,dict->
+				.filter{meta1,_bam_array,_meta2,_vcf,_tbi,meta3,_fasta,_fai,_dict->meta1.fasta_id==meta3.fasta_id}
+				.multiMap{meta1,bamfiles,meta2,vcffile,_tbi,meta3,fasta,fai,dict->
 					fasta: [meta3,fasta]
 					fai: [meta3,fai]
 					dict: [meta3,dict]
-					vcf : [meta2,vcf]
-					bam : [meta1.plus(vcf_id:meta2.id),bams]
+					vcf : [meta2,vcffile]
+					bam : [meta1.plus(vcf_id:meta2.id),bamfiles]
 				}
 			
 			MINIGENOTYPER(
@@ -306,19 +303,19 @@ workflow {
 			}
 		else if(params.method.equals("bcftools")) {
 			
-			VCF2TABIX(VCFSETDICT1.out.vcf.map{meta,vcf,tbi->[meta,vcf]})
+			VCF2TABIX(VCFSETDICT1.out.vcf.map{meta,vcffile,_tbi->[meta,vcffile]})
 			versions = versions.mix(VCF2TABIX.out.versions)
 
 
 			bamtabix_ch = grouped_ch.combine(VCF2TABIX.out.tabix)
-				.filter{meta1,bam_array,meta2,tabix,tbi->meta1.fasta_id==meta2.fasta_id}
+				.filter{meta1,_bam_array,meta2,_tabix,_tbi->meta1.fasta_id==meta2.fasta_id}
 				.combine(all_references)
-				.filter{meta1,bam_array,meta2,tabix,tbi,meta3,fasta,fai,dict->meta1.fasta_id==meta3.fasta_id}
-				.multiMap{meta1,bams,meta2,tabix,tbi,meta3,fasta,fai,dict->
+				.filter{meta1,_bam_array,_meta2,_tabix,_tbi,meta3,_fasta,_fai,_dict->meta1.fasta_id==meta3.fasta_id}
+				.multiMap{meta1,bamfiles,meta2,tabix,tbi,meta3,fasta,fai,_dict->
 					fasta: [meta3,fasta]
 					fai: [meta3,fai]
 					tabix : [meta2,tabix,tbi]
-					bam : [meta1.plus(vcf_id:meta2.id),bams]
+					bam : [meta1.plus(vcf_id:meta2.id),bamfiles]
 				}
 
 			BCFTOOLS_GENOTYPE(
@@ -344,14 +341,14 @@ workflow {
 
 
 		BCFTOOLS_MERGE(
-			VCFSETDICT2.out.vcf.map{meta,vcf,tbi->[[id:meta.vcf_id],[vcf,tbi]]}
+			VCFSETDICT2.out.vcf.map{meta,vcffile,tbi->[[id:meta.vcf_id],[vcffile,tbi]]}
 				.groupTuple()
 				.map{meta,files->[meta,files.flatten().sort()]}
 			)
 		versions = versions.mix(BCFTOOLS_MERGE.out.versions)
 
 		BCFTOOLS_CONCAT(
-			BCFTOOLS_MERGE.out.vcf.map{meta,vcf,tbi->[vcf,tbi]}
+			BCFTOOLS_MERGE.out.vcf.map{_meta,vcffile,tbi->[vcffile,tbi]}
 				.flatMap()
 				.collect()
 				.map{files->[[id:"genotyping"],files.sort()]}
@@ -365,7 +362,7 @@ workflow {
 				[[id:"nobed"],[]],
 				[[id:"gtf"],[]],
 				[[id:"samples"],[]],
-				BCFTOOLS_CONCAT.out.vcf.map{meta,vcf,tbi->[meta,[vcf,tbi]]}
+				BCFTOOLS_CONCAT.out.vcf.map{meta,vcffile,tbi->[meta,[vcffile,tbi]]}
 				)
 			versions = versions.mix(BCFTOOLS_STATS.out.versions)
 			multiqc = multiqc.mix(BCFTOOLS_STATS.out.stats)
@@ -373,7 +370,7 @@ workflow {
 		if( params.with_multiqc == true) {
 			MULTIQC(
 				[[id:"no_mqc_config"],[]],
-				multiqc.map{it[1]}.collect().map{[[id:"genotyping"],it]}
+				multiqc.map{t->t[1]}.collect().map{t->[[id:"genotyping"],t]}
 				)
 			}
 	}

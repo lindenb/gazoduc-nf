@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="vcf.genotyping" description="genotype multiple BAMs from a VCF file.">
+    <params>
+        <section>
+            <param name="fasta" type="path" required="true">
+                <description>reference genome </description>
+            </param>
+            <param name="prefix" type="string">
+                <description>output file prefix</description>
+            </param>
+            <param name="outdir" type="path">
+                <description>output directory</description>
+            </param>
+
+            <param name="samplesheet" type="path" required="true">
+                <description>CSV file with <code>sample,bam,fasta</code></description>
+            </param>
+            <param name="method" type="string" required="true">
+                <description> method used for genotyping '(gatk|bcftools|graphtyper)'</description>
+            </param>
+
+            <param name="n_bams" type="int">
+                <description>split Bams list in small chunks of 'x' bams</description>
+            </param>
+
+            <param name="n_variants" type="int">
+                <description>split variants in small chunks of 'x' variants. Negative is no split.</description>
+            </param>
+
+        </section>
+    </params>
+</schema>
