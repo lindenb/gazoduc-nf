@@ -23,7 +23,7 @@ SOFTWARE.
 
 */
 process BEDTOOLS_MAKEWINDOWS {
-tag "${bed.name}"
+tag "${meta.id}"
 label "process_quick"
 afterScript "rm -rf TMP"
 conda "${moduleDir}/../../../conda/bioinfo.01.yml"
@@ -35,13 +35,15 @@ output:
 script:
     def option1= (bed.name.endsWith(".fai")?"-g":"-b")
     def args = task.ext.args?:""
-    if((args as String).trim().isEmpty()) throw new IllegalArgumentException("args empty for ${task.process}")
-    def prefix = task.ext.prefix?:"${meta.id?:bed.baseName}.makewindows"
+    if((args as String).trim().isEmpty()) exit(-1,"args empty for ${task.process}")
+    def prefix = task.ext.prefix?:"${meta.id}.makewindows"
 """
 mkdir -p TMP
 
 bedtools makewindows ${args} ${option1} "${bed}" |\\
-    sort -S ${task.memory.kilo} -T TMP -t '\t' -k1,1 -k2,2n > TMP/jeter.bed
+    awk -F '\t' '(\$2!=\$3)' |\\
+    sort -S ${task.memory.kilo} -T TMP -t '\t' -k1,1 -k2,2n |\\
+    uniq > TMP/jeter.bed
 
 mv TMP/jeter.bed "${prefix}.bed"
 
@@ -54,7 +56,7 @@ END_VERSIONS
 
 stub:
 """
-cp "${bed}" "${meta.id?:bed.baseName}.makeWindows.bed"
+cp "${bed}" "${meta.id}.makeWindows.bed"
 touch versions.yml
 """
 }

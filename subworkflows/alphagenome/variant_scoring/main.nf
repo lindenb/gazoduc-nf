@@ -30,10 +30,11 @@ include { flatMapByIndex                      } from '../../../modules/utils/fun
 include { makeKey                             } from '../../../modules/utils/functions.nf'
 include { jvarkitJar                          } from '../../../modules/utils/functions.nf'
 include { ZIP                                 } from '../../../modules/utils/zip'
+include { CAT as CAT_BEST                     } from '../../../modules/utils/cat'
 include { ALPHAGENOME_BATCH_VARIANT_SCORING   } from '../../../modules/alphagenome/batch_variant_scoring'
 
 
-workflow APHAGENOME_VARIANT_SCORING {
+workflow ALPHAGENOME_VARIANT_SCORING {
 take:  
     _metadata
     _fasta
@@ -42,11 +43,14 @@ take:
     vcfs
 main:
     versions =  channel.empty()
+
+
     SPLIT_VCF(
         [[id:"blacklist"],file("${moduleDir}/blacklisted.tsv")],
         vcfs
         )
     versions = versions.mix(SPLIT_VCF.out.versions)
+
     
     ALPHAGENOME_BATCH_VARIANT_SCORING(
         SPLIT_VCF.out.tsv
@@ -54,6 +58,7 @@ main:
             .map{meta,tsv->[meta.plus(id:makeKey(tsv),old_id:meta.id),tsv]}
         )
      versions = versions.mix(ALPHAGENOME_BATCH_VARIANT_SCORING.out.versions)
+
 
     output_type_ch = channel.of("ATAC" ,"CAGE" ,"CHIP_HISTONE" ,"CHIP_TF" ,
                 "CONTACT_MAPS" ,"DNASE" ,"PROCAP" ,"RNA_SEQ" ,"SPLICE_JUNCTIONS" ,
@@ -73,15 +78,28 @@ main:
             .combine(output_type_ch)
             .map{meta1,tsv,output_type_s->[meta1.plus(output_type:output_type_s),tsv]}
             .map{meta,tsv->[[output_type:meta.output_type, score_name: meta.score_name, score_column: meta.score_column],tsv]}
-            .map{meta,tsv->[meta.plus(id:makeKey(meta)),tsv]}
+            .map{meta,tsv->[meta.plus(id:"${meta.output_type}.${meta.score_name}"),tsv]}
             .groupTuple()
             .map{meta,files->[meta,files.sort()]}
+
+    FIND_BEST(by_output_type_ch)
            
+
+    CAT_BEST(FIND_BEST.out.tsv.map{_meta,f->f}.collect().map{t->[[id:"best"],t.sort()]})
+    
+
 
     PLOT(
         dict,
         by_output_type_ch
         )
+
+     ZIP(
+       PLOT.out.png.map{_meta,png->png}.collect().map{f->[[id:"alphagenome"],f.sort()]} 
+       )
+
+
+    /***********************************************
 
     MAKE_ANNOT_FILES(
         by_output_type_ch.filter{meta,_files->meta.score_name=="raw_score"}
@@ -97,15 +115,61 @@ main:
         .view()
         )
 
-    ZIP(
-       PLOT.out.png.map{_meta,png->png}.collect().map{f->[[id:"alphagenome"],f.sort()]} 
-    )    
+   
+
+    ******************************/
     // versions = versions.mix(TOXML.out.versions)
 
 emit:
    multiqc = channel.empty()
     versions
 }
+
+
+process FIND_BEST {
+label "process_single"
+tag "${meta.id} ${meta.output_type} ${meta.score_name}"
+label "process_single"
+afterScript "rm -rf TMP"
+conda "../../gazoduc-nf/conda/bioinfo.01.yml"
+input:
+    tuple val(meta ),path(tsvs)
+output:
+    tuple val(meta ),path("*.tsv"),emit:tsv
+    path("versions.yml"),emit:versions
+script:
+    def score_column = meta.score_column
+    def score_name = meta.score_name
+    def output_type = meta.output_type
+    def prefix = task.ext.prefix?:"${meta.id}.best"
+    def treshold = task.ext.treshold?:0.95
+"""
+mkdir -p TMP
+set -x
+
+gunzip -c ${tsvs} |\\
+    awk -F '\t' '(\$9=="${output_type}" && \$1!="variant_id") {V=\$${score_column}*1.0; if(V<0) V=V*-1.0; printf("%s\t%f\\n",\$1,V);}' |\\
+    LC_ALL=C sort -S '${task.memory.kilo}' -t '\t' -T TMP -k1,1 -k2,2g |\\
+    datamash -g 1 median 2 mean 2 min 2 max 2 |\\
+    awk -F '\t' '("${score_name}"=="raw_score" || \$2 >= ${treshold})' |\\
+    LC_ALL=C sort -S '${task.memory.kilo}' -t '\t' -T TMP -k2,2g |\\
+    awk -F '\t' 'BEGIN {printf("variant_id\toutput_type\tscore_name\tmedian\tmean\tmin\tmax\\n");} {printf("%s\t${output_type}\t${score_name}\t%s\t%s\t%s\t%s\\n",\$1,\$2,\$3,\$4,\$5);}' > TMP/jeter.tsv
+
+
+mv TMP/jeter.tsv ${prefix}.tsv
+
+cat << EOF > versions.yml
+${task.process}:
+EOF
+"""
+
+stub:
+    def prefix = task.ext.prefix?:"${meta.id}"
+"""
+touch versions.yml ${prefix}.png
+"""
+}
+
 
 process PLOT {
 label "process_single"
@@ -117,7 +181,7 @@ input:
     tuple val(meta2),path(dict)
     tuple val(meta ),path(tsvs)
 output:
-    tuple val(meta ),path("*.png"),emit:png
+    tuple val(meta ),path("*.png"),optional:true,emit:png
     path("versions.yml"),emit:versions
 script:
     def score_column = meta.score_column
@@ -135,30 +199,33 @@ gunzip -c ${tsvs} |\\
     cut -f1,5 |\\
     sort -S '${task.memory.kilo}' -t '\t' -T TMP -k1,1n -k2,2g  > TMP/jeter.tsv
 
+head -n 10 TMP/jeter.tsv 1>&2 
+
  ${jvarkit} dict2bed --no-header ${dict}  |\\
     ${jvarkit} addlinearindextobed -R ${dict} --ignore --regex '(chr)?[0-9XY]+' |\\
     awk '{printf("abline(v = %s.0)\\n",\$1);}' > TMP/contigs.R
 
-
+head -n 10 TMP/contigs.R 1>&2 
 
 cat << '__EOF__' | R --no-save
 d <- read.table("TMP/jeter.tsv", header=FALSE, stringsAsFactors=FALSE,col.names = c("POS", "SCORE"), colClasses = c("numeric","numeric"))
 
 head(d)
-
-png("TMP/jeter.png", width = ${(plot_size as int)*4}, height = ${plot_size}, unit = "px")
-plot(
-    x = d\$POS,
-    y = d\$SCORE,
-    main="${output_type} ${meta.score_name}",
-    xlab="genomic position",
-    ylab="${meta.score_name}"
-    )
-source("TMP/contigs.R",local=TRUE)
-dev.off()
+if(nrow(d)>0) {
+    png("TMP/jeter.png", width = ${(plot_size as int)*4}, height = ${plot_size}, unit = "px")
+    plot(
+        x = d\$POS,
+        y = d\$SCORE,
+        main="${output_type} ${meta.score_name}",
+        xlab="genomic position",
+        ylab="${meta.score_name}"
+        )
+    source("TMP/contigs.R",local=TRUE)
+    dev.off()
+    }
 __EOF__
 
-mv TMP/jeter.png "${prefix}.png"
+mv TMP/jeter.png "${prefix}.png" || true
 
 cat << EOF > versions.yml
 ${task.process}:

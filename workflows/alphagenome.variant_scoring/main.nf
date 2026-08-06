@@ -30,7 +30,7 @@ nextflow.enable.dsl=2
 include { runOnComplete;dumpParams                 } from '../../modules/utils/functions.nf'
 include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref'
 include { VCF_INPUT                                } from '../../subworkflows/nf/vcf_input'
-include { APHAGENOME_VARIANT_SCORING               } from '../../subworkflows/alphagenome/variant_scoring'
+include { ALPHAGENOME_VARIANT_SCORING              } from '../../subworkflows/alphagenome/variant_scoring'
 
 workflow {
   versions = channel.empty()
@@ -44,12 +44,12 @@ workflow {
 
 
 	if(params.fasta==null) {
-			throw new IllegalArgumentException("undefined --fasta");
-			}
+		exit(-1,"undefined --fasta");
+		}
 	
     if(params.vcf==null) {
-			throw new IllegalArgumentException("undefined --vcf");
-			}
+		exit(-1,"undefined --vcf");
+		}
 	
   
   /***************************************************
@@ -59,7 +59,7 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 			metadata.plus(skip_scatter:true),
-			channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
+			channel.of(params.fasta).map{t->file(t)}.map{t->[[id:t.baseName],t]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -77,15 +77,15 @@ workflow {
 		]))
 	versions = versions.mix(VCF_INPUT.out.versions)
 
-    APHAGENOME_VARIANT_SCORING(
+    ALPHAGENOME_VARIANT_SCORING(
         metadata,
         PREPARE_ONE_REFERENCE.out.fasta,
-        PREPARE_ONE_REFERENCE.out.dict,
         PREPARE_ONE_REFERENCE.out.fai,
-        VCF_INPUT.out.vcf
+        PREPARE_ONE_REFERENCE.out.dict,
+        VCF_INPUT.out.vcf.map{meta,vcf,_tbi->[meta,vcf]}
         )
-	versions = versions.mix(APHAGENOME_VARIANT_SCORING.out.versions)
+   versions = versions.mix(ALPHAGENOME_VARIANT_SCORING.out.versions)
 
-
+   runOnComplete(workflow)
 }
 

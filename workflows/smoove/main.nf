@@ -39,10 +39,10 @@ include {COMPILE_VERSIONS              } from '../../modules/versions'
 
 workflow {
 	if(params.fasta==null) {
-		throw new IllegalArgumentException("undefined --fasta");
+		exit(-1,"undefined --fasta");
 		}
 	if(params.samplesheet==null) {
-		throw new IllegalArgumentException("undefined --samplesheet");
+		exit(-1,"undefined --samplesheet");
 		}
 
 	versions = channel.empty()
@@ -53,7 +53,6 @@ workflow {
 	def exclude    = [[id:"no_exclude"], [] ]
 
 
-	
 	PREPARE_ONE_REFERENCE(
 		metadata, 
 		channel.fromPath(params.fasta).map{t->[[id:t.simpleName],t]}
@@ -67,8 +66,6 @@ workflow {
         ).samplesheet
 	versions = versions.mix(READ_SAMPLESHEET.out.versions)
 
-
-	
 
 	if(params.exclude_bed==null) {
 		GET_EXCLUDE(

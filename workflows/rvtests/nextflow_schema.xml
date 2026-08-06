@@ -8,5 +8,43 @@
     <xi:include href="../../src/xml/metadata.xml" xpointer="xpointer(/metadata/param[@name='help'])"/>
     <xi:include href="../../src/xml/metadata.xml" xpointer="xpointer(/metadata/param[@name='outdir'])"/>
    </section>
+
+  <param name="with_stats" type="boolean">
+    <description>generate stats</description>
+  </param>
+
+  <param name="with_XY" type="boolean">
+    <description>use chromosome X and Y.</description>
+  </param>
+
+<param name="with_qqman" type="boolean">
+    <description>generate QQ plots + manhattan</description>
+  </param>
+  <param name="with_multiqc" type="boolean">
+    <description>generate multiqc</description>
+  </param>
+  <param name="sliding_windows" type="string">
+    <description>Sliding windows. A pair of integers window_size,window_shift</description>
+  </param>
+ <param name="select_bed" type="path">
+    <description>custom user bed chrom/start/end/id</description>
+ </param>
+ <param name="rvtests_args" type="string">
+   <description>parameters for rvtests</description>
+ </param>
+
+
+ <param name="n_lines" type="int">
+   <description>split each setFile into sub-set of 'x' records</description>
+ </param>
+
+ <param name="min_variant_per_rvtest" type="int">
+   <description>min. number of variants per entity (gene...) to run a rvtest </description>
+ </param>
+
+ <param name="max_variant_per_rvtest" type="int">
+   <description>max. number of variants per entity (gene...) to run a rvtest </description>
+ </param>
+
  </params>
 </schema>

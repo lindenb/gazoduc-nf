@@ -184,9 +184,9 @@ workflow {
     multiqc = multiqc.mix(COMPILE_VERSIONS.out.multiqc.map{t->[[id:"versions"],t]})
     // in case of problem multiqc_ch.filter{t->!(it instanceof List) || t.size()!=2}.view{t->"### FIX ME ${t} MULTIQC"}
     MULTIQC(
-	[[id:"no_mqc_config"],[]],
-	multiqc.map{t->t[1]}.collect().map{t->[[id:"sashimi.encode"],t]}
-	)
+		[[id:"no_mqc_config"],[]],
+		multiqc.map{t->t[1]}.collect().map{t->[[id:"sashimi.encode"],t]}
+		)
 
 	/*	
 		bam_ch = DOWNLOAD_BAM_01(meta,gtf, all_bams.combine(all_intervals))

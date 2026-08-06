@@ -139,19 +139,7 @@ def run_batch_variant_scoring():
         f'SEQUENCE_LENGTH_{sequence_length}'
     ]
 
-    # @markdown Specify which scorers to use to score your variants:
-    score_rna_seq = False  # @param { type: "boolean"}
-    score_cage = False  # @param { type: "boolean" }
-    score_procap = False  # @param { type: "boolean" }
-    score_atac = False  # @param { type: "boolean" }
-    score_dnase = False  # @param { type: "boolean" }
-    score_chip_histone = False  # @param { type: "boolean" }
-    score_chip_tf = False  # @param { type: "boolean" }
-    score_polyadenylation = False  # @param { type: "boolean" }
-    score_splice_sites = False  # @param { type: "boolean" }
-    score_splice_site_usage = False  # @param { type: "boolean" }
-    score_splice_junctions = False  # @param { type: "boolean" }
-
+   
     # @markdown Other settings:
     download_predictions = True  # @param { type: "boolean" }
 
@@ -164,17 +152,20 @@ def run_batch_variant_scoring():
 
     # Parse scorer specification.
     scorer_selections = {
-        'rna_seq': score_rna_seq,
-        'cage': score_cage,
-        'procap': score_procap,
-        'atac': score_atac,
-        'dnase': score_dnase,
-        'chip_histone': score_chip_histone,
-        'chip_tf': score_chip_tf,
-        'polyadenylation': score_polyadenylation,
-        'splice_sites': score_splice_sites,
-        'splice_site_usage': score_splice_site_usage,
-        'splice_junctions': score_splice_junctions,
+        'rna_seq': True,
+        'cage': True,
+        'procap': True,
+        'atac': True,
+        'dnase': True,
+        'chip_histone': True,
+        'chip_tf': True,
+        'polyadenylation': True,
+        'splice_sites': True,
+        'splice_site_usage': True,
+        'splice_junctions': True,
+        'contact_maps': False,
+        'rna_seq_active': False,
+        'atac_active':False
     }
 
     all_scorers = scorers

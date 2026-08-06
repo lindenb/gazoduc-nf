@@ -35,6 +35,7 @@ output:
         path("versions.yml"),emit:versions
 script:
 	def concat_n_files = task.ext.concat_n_files?:100
+        def args1 = task.ext.args1?:""
 	def cmd1 = task.ext.cmd1?:"cat"
 	def cmd2 = task.ext.cmd2?:"cat"
 	def prefix = task.ext.prefix?:"${meta.id}"
@@ -56,7 +57,7 @@ echo "${input_files}" > TMP/jeter.list
 
 fi
 
-xargs -a TMP/jeter.list -L ${concat_n_files} ${cmd1} | ${cmd2} > TMP/concat.data
+xargs ${args1} -a TMP/jeter.list -L ${concat_n_files} ${cmd1} | ${cmd2} > TMP/concat.data
 
 if ${ignore_empty?"test -s TMP/concat.data":"true"}
 then

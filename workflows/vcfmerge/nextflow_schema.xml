@@ -36,7 +36,7 @@
         </param>
         
         <param name="with_bigbed" type="boolean">
-            <description>generate a bigbed file for ucsc (need --concat_by_contigs=false)</code></description>
+            <description>generate a bigbed file for ucsc (need <code>--concat_by_contigs=false)</code></description>
         </param>
 
         <param name="with_stats" type="boolean">
@@ -44,6 +44,9 @@
         </param>
         <param name="with_multiqc" type="boolean">
             <description>run  multiqc at the end </description>
+        </param>
+          <param name="with_merge_naive" type="boolean">
+            <description>use bcftools merge naive to merge the chuncks. That can be a problem if the edge contain INDEL,normalized and overlap the next segment</description>
         </param>
      </section>
 	</params>

@@ -31,6 +31,7 @@ include { parseBoolean                      } from '../../modules/utils/function
 include { jvarkitJar                        } from '../../modules/utils/functions.nf'
 include { PREPARE_ONE_REFERENCE             } from '../../subworkflows/samtools/prepare.one.ref'
 include { BCFTOOLS_MERGE                    } from '../../subworkflows/bcftools/merge'
+include { BCFTOOLS_MERGE_SITES              } from '../../modules/bcftools/merge.sites'
 include { BCFTOOLS_CONCAT                   } from '../../modules/bcftools/concat3'
 include { GTF_INPUT                         } from '../../subworkflows/nf/gtf_input'
 include { GTF_TO_EXOME                      } from '../../modules/gtf/gtf2exome1'
@@ -108,6 +109,7 @@ workflow {
         {
         bed_ch = PREPARE_ONE_REFERENCE.out.scatter_bed
         }
+
     BEDTOOLS_MAKEWINDOWS(bed_ch)
     versions = versions.mix(BEDTOOLS_MAKEWINDOWS.out.versions)
 
@@ -133,26 +135,39 @@ workflow {
 		]))
 	versions = versions.mix(VCF_INPUT.out.versions)
 
-    BCFTOOLS_MERGE(
-        metadata.plus([limit:30]),
-        bed_ch,
-        VCF_INPUT.out.vcf
-        )
-    versions = versions.mix(BCFTOOLS_MERGE.out.versions)
-    vcf_ch = BCFTOOLS_MERGE.out.vcf
-    multiqc = multiqc.mix(BCFTOOLS_MERGE.out.multiqc)
-
-    merged_ch = BCFTOOLS_MERGE.out.vcf
-
     if(parseBoolean(params.sites_only)) {
-            SITES_ONLY(
-                [[id:"code"],file("${moduleDir}/sites_only.code")],
-                merged_ch.map{meta,vcf,_tbi->[meta,vcf]}
-                )
-            versions = versions.mix(SITES_ONLY.out.versions)
-            merged_ch = SITES_ONLY.out.vcf
+
+        dispatch = VCF_INPUT.out.vcf
+            .map{_meta,vcf,_tbi->"${vcf}"}
+            .collectFile(name: 'vcfs.list', newLine: true)
+	    .combine(bed_ch)
+	    .multiMap{vcfs,meta,bed->
+		bed:  [meta,bed]
+		vcfs: [meta,vcfs]
+		}
+        
+
+        BCFTOOLS_MERGE_SITES(
+            PREPARE_ONE_REFERENCE.out.fasta,
+            PREPARE_ONE_REFERENCE.out.fai,
+            dispatch.bed,
+            dispatch.vcfs
+            )
+         versions = versions.mix(BCFTOOLS_MERGE_SITES.out.versions)
+          vcf_ch = BCFTOOLS_MERGE_SITES.out.bcf
+    } else {
+        BCFTOOLS_MERGE(
+            metadata.plus([limit:30]),
+            bed_ch,
+            VCF_INPUT.out.vcf
+            )
+        versions = versions.mix(BCFTOOLS_MERGE.out.versions)
+        vcf_ch = BCFTOOLS_MERGE.out.vcf
+
+        multiqc = multiqc.mix(BCFTOOLS_MERGE.out.multiqc)
         }
 
+    
 
 	if(parseBoolean(params.concat_by_contigs)) {
         bed_ctg_ch = bed_ch
@@ -162,7 +177,7 @@ workflow {
 
 
 
-        to_merge = merged_ch
+        to_merge = vcf_ch
             .combine(bed_ctg_ch)
             .filter{meta1,_vcf,_tbi,meta2,_bed->meta1.bed_id == meta2.id}
             .flatMap{_meta1,vcf,tbi,meta2,_bed->[
@@ -174,25 +189,32 @@ workflow {
         }
     else
         {
-        to_merge = merged_ch
+        to_merge = vcf_ch
                 .map{_meta,vcf,tbi->[vcf,tbi]}
 				.flatMap()
 				.collect()
 				.map{files->[metadata,files.sort()]}
         }
 
-
-    BCFTOOLS_CONCAT_NAIVE(to_merge )
-    versions = versions.mix(BCFTOOLS_CONCAT_NAIVE.out.versions)
-    vcf_ch = BCFTOOLS_CONCAT_NAIVE.out.vcf
+    if(parseBoolean(params.with_merge_naive)) {
+        BCFTOOLS_CONCAT_NAIVE(to_merge )
+        versions = versions.mix(BCFTOOLS_CONCAT_NAIVE.out.versions)
+        vcf_ch = BCFTOOLS_CONCAT_NAIVE.out.vcf
+        }
+    else
+        {
+         BCFTOOLS_CONCAT(to_merge )
+        versions = versions.mix(BCFTOOLS_CONCAT.out.versions)
+        vcf_ch = BCFTOOLS_CONCAT.out.vcf
+        }
 
     if(parseBoolean(params.with_bigbed) && !parseBoolean(params.concat_by_contigs)) {
 		DOWNLOAD_CHROM_INFO(PREPARE_ONE_REFERENCE.out.dict)
 		versions = versions.mix(DOWNLOAD_CHROM_INFO.out.versions)
 
-		BCFTOOLS_VCF_TO_BED(vcf_ch)
-		versions = versions.mix(DOWNLOAD_CHROM_INFO.out.versions)
-
+		BCFTOOLS_VCF_TO_BED(vcf_ch.map{meta,vcf,_tbi->[meta,vcf]})
+		versions = versions.mix(BCFTOOLS_VCF_TO_BED.out.versions)
+        
 		ECHO_AS([
                 id:"as",
                 here_document: true,
@@ -205,21 +227,14 @@ workflow {
 							uint     chromEnd;           "End position in chrom"
 							string   name;               "ID"
 							uint     score;              "Score from 0-1000, derived from p-value"
-							char[1]  strand;             "Unused.  Always '.'"
-							uint     thickStart;         "Start position in chrom"
-							uint     thickEnd;           "End position in chrom"
-							uint     itemRgb;            "Red (positive effect) or blue (negative). Brightness reflects pvalue"
-							string   REF;                "REF"
-							string   ALT;                "ALT"
-							string   AC                  "AC"
-                            uint     AN                  "AN"
-							string   AF                  "AF"
+                            uint     AC;                  "AC Allele Number"
+                            uint     AN;                  "AN Allele Count"
+							double   AF;                  "AF Allele Frequency"
 						)
                     """
                 ])
 
-
-
+	 
 	    BED_TO_BIGBED(
                 BCFTOOLS_VCF_TO_BED.out.output,
                 ECHO_AS.out.output,

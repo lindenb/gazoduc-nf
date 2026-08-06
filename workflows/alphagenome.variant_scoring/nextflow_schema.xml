@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="alphagenome.variant_scoring" description="Variant scoring of variant using alphagenome">
+
+<description>
+<div>
+See <a href="https://www.nature.com/articles/s41586-025-10014-0">Advancing regulatory variant effect prediction with AlphaGenome Nature volume 649, pages 1206–1218 (2026) </a>
+<div>
+</description>
+
+<params>
+    <section>
+        <param name="with_save_batch" type="boolean">
+            <description>Save intermediate variant scoring in output directory</description>
+        </param>
+       <param name="quantile_score_treshold" type="double">
+            <description>When looking for best quantile_score, keep values &gt;= 'x'</description>
+        </param>
+
+
+    </section>
+</params>
+</schema>

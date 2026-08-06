@@ -123,8 +123,22 @@ return vcb.make();
 EOF
 
 bcftools view  ${args1} "${vcf}" |\\
-	java -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP ${jvarkitJar()} vcffilterjdk \\
-            --extra-filters 'LOW_MQRankSum,LOW_MQ,LOW_ReadPosRankSum,HIGH_FS,HIGH_SOR,LOW_QD,LOW_GQ,LOW_DEPTH,HIGH_DEPTH,HET_BAD_AD_RATIO' \\
+        awk '/^#CHROM/ {
+                printf("##FILTER=<ID=LOW_MQRankSum,Description=\\"Custom FILTER inserted with VcfFilterJdk ${task.process}\\">\\n");
+                printf("##FILTER=<ID=LOW_MQ,Description=\\"Custom FILTER inserted with VcfFilterJdk ${task.process}\\">\\n");
+                printf("##FILTER=<ID=LOW_ReadPosRankSum,Description=\\"Custom FILTER inserted with VcfFilterJdk JVARKIT_FILTER_LOWQUAL\\">\\n");
+                printf("##FILTER=<ID=HIGH_FS,Description=\\"Custom FILTER inserted with VcfFilterJdk JVARKIT_FILTER_LOWQUAL\\">\\n");
+                printf("##FILTER=<ID=HIGH_SOR,Description=\\"Custom FILTER inserted with VcfFilterJdk JVARKIT_FILTER_LOWQUAL\\">\\n");
+                printf("##FILTER=<ID=LOW_QD,Description=\\"Custom FILTER inserted with VcfFilterJdk JVARKIT_FILTER_LOWQUAL\\">\\n");
+                printf("##FILTER=<ID=LOW_GQ,Description=\\"Custom FILTER inserted with VcfFilterJdk JVARKIT_FILTER_LOWQUAL\\">\\n");
+                printf("##FILTER=<ID=LOW_DEPTH,Description=\\"Custom FILTER inserted with VcfFilterJdk JVARKIT_FILTER_LOWQUAL\\">\\n");
+                printf("##FILTER=<ID=HIGH_DEPTH,Description=\\"Custom FILTER inserted with VcfFilterJdk JVARKIT_FILTER_LOWQUAL\\">\\n");
+                printf("##FILTER=<ID=HET_BAD_AD_RATIO,Description=\\"Custom FILTER inserted with VcfFilterJdk JVARKIT_FILTER_LOWQUAL\\">\\n");
+                }
+                {
+                print;
+                }' |\\
+	java -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP -jar ${jvarkitJar()} vcffilterjdk \\
             -f TMP/jeter.code |\\
 	bcftools view ${args2}  -O z -o TMP/${prefix}.vcf.gz
 
@@ -132,7 +146,7 @@ bcftools view  ${args1} "${vcf}" |\\
 
 cat << END_VERSIONS > versions.yml
 "${task.process}":
-	jvarkit: "\$(jvarkit --version)"
+	jvarkit: "\$(java -jar ${jvarkitJar()} --version)"
 END_VERSIONS
 	"""
 stub:

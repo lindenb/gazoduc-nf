@@ -102,13 +102,13 @@ List fractionate(List Lsrc,int count) {
 	}*/
 
 
-def fractionate(List Lsrc, int count) {
+def fractionate(def Lsrc,def count) {
     try {
         def L0 = Lsrc.collect() // clone
         def L = []
 
         // Extract case items
-        def cases = L0.findAll { item -> !isBlank(item[0].status) && item[0].status == "case" }
+        def cases = L0.findAll { item -> !isBlank(item[0].status) && item[0].status == "case" }.sort{A,B->A[1].name <=> B[1].name}
         L.addAll(cases)
         L0.removeAll(cases)
 
@@ -119,6 +119,10 @@ def fractionate(List Lsrc, int count) {
         def needed = (count < 0) ? L0.size() : Math.max(0, count - L.size())
         L.addAll(L0.take(needed))
 
+	/*
+	if(count>0 && count < 20) {
+		log.warn("###\nL=${L} N=${L.size()} count=${count}\n\n");
+	}*/
         return L
     }
     catch (Throwable err) {

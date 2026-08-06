@@ -22,8 +22,10 @@ merge a list of vcf files
 | `--cpus_per_merge` |  |  |  |
 | `--sites_only` |  |  |  |
 | `--merge_options` |  |  |  |
+| `--with_bigbed` |  |  |  |
 | `--with_stats` |  |  |  |
 | `--with_multiqc` |  |  |  |
+| `--with_merge_naive` |  |  |  |
 
 
 `--fasta` : 
@@ -68,6 +70,10 @@ produces site-only vcf
     
 options for bcftools merge eg. `--missing-to-ref`
 
+`--with_bigbed` :  (boolean)
+    
+generate a bigbed file for ucsc (need `--concat_by_contigs=false)`
+
 `--with_stats` :  (boolean)
     
 run basic statistics on the vcf
@@ -75,6 +81,10 @@ run basic statistics on the vcf
 `--with_multiqc` :  (boolean)
     
 run  multiqc at the end 
+
+`--with_merge_naive` :  (boolean)
+    
+use bcftools merge naive to merge the chuncks. That can be a problem if the edge contain INDEL,normalized and overlap the next segment
 
 
 
@@ -94,4 +104,4 @@ Fortunately, nextflow  some freedom to users to insert additional parameters tha
 
 If you would like to contribute to this pipeline, please submit a pull-request
 
-This documentation was generated on : 2026-07-27T17:18:53+02:00.
+This documentation was generated on : 2026-08-03T14:41:58+02:00.

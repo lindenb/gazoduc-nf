@@ -108,9 +108,8 @@ CPUS1?=1
 
 define run
 
-
 TMP/merged.\$(1).bcf : \$(2)
-	bcftools merge --force-single ${args1} --no-version --threads  \$(CPUS1) \$(REGIONS) --file-list \$\$< -O u -o \$\$(addsuffix .tmp.bcf,\$\$@) && \\
+	bcftools merge --filter-logic x --force-single ${args1} --no-version --threads  \$(CPUS1) \$(REGIONS) --file-list \$\$< -O u -o \$\$(addsuffix .tmp.bcf,\$\$@) && \\
 	bcftools annotate --threads \$(CPUS1) -x "ID,INFO,QUAL" -O b -o \$\$@ \$\$(addsuffix .tmp.bcf,\$\$@) && \\
 	bcftools index --threads  \$(CPUS1) -f  \$\$@ && \\
 	rm \$\$(addsuffix .tmp.bcf,\$\$@)
@@ -146,7 +145,7 @@ make -n  TMP/merged.list 1>&2
 make -j \${CPUS2} CPUS1=\${CPUS1} TMP/merged.list 1>&2
 
 
-bcftools merge --force-single --no-version ${args1} --threads ${cpus0} --file-list TMP/merged.list -O u -o TMP/merged.bcf
+bcftools merge --filter-logic x --force-single --no-version ${args1} --threads ${cpus0} --file-list TMP/merged.list -O u -o TMP/merged.bcf
 
 
 
@@ -171,6 +170,7 @@ cat << 'EOF' >> TMP/jeter2.hdr
 ##INFO=<ID=VAF_HET,Number=1,Type=Float,Description="Average Heterozygous Allele Fraction for diallelic HET">
 ##INFO=<ID=VAF_HOM_REF,Number=1,Type=Float,Description="Average Heterozygous Allele Fraction for diallelic HOM_REF">
 ##INFO=<ID=VAF_HOM_VAR,Number=1,Type=Float,Description="Average Heterozygous Allele Fraction for diallelic HOM_VAR">
+##INFO=<ID=MULTI_ALT,Number=1,Type=Integer,Description="Variant was multialleleic. Number of multiallelic ALT">
 EOF
 
 grep '^#CHROM' TMP/jeter1.hdr >> TMP/jeter2.hdr
@@ -181,7 +181,10 @@ bcftools reheader  --header TMP/jeter2.hdr TMP/merged.bcf |\\
     bcftools  +fill-tags -i 'AC>0'  -- -t "AN,AC,AF,AC_Hom,AC_Het,AC_Hemi,NS" |\\
 	java -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP -jar ${jvarkitJar()} vcffilterjdk \\
             -f ${moduleDir}/sites_only.code |\\
-	bcftools view ${args2} -G -O b -o TMP/${prefix}.bcf
+	bcftools view ${args2} -G -O u -o TMP/jeter.bcf
+
+# need to sort because norm ?
+bcftools sort --max-mem ${task.memory.giga}G  -T TMP/sort -O b -o TMP/${prefix}.bcf TMP/jeter.bcf
 
 bcftools index --threads ${cpus0}  -f  TMP/${prefix}.bcf
 

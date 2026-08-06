@@ -37,15 +37,29 @@ output:
 script:	
 	//def ucsc_name = (meta.ucsc_name?:"")
 	def prefix = task.ext.prefix?:"${meta.id}"
+    def with_sort = (task.ext.with_sort ==null || (task.ext.with_sort as boolean))
     def cmd1 = task.ext.cmd1?:"cat"
     def args1 = task.ext.args1?:""//e.g: -type=bed9+5
 """
 hostname 1>&2
 mkdir -p TMP
 
+
+if ${with_sort}
+then
+
 ${bed.name.endsWith(".gz")?"gunzip -c":"cat"} "${bed}" |\\
     ${cmd1} |\\
     LC_ALL=C sort -S "${task.memory.kilo}" -T TMP -k1,1 -k2,2n > TMP/jeter.bed
+
+else
+
+${bed.name.endsWith(".gz")?"gunzip -c":"cat"} "${bed}" |\\
+    ${cmd1} > TMP/jeter.bed
+
+
+fi
+
 
 bedToBigBed \\
         ${schema_as?"-as=${schema_as}":""} \\

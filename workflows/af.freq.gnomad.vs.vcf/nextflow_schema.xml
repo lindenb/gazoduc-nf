@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="af.freq.gnomad.vcf.vcf" description="compare alleles frequencies of a vcf vs gnomad">
+<params>
+    <section>
+        <param name="genes" type="path">
+            <description>file containing the gene name (eg. "SCN5A") you want to display</description>
+        </param>
+         <param name="bed" type="path">
+            <description>a specific file containing the interval you wanna display. if the filename ends with '.list' , it is interpreted as a list of path to the bed files</description>
+        </param>
+
+	<param name="sample2pop" type="path">
+		<description>tab delimited sample-name/population-name. no header. Otherwise, use all the samples in the user VCF.</description>
+	</param>
+	
+    <param name="max_af" type="double">
+        <description>Max AF to display</description>
+    </param>
+  <param name="left_align" type="boolean">
+        <description>Left align variant. Fasta must be the same for all VCFs</description>
+    </param>
+
+    <param name="with_multiqc" type="boolean">
+        <description>Run multiqc</description>
+    </param>
+
+    <param name="feature_type" type="string">
+        <description>when building the region of a gene, what feature should I extract from a GTF ? (exon|gene|transcript)</description>
+    </param>
+
+
+    </section>
+</params>
+</schema>
