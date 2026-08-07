@@ -15,6 +15,9 @@
     <param name="cpus_rebuild_bai" type="int">
             <description>num CPUs for rebuilding BAI file</description>
     </param>
+    <param name="with_svg" type="boolean">
+            <description>plot SVG</description>
+    </param>
 
 
 

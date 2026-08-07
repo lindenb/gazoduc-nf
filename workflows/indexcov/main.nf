@@ -117,7 +117,8 @@ workflow {
 		metadata.plus([
 			batch_size:  (params.batch_size as int),
 			radius: (params.radius as int),
-			with_singletons: parseBoolean(params.with_singletons)
+			with_singletons: parseBoolean(params.with_singletons),
+			with_svg : parseBoolean(params.with_svg)
 			]),
 		PREPARE_ONE_REFERENCE.out.fasta,
 		PREPARE_ONE_REFERENCE.out.fai,

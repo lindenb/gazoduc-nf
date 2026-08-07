@@ -96,6 +96,7 @@ workflow INDEXCOV {
 		)
 	versions = versions.mix(JVARKIT_INDEXCOV2VCF.out.versions)
 	
+	if(metadata.with_svg==null || parseBoolean(metadata.with_svg)==true) {
 	INDEXCOV_TO_SVG(
 		metadata,
 		fasta,
@@ -104,7 +105,8 @@ workflow INDEXCOV {
 		scatter_N_bed,
 		MERGE_BEDS.out.bed.map{meta,bed,_tbi->[meta,bed]}
 		)
-	versions = versions.mix(MERGE_BEDS.out.versions)
+	versions = versions.mix(INDEXCOV_TO_SVG.out.versions)
+	}
 
 	if(metadata.with_singletons==null || parseBoolean(metadata.with_singletons)==true) {
 	/* plot singletons */

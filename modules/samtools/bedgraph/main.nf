@@ -43,6 +43,7 @@ script:
 	def prefix = "${meta.id}.coverage"
 	def cpus0 = (task.cpus?:1)
 	def args1 = task.ext.args1?:""
+	def args2 = task.ext.args2?:""
 	def method = task.ext.method?:"median"
 	def sort_arg = task.memory?"-S ${task.memory.kilo}":""
 """
@@ -67,21 +68,21 @@ cat  TMP/jeter1.list |\\
 	awk '
 	BEGIN {
 		printf("SHELL:=/bin/bash\\n");
-		printf("all : TMP/all.cov\\n");
+		printf("all : TMP/all.cov.list\\n");
 		}
 		{
 		n = NR;
-		fn=sprintf("TMP/%d.cov", n);
+		fn=sprintf("TMP/%d.cov.gz", n);
 		printf("%s : %s\\n", fn, \$0);
-		printf("\tsamtools depth --reference ${fasta} ${args1} -a ${optional_bed?"-b ${optional_bed}":""} -o \$@ \$<\\n"); 
+		printf("\tsamtools view --uncompressed --reference ${fasta} ${args1} ${optional_bed?" -M -L ${optional_bed}":""} \$< | samtools depth --reference ${fasta} ${args2} -a ${optional_bed?"-b ${optional_bed}":""} - | gzip > \$@\\n"); 
 		files[n] = fn;
 		}
 	END	{
-		printf("TMP/all.cov : ");
+		printf("TMP/all.cov.list : ");
 		for(i=1;i<=NR;i++) printf(" %s", files[i]);
 		printf("\\n");
 		printf("\trm -f \$@\\n");
-		for(i=1;i<=NR;i++) printf("\tcat %s >> \$@\\n", files[i]);
+		for(i=1;i<=NR;i++) printf("\techo %s >> \$@\\n", files[i]);
 		printf("\\n");
 		}
 	
@@ -92,12 +93,14 @@ cat  TMP/jeter1.list |\\
 
 make -j ${cpus0} 1>&2
 
+set -x
 
-
-sort -T TMP  ${sort_arg} -t '\t' -k1,1 -k2,2 TMP/all.cov |\\
+xargs -a TMP/all.cov.list -n ${task.cpus?:1} gunzip -c  |\\
+	sort -T TMP  ${sort_arg} -t '\t' -k1,1 -k2,2 |\\
 	datamash -g 1,2 ${method} 3 |\\
-	awk -F '\t' '{printf("%s\t%d\t%s\t%s\\n",\$1,int(\$2)-1,\$2,\$3);}' |\\
-	sort -T TMP ${sort_arg} -t '\t' -k1,1 -k2,2n |\\
+	awk -F '\t' '{printf("%s\t%d\t%s\t%s\\n",\$1,int(\$2)-1,\$2,\$3);}' > TMP/jeter1.bed
+
+sort -T TMP ${sort_arg} -t '\t' -k1,1 -k2,2n  TMP/jeter1.bed |\\
 	awk -F '\t' '
 	BEGIN{
 			OFS="\t";
