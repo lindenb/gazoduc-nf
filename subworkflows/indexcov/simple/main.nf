@@ -29,6 +29,7 @@ include {JVARKIT_INDEXCOV2VCF                } from '../../../modules/jvarkit/in
 include {INDEXCOV_TO_SVG                     } from '../../../subworkflows/indexcov/circular'
 include {SAMTOOLS_COVERAGE                   } from '../../../modules/samtools/coverage'
 include {parseBoolean                        } from '../../../modules/utils/functions.nf'
+include {makeKey                             } from '../../../modules/utils/functions.nf'
 
 workflow INDEXCOV {
      take:
@@ -75,7 +76,7 @@ workflow INDEXCOV {
 				if(L2.size()>0) L1.add(L2);
 				return L1;
 				}
-			.map{T->[[id:"batch."+T.collect{V->V.toString()}.join(" ").md5().substring(0,7)], T]}
+			.map{T->[[id:"batch.${makeKey([T])}"], T.sort()]}
 		
     	APPLY_INDEXCOV(fasta,fai,bams2_ch)
 	versions = versions.mix( APPLY_INDEXCOV.out.versions)

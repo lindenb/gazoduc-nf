@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="indexcov" description="find CNV using indexcov for a set of bam files">
+<params>
+    <section>
+    <param name="samplesheet" type="path">
+         <description>Path to samplesheet with the appropriate suffix</description>
+    </param>
+    
+    <param name="batch_size" type="int">
+            <description>number of BAM files per batch</description>
+    </param>
+    <param name="mapq" type="int">
+            <description>min mapping quality</description>
+    </param>
+    <param name="cpus_rebuild_bai" type="int">
+            <description>num CPUs for rebuilding BAI file</description>
+    </param>
+
+
+
+ </section>
+</params>
+
+</schema>
