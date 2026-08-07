@@ -33,6 +33,7 @@ include { META_TO_BAMS                             } from '../../subworkflows/sa
 include { READ_SAMPLESHEET                         } from '../../subworkflows/nf/read_samplesheet'
 include { GATK_GENOTYPE_VCF                        } from '../../modules/gatk/genotypevcf'
 include { makeKey                                  } from '../../modules/utils/functions.nf'
+include { runOnComplete                            } from '../../modules/utils/functions.nf'
 include { SPLIT_N_VARIANTS                         } from '../../modules/jvarkit/splitnvariants'
 include { flatMapByIndex                           } from '../../modules/utils/functions.nf'
 include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref'
@@ -373,6 +374,7 @@ workflow {
 				multiqc.map{t->t[1]}.collect().map{t->[[id:"genotyping"],t]}
 				)
 			}
+	runOnComplete(workflow)
 	}
 
 
