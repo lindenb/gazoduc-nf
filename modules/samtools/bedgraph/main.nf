@@ -68,22 +68,38 @@ cat  TMP/jeter1.list |\\
 	awk '
 	BEGIN {
 		printf("SHELL:=/bin/bash\\n");
-		printf("all : TMP/all.cov.list\\n");
+		printf("all : TMP/merged.tsv\\n");
 		}
 		{
 		n = NR;
-		fn=sprintf("TMP/%d.cov.gz", n);
+		fn=sprintf("TMP/%d.cov", n);
 		printf("%s : %s\\n", fn, \$0);
-		printf("\tsamtools view --uncompressed --reference ${fasta} ${args1} ${optional_bed?" -M -L ${optional_bed}":""} \$< | samtools depth --reference ${fasta} ${args2} -a ${optional_bed?"-b ${optional_bed}":""} - | gzip > \$@\\n"); 
+		printf("\tsamtools view --uncompressed --reference ${fasta} ${args1} ${optional_bed?" -M -L ${optional_bed}":""} \$< | samtools depth --reference ${fasta} ${args2} -a ${optional_bed?"-b ${optional_bed}":""} - > \$@\\n"); 
 		files[n] = fn;
 		}
 	END	{
-		printf("TMP/all.cov.list : ");
-		for(i=1;i<=NR;i++) printf(" %s", files[i]);
+		z = sqrt(NR); 
+		z= (z==int(z)?z:int(z)+1);
+		i=1;
+		k=0;
+		while(i<=NR) {
+			k++;
+			fn2=sprintf("TMP/%d.sorted", k);
+			printf("%s : ",fn2);
+			j=0;
+			while(j <= z && i<=NR) {
+				printf(" %s ",files[i]);
+				j++;
+				i++;
+				}
+			printf("\\n");
+			printf("\tcat \$^ | sort -S ${(task.memory.kilo/cpus0) as int} -T TMP -k1,1 -k2,2 -t \\"\t\\" > \$@\\n");
+			files2[k] = fn2;
+			}
+		printf("TMP/merged.tsv : ");
+		for(i=1;i<=k;i++) printf(" %s", files2[i]);
 		printf("\\n");
-		printf("\trm -f \$@\\n");
-		for(i=1;i<=NR;i++) printf("\techo %s >> \$@\\n", files[i]);
-		printf("\\n");
+		printf("\tsort -T TMP -k1,1 -k2,2 -t \\"\t\\" --merge \$^ > \$@\\n");
 		}
 	
 	' > Makefile
@@ -95,12 +111,11 @@ make -j ${cpus0} 1>&2
 
 set -x
 
-xargs -a TMP/all.cov.list -n ${task.cpus?:1} gunzip -c  |\\
-	sort -T TMP  ${sort_arg} -t '\t' -k1,1 -k2,2 |\\
+cat TMP/merged.tsv |\\
 	datamash -g 1,2 ${method} 3 |\\
 	awk -F '\t' '{printf("%s\t%d\t%s\t%s\\n",\$1,int(\$2)-1,\$2,\$3);}' > TMP/jeter1.bed
 
-sort -T TMP ${sort_arg} -t '\t' -k1,1 -k2,2n  TMP/jeter1.bed |\\
+sort -T TMP ${sort_arg} --parallel=${cpus0}  -t '\t' -k1,1 -k2,2n  TMP/jeter1.bed |\\
 	awk -F '\t' '
 	BEGIN{
 			OFS="\t";
