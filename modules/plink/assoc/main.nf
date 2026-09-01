@@ -36,7 +36,7 @@ output:
 	tuple val(meta ),path("*.log"),emit:log
     path("versions.yml"),emit:versions
 script:
-    def plink_args  = "--const-fid 1 --allow-extra-chr --allow-no-sex "
+    def plink_args  = task.ext.args1?:"--const-fid 1 --allow-extra-chr --allow-no-sex "
 	def prefix = task.ext.prefix?:"${meta.id}"
 	"""
 	mkdir -p TMP

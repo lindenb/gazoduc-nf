@@ -1,8 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="MERGE_BEDS">
+<description>Merge BED produced by indexcov</description>
 <input>
+    <tuple>
+        <val name="meta"/>
+        <path pattern="BED/*"/>
+    </tuple>
 </input>
 <output>
+    <tuple name="bed">
+        <val name="meta"/>
+        <path pattern="*.bed.gz"/>
+        <path pattern="*.bed.gz.tbi"/>
+    </tuple>
+    <path name="versions" pattern="versions.yml"/>
 </output>
+<tools>
+    <tool name="join"/>
+    <tool name="tabix"/>
+</tool>
 </process>

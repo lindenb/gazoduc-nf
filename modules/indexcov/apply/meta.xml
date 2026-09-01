@@ -1,8 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="APPLY_INDEXCOV">
+<description>apply indexcov to a set of bam files</description>
 <input>
+    <tuple>
+        <val name="meta1"/>
+        <path name="fasta"/>
+    </tuple>
+    <tuple>
+        <val name="meta2"/>
+        <path name="fai"/>
+    </tuple>
+    <tuple>
+        <val name="meta"/>
+        <path pattern="BAMS/*"/>
+    </tuple>
 </input>
 <output>
+    <tuple name="zip">
+        <val name="meta"/>
+        <path pattern="*.zip"/>
+    </tuple>
+     <tuple name="bed">
+        <val name="meta"/>
+        <path pattern="*.bed.gz"/>
+        <path pattern="*.bed.gz.tbi"/>
+    </tuple>
+   <path name="versions.yml" pattern="versions.yml"/>
 </output>
+<tools>
+    <tool name="tabix"/>
+</tools>
 </process>

@@ -29,47 +29,71 @@ afterScript "rm -rf TMP"
 conda "${moduleDir}/../../../conda/goleft.yml"
 
 input:
-    tuple val(meta),path("BED/*")
+    tuple val(meta),path(bed_files)
 output:
     tuple val(meta),path("*.bed.gz"),path("*.bed.gz.tbi"),emit:bed
     path("versions.yml"),emit:versions
 script:
-    def prefix = task.ext.prefix?:meta.id+".merge"
+    def prefix = task.ext.prefix?:"${meta.id}.merge"
 """
-hostname 1>&2
 mkdir -p TMP
-set +o pipefail
+set -x
 
-find BED/ -name "*.bed.gz" | while read F
+cat << EOF | grep '.gz\$' | sort -T TMP > TMP/jeter.list
+${bed_files.join("\n")}
+EOF
+
+test -s TMP/jeter.list
+
+cat << 'EOF' > TMP/jeter.awk
+BEGIN	{
+	FS="\t";
+	}
+	{
+	printf("%s|%s|%s",\$1,\$2,\$3);
+	for(i=4;i<=NF;i++) {
+		printf("\t%s",\$i);
+		}
+	printf("\\n");
+	}
+EOF
+
+
+cat TMP/jeter.list | while read F
 do
+	gunzip -c "\${F}" |\\
+		awk -f  TMP/jeter.awk  |\\
+		sort -S ${task.memory.kilo} -t '\t' -k1,1 -T TMP  > TMP/jeter0.bed
+
 	if ! test -f TMP/jeter.bed
 	then
 
-		gunzip -c "\${F}" | head -n 1 > TMP/header.txt
-		gunzip -c "\${F}" | tail -n +2 | cut -f 1,2,3 > TMP/signature1.txt
-		gunzip -c "\${F}" | tail -n +2 > TMP/jeter.bed
+		mv -v TMP/jeter0.bed TMP/jeter.bed	
 
 	else
-		gunzip -c "\${F}" | tail -n +2 | cut -f 1,2,3 > TMP/signature2.txt
-		# check all files have the same intervals in the same order
-		cmp TMP/signature1.txt TMP/signature2.txt
+		head -n 2 TMP/jeter.bed  1>&2
+		head -n 2 TMP/jeter0.bed  1>&2
 
-		paste TMP/header.txt <(gunzip -c "\${F}" | head -n 1 | cut -f4-)  > TMP/jeter2.txt
-		mv TMP/jeter2.txt TMP/header.txt
+		join -t '\t' -1 1 -2 1 -e '0.0' TMP/jeter0.bed TMP/jeter.bed |\\
+			sort -S ${task.memory.kilo} -t '\t' -k1,1 -T TMP > TMP/jeter2.bed
 
-		paste TMP/jeter.bed <(gunzip -c "\${F}" | tail -n +2 | cut -f4-) > TMP/jeter2.txt
-		mv TMP/jeter2.txt TMP/jeter.bed
+		rm -v TMP/jeter0.bed
+		mv -v TMP/jeter2.bed TMP/jeter.bed
+		
 	fi
+
+	head  -n 2 TMP/jeter.bed   1>&2
+
 done
 
-cat TMP/header.txt TMP/jeter.bed > TMP/jeter2.txt
-mv TMP/jeter2.txt TMP/jeter.bed
+tr "|" "\t" < TMP/jeter.bed | sort -S ${task.memory.kilo} -T TMP  -t '\t' -k1,1 -k2,2n > TMP/jeter2.bed
+mv TMP/jeter2.bed TMP/jeter.bed
+head  -n 2 TMP/jeter.bed   1>&2
 
 # check there is only one number of cols
 test \$(awk '{print NF}' TMP/jeter.bed | uniq | sort | uniq | wc -l) -eq 1
 
-mv TMP/jeter.bed "TMP/${prefix}.bed"
-
+mv -v TMP/jeter.bed "TMP/${prefix}.bed"
 
 bgzip "TMP/${prefix}.bed"
 
@@ -78,7 +102,10 @@ tabix -f -p bed "TMP/${prefix}.bed.gz"
 mv TMP/*.gz ./
 mv TMP/*.gz.tbi ./
 
-touch versions.yml
+cat << END_VERSIONS > versions.yml
+"${task.process}":
+        tabix: \$(tabix  --version |  awk '(NR==1){print \$NF}')
+END_VERSIONS
 """
 
 stub:
