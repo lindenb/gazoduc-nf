@@ -1,8 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="INTERVAL_TO_BED">
+<description>Convert interval <code>chr:start-end</code> to a bed file.</description>
 <input>
+    <tuple>
+        <val name="meta"/>
+        <val name="contig"/>
+        <val name="start1"/>
+        <val name="end"/>
+    </tuple>
 </input>
 <output>
+     <tuple name="bed">
+        <val name="meta"/>
+        <path pattern="*.bed">
+    </tuple>
 </output>
+<tools>
+    <tool name="echo"/>
+</tools>
 </process>
