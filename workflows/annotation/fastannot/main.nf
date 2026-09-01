@@ -159,7 +159,7 @@ workflow  {
 				with_vep: (params.vep_directory!=null && parseBoolean(params.with_vep)),
 				with_snpeff : (params.snpeff_database_directory!=null && parseBoolean(params.with_snpeff)),
 				with_bcftools_csq : (params.gff3!=null && parseBoolean(params.with_bcftools_csq)),
-				with_filterso : !isBlank(params.soacn),
+				with_filterso : (!isBlank(params.soacn) && parseBoolean(params.with_filterso)),
 				with_spliceai : parseBoolean(params.with_spliceai),
 				with_loeuf : params.vep_loeuf!=null,
 				with_utr_annotator : parseBoolean(params.with_utr_annotator)
