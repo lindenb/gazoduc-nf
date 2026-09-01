@@ -189,7 +189,7 @@ java ${jvm} -jar ${jvarkitJar()} vcfconcat \\
 			--bed TMP/jeter.bed \\
 			"${vcfs}" |\\
 		bcftools view -e 'SVTYPE="BND"' -O u |\\
-		bcftools sort --max-mem ${task.memory.giga} -T TMP/sort -O v |\\
+		bcftools sort --max-mem ${task.memory.giga}G -T TMP/sort -O v |\\
 		java ${jvm} -jar ${jvarkitJar()} vcfcollapse |\\
 		bcftools +fill-tags - -- -t AN,AC,AF,NS |\\
 		bcftools view -O b -o TMP/jeter.bcf
