@@ -1,8 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="ORAD_INFO">
+<description>extract info from orad archive</description>
 <input>
+    <tuple>
+        <val name="meta1"/>
+        <path name="oradir"/>
+    </tuple>
+    <tuple>
+        <val name="meta"/>
+        <path name="orafile"/>
+    </tuple>
 </input>
 <output>
 </output>
+<tools>
+    <tool name="orad"/>
+</tools>
 </process>

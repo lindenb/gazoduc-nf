@@ -26,7 +26,7 @@ include {removeCommonSuffixes  } from '../../utils/functions.nf'
 
 /**
 
-example ouptut:
+example output:
 
 Total number of sequences            :   1998      
 Total number of nucleotides          :   139860    
