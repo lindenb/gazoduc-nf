@@ -73,6 +73,10 @@ After regenie, the outputs are split by method.
     <description>loco file produced by <code>regenie step1</code>.</description>
   </param>
 
+  <param name="simple_annotations" type="boolean">
+    <description>use a simplier algorithm to compute the annotation: internal MAF (not gnomad), no CADD score, no multiple score for prediction</description>
+  </param>
+
   <param name="with_functional_annotations" type="boolean">
      <description>when this is false functional annotation (missense, anonymous, etc, won't be used </description>
   </param>

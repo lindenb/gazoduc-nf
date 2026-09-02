@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <process name="REGENIE_STEP2">
-<description>No description available</description>
+<description>run regenie step2</description>
 <input>
 </input>
 <output>

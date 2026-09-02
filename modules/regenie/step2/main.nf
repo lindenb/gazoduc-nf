@@ -29,7 +29,7 @@ include  { parseBoolean  } from '../../../modules/utils/functions.nf'
 
 process REGENIE_STEP2 {
 label "process_single"
-label "array100"
+// label "array100"
 tag "${meta.id}"
 conda "${moduleDir}/../../../conda/regenie.yml"
 afterScript "rm -rf TMP"
@@ -44,7 +44,7 @@ output:
     tuple val(meta),path("*masks.snplist.gz"),emit:masks_snplist
     path("versions.yml"),emit:versions
 script:     
-   def prefix = task.ext.prefix?:"${meta.id}.step1"
+   def prefix = task.ext.prefix?:"${meta.id}.step2"
    def input_arg = (pgen.name.endsWith(".pgen")?"--pgen":(pgen.name.endsWith(".bgen")?"--bgen":"--bed"))
    def use_aaf_file = task.ext.use_aaf_file //dont use parseBoolean or whatever convert to boolean
    def phenoCol = task.ext.phenoCol?:"status"
@@ -61,11 +61,23 @@ mkdir -p TMP/OUT
 set -x
 
 echo '${phenoCol} ${loco}' > TMP/regenie_step1_pred.list
-gunzip -c "${annot}" > TMP/annot.txt
-gunzip -c "${setfile}" > TMP/setfile.txt
-gunzip -c "${mask}" > TMP/mask.txt
 
-if ${use_aaf_file}
+if ${annot?true:false}
+then
+    gunzip -c "${annot}" > TMP/annot.txt
+fi
+
+if ${setfile?true:false}
+then
+    gunzip -c "${setfile}" > TMP/setfile.txt
+fi
+
+if ${mask?true:false}
+then
+    gunzip -c "${mask}" > TMP/mask.txt
+fi
+
+if ${use_aaf_file && (aff?true:false)}
 then
 	gunzip -c "${aff}" > TMP/aaf.txt
 fi
@@ -77,9 +89,9 @@ regenie \\
   --covarFile "${covariates}" \\
   --pred TMP/regenie_step1_pred.list \\
   --mask-def TMP/mask.txt \\
-  --set-list TMP/setfile.txt \\
+  ${setfile ?"--set-list TMP/setfile.txt":""} \\
   --anno-file TMP/annot.txt \\
-  ${use_aaf_file?"--aaf-file TMP/aaf.txt":""} \\
+  ${use_aaf_file && (aff?true:false)?"--aaf-file TMP/aaf.txt":""} \\
   --phenoCol ${phenoCol} \\
   --bt \\
   --bsize 1000 \\

@@ -49,6 +49,7 @@ include { FUNCTIONAL_ANNOTATION_SCORES             } from './sub.nf'
 include { MAKE_FUNCTIONAL_ANNOT_PER_CTG            } from './sub.nf'
 include { MERGE_REGENIE                            } from './sub.nf'
 include { BEST_HITS                                } from './sub.nf'
+include { MAKE_SIMPLE_ANNOTATIONS                  } from './sub.nf'
 include { PLINK2_VCF2PGEN                          } from '../../../modules/plink/vcf2pgen'
 include { PLINK2_MERGE_PGEN                        } from '../../../modules/plink/merge_pgen'
 include { REGENIE_FUNCTIONAL_ANNOT                 } from '../../../modules/jvarkit/regeniefunctionalannot'
@@ -229,128 +230,149 @@ workflow {
 	// the_annot_ch = channel.empty()
 	make_annot_ch = channel.empty()
 
-	if(parseBoolean(params.with_functional_annotations)) {
-		
-		if(params.custom_annotation2mask==null) {
-			log.info("using default masks: ${moduleDir}/default_scores.txt")
-			mask_ch = [[id:"masks"],file("${moduleDir}/default_scores.txt")]
-			}
-		else
-			{
-			mask_ch = [[id:"masks"],file("${params.custom_annotation2mask}")]
-			}
-
-		FUNCTIONAL_ANNOTATION_SCORES(mask_ch)
-		versions = versions.mix(FUNCTIONAL_ANNOTATION_SCORES.out.versions)
-
-		GTF_INPUT(
-			metadata.plus(
-				arg_name:"gtf",
-				require_index:false,
-				download:true,
-				path: params.gtf
-			),
-			PREPARE_ONE_REFERENCE.out.dict
-			)
-		versions = versions.mix(GTF_INPUT.out.versions)
-		
-		REGENIE_FUNCTIONAL_ANNOT(
-			FUNCTIONAL_ANNOTATION_SCORES.out.tsv,
-			GTF_INPUT.out.gtf,
+	if(parseBoolean(params.simple_annotations)) {
+		MAKE_SIMPLE_ANNOTATIONS(
+			[[id:"selectbed"],(params.select_bed?file("${params.select_bed}"):([]))],
+			[[id:"code"],file("${moduleDir}/Minikit2.java")],
 			VCF_TO_CONTIGS.out.vcf
-				.filter{meta,_vcf,_tbi->parseBoolean(params.skip_XY)==false || !meta.contig.matches("(chr)?[XY]")}
-				.map{meta,vcf,tbi->[meta.plus(id:meta.id+".annot."+meta.contig),vcf,tbi]}
+					.filter{meta,_vcf,_tbi->parseBoolean(params.skip_XY)==false || !meta.contig.matches("(chr)?[XY]")}
+					.map{meta,vcf,tbi->[meta.plus(id:meta.id+".annot."+meta.contig),vcf,tbi]}
 			)
-		versions = versions.mix(REGENIE_FUNCTIONAL_ANNOT.out.versions)
-		make_annot_ch = make_annot_ch.mix(REGENIE_FUNCTIONAL_ANNOT.out.tsv)
-		}
+		versions = versions.mix(MAKE_SIMPLE_ANNOTATIONS.out.versions)
 
-	/**
-	 *
-	 * Sliding windows for Regenie
-	 * A pair of integers window_size,window_shift
-	 *
-	 */ 
-	if(!isBlank(params.sliding_windows)) {
-		windows_ch = channel.of("${params.sliding_windows}")
-			.flatMap{T->
-				def L=[];
-				def a = T.split("[,]");
-				if(a.size()%2!=0) exit(-1,"not a serie of pairs of integer: ${params.sliding}");
-				a.collate(2).each{pair->
-					L.add([ (pair[0] as int) , (pair[1] as int) ]);
-					}
-				return L;
+		ch1_annot_ch = MAKE_SIMPLE_ANNOTATIONS.out.annot.flatMap{_meta,files->files}.map{f->[[id:"${f.name.replaceAll(".annot.txt.gz\$","").md5()}"],f]}
+		ch1_mask_ch = MAKE_SIMPLE_ANNOTATIONS.out.mask.flatMap{_meta,files->files}.map{f->[[id:"${f.name.replaceAll(".mask.txt.gz\$","").md5()}"],f]}
+		ch1_setfile_ch = MAKE_SIMPLE_ANNOTATIONS.out.setfile.flatMap{_meta,files->files}.map{f->[[id:"${f.name.replaceAll(".setfile.txt.gz\$","").md5()}"],f]}
+
+		make_annot_annotations_ch = ch1_annot_ch
+			.join(ch1_mask_ch)
+			.join(ch1_setfile_ch)
+			.map{meta,ann,mask,setfile->[meta,ann,setfile,[],mask]}
+		}
+	else {
+		if(parseBoolean(params.with_functional_annotations)) {
+			
+			if(params.custom_annotation2mask==null) {
+				log.info("using default masks: ${moduleDir}/default_scores.txt")
+				mask_ch = [[id:"masks"],file("${moduleDir}/default_scores.txt")]
+				}
+			else
+				{
+				mask_ch = [[id:"masks"],file("${params.custom_annotation2mask}")]
 				}
 
-		REGENIE_SLIDING_ANNOT(
-			VCF_TO_CONTIGS.out.vcf
-				.filter{meta,_vcf,_tbi->parseBoolean(params.skip_XY)==false || !meta.contig.matches("(chr)?[XY]")}
-				.combine(windows_ch)
-				.map{meta,vcf,tbi,w_size,w_shift->[meta.plus([
-					win_size:w_size,
-					win_shift:w_shift,
-					id:"${meta.id}_${meta.contig}_${w_size}_${w_shift}"
-					]),vcf,tbi]}
-			)
-		make_annot_ch = make_annot_ch.mix(REGENIE_SLIDING_ANNOT.out.tsv)
-		versions = versions.mix(REGENIE_SLIDING_ANNOT.out.versions)
-		}
+			FUNCTIONAL_ANNOTATION_SCORES(mask_ch)
+			versions = versions.mix(FUNCTIONAL_ANNOTATION_SCORES.out.versions)
 
-	/**
-	 *
-	 * Custom BED file of annotations
-	 *
-	 */ 
-	if(params.select_bed!=null) {
-		log.info("making bed from ${params.select_bed}");
-		if(params.select_bed.endsWith(".list")) {
-			ch1 = channel.fromPath(params.select_bed)
-				.splitText()
-				.map{fn->[[id:makeKey(fn)],file(fn.trim())]}
-				;
-			}
-		else
-			{
-			ch1  = channel.of(params.select_bed)
-				.map{fn->[[id:makeKey(fn)],file(fn)]}
-				;
-			}
-
-		dispatch_ch = ch1.combine(
+			GTF_INPUT(
+				metadata.plus(
+					arg_name:"gtf",
+					require_index:false,
+					download:true,
+					path: params.gtf
+				),
+				PREPARE_ONE_REFERENCE.out.dict
+				)
+			versions = versions.mix(GTF_INPUT.out.versions)
+			
+			REGENIE_FUNCTIONAL_ANNOT(
+				FUNCTIONAL_ANNOTATION_SCORES.out.tsv,
+				GTF_INPUT.out.gtf,
 				VCF_TO_CONTIGS.out.vcf
 					.filter{meta,_vcf,_tbi->parseBoolean(params.skip_XY)==false || !meta.contig.matches("(chr)?[XY]")}
+					.map{meta,vcf,tbi->[meta.plus(id:meta.id+".annot."+meta.contig),vcf,tbi]}
 				)
-			.multiMap{meta1,bed_file,meta2,vcf,tbi->
-				bed: [meta1,bed_file]
-				vcf: [meta2.plus(id:makeKey(meta2.id+"."+meta2.contig+"."+meta1.id)),vcf,tbi]
+			versions = versions.mix(REGENIE_FUNCTIONAL_ANNOT.out.versions)
+			make_annot_ch = make_annot_ch.mix(REGENIE_FUNCTIONAL_ANNOT.out.tsv)
+			}
+
+		/**
+		*
+		* Sliding windows for Regenie
+		* A pair of integers window_size,window_shift
+		*
+		*/ 
+		if(!isBlank(params.sliding_windows)) {
+			windows_ch = channel.of("${params.sliding_windows}")
+				.flatMap{T->
+					def L=[];
+					def a = T.split("[,]");
+					if(a.size()%2!=0) exit(-1,"not a serie of pairs of integer: ${params.sliding}");
+					a.collate(2).each{pair->
+						L.add([ (pair[0] as int) , (pair[1] as int) ]);
+						}
+					return L;
+					}
+
+			REGENIE_SLIDING_ANNOT(
+				VCF_TO_CONTIGS.out.vcf
+					.filter{meta,_vcf,_tbi->parseBoolean(params.skip_XY)==false || !meta.contig.matches("(chr)?[XY]")}
+					.combine(windows_ch)
+					.map{meta,vcf,tbi,w_size,w_shift->[meta.plus([
+						win_size:w_size,
+						win_shift:w_shift,
+						id:"${meta.id}_${meta.contig}_${w_size}_${w_shift}"
+						]),vcf,tbi]}
+				)
+			make_annot_ch = make_annot_ch.mix(REGENIE_SLIDING_ANNOT.out.tsv)
+			versions = versions.mix(REGENIE_SLIDING_ANNOT.out.versions)
+			}
+
+		/**
+		*
+		* Custom BED file of annotations
+		*
+		*/ 
+		if(params.select_bed!=null) {
+			log.info("making bed from ${params.select_bed}");
+			if(params.select_bed.endsWith(".list")) {
+				ch1 = channel.fromPath(params.select_bed)
+					.splitText()
+					.map{fn->[[id:makeKey(fn)],file(fn.trim())]}
+					;
+				}
+			else
+				{
+				ch1  = channel.of(params.select_bed)
+					.map{fn->[[id:makeKey(fn)],file(fn)]}
+					;
 				}
 
+			dispatch_ch = ch1.combine(
+					VCF_TO_CONTIGS.out.vcf
+						.filter{meta,_vcf,_tbi->parseBoolean(params.skip_XY)==false || !meta.contig.matches("(chr)?[XY]")}
+					)
+				.multiMap{meta1,bed_file,meta2,vcf,tbi->
+					bed: [meta1,bed_file]
+					vcf: [meta2.plus(id:makeKey(meta2.id+"."+meta2.contig+"."+meta1.id)),vcf,tbi]
+					}
 
-		REGENIE_BED_ANNOT(
-			dispatch_ch.bed,
-			dispatch_ch.vcf
-			)
-		make_annot_ch = make_annot_ch.mix(REGENIE_BED_ANNOT.out.tsv)
-		versions = versions.mix(REGENIE_BED_ANNOT.out.versions)
+
+			REGENIE_BED_ANNOT(
+				dispatch_ch.bed,
+				dispatch_ch.vcf
+				)
+			make_annot_ch = make_annot_ch.mix(REGENIE_BED_ANNOT.out.tsv)
+			versions = versions.mix(REGENIE_BED_ANNOT.out.versions)
+			}
+		else
+			{
+			log.info("NO custom contig/start/end/annot/gene/file.");
+			}
+
+		/** 
+		* CONVERT TSV data to regenie input
+		*
+		*/
+		REGENIE_MAKE_ANNOT(
+				metadata,
+				FUNCTIONAL_ANNOTATION_SCORES.out.tsv,
+				make_annot_ch
+				)
+		versions = versions.mix(REGENIE_MAKE_ANNOT.out.versions)
+		multiqc = multiqc.mix(REGENIE_MAKE_ANNOT.out.multiqc)
+		make_annot_annotations_ch = REGENIE_MAKE_ANNOT.out.annotations
 		}
-	else
-		{
-		log.info("NO custom contig/start/end/annot/gene/file.");
-		}
-
-	/** 
-	 * CONVERT TSV data to regenie input
-	 *
-	 */
-	REGENIE_MAKE_ANNOT(
-			metadata,
-			FUNCTIONAL_ANNOTATION_SCORES.out.tsv,
-			make_annot_ch
-			)
-	versions = versions.mix(REGENIE_MAKE_ANNOT.out.versions)
-	multiqc = multiqc.mix(REGENIE_MAKE_ANNOT.out.multiqc)
-
 
 	
 	REGENIE_STEP2(
@@ -358,7 +380,7 @@ workflow {
 		covar_ch,
 		DIGEST_SAMPLESHEET.out.plink_ped.first(), 
 		[[id:"locostep1"],file(params.step1_loco)] ,
-		REGENIE_MAKE_ANNOT.out.annotations
+		make_annot_annotations_ch
 		)
 	versions = versions.mix(REGENIE_STEP2.out.versions)
 

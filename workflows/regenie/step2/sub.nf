@@ -25,6 +25,7 @@ SOFTWARE.
 
 include { verify                                  } from '../../../modules/utils/functions.nf'
 include { isBlank                                 } from '../../../modules/utils/functions.nf'
+include { jvarkitJar                              } from '../../../modules/utils/functions.nf'
 
 process DIGEST_SAMPLESHEET {
 label "process_single"
@@ -224,7 +225,57 @@ stub:
 touch versions.yml ${prefix}.pgen ${prefix}.pvar ${prefix}.psam
 """
 }
+/****************************************************************************************************/
 
+
+process MAKE_SIMPLE_ANNOTATIONS {
+tag "${meta.contig}"
+label "process_single"
+conda "${moduleDir}/../../../conda/bioinfo.01.yml"   
+afterScript "rm -rf TMP"
+input:
+	tuple val(meta1),path(select_bed)
+	tuple val(meta2),path(java_code)
+    tuple val(meta ),path(vcf),path(vcf_tbi)
+   
+output:
+    tuple val(meta),path("OUT/*.annot.txt.gz", arity: '0..*'),optional:true,emit:annot
+    tuple val(meta),path("OUT/*.mask.txt.gz", arity: '0..*'),optional:true,emit:mask
+    tuple val(meta),path("OUT/*.setfile.txt.gz", arity: '0..*'),optional:true,emit:setfile
+	path("versions.yml"),emit:versions
+script:
+    def jvm = "-XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
+	//def jvarkit = task.ext.jvarkit?:"java -jar  ${jvm} \${HOME}/jvarkit.jar"
+	def contig = meta.contig?:""
+    def sliding_windows = task.ext.sliding_windows?:""
+	verify(!isBlank(contig),"${task.process} : contig is blank")
+"""
+set -o pipefail
+
+mkdir -p TMP/TMP TMP/TMP2
+set -x
+
+javac -d TMP/TMP -cp ${jvarkitJar()} "${java_code}"
+jar cvf TMP/minikit.jar -C TMP/TMP .
+
+
+bcftools view -G -O v '${vcf}' "${contig}" |\\
+	java ${jvm} -cp TMP/minikit.jar:${jvarkitJar()} Minikit2 \\
+		--gzip \\
+		--windows "${sliding_windows}" \\
+		--prefix "${contig}_" \\
+		${select_bed?"--bed \"${select_bed}\"":""} \\
+		-o TMP/TMP2
+
+mv TMP/TMP2 OUT 
+
+touch versions.yml
+"""
+stub:
+"""
+touch versions.yml
+"""
+}
 
 /****************************************************************************************************/
 
