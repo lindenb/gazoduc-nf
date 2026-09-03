@@ -262,6 +262,7 @@ jar cvf TMP/minikit.jar -C TMP/TMP .
 bcftools view -G -O v '${vcf}' "${contig}" |\\
 	java ${jvm} -cp TMP/minikit.jar:${jvarkitJar()} Minikit2 \\
 		--gzip \\
+		--maxRecordsInRam 5000000 \\
 		--windows "${sliding_windows}" \\
 		--prefix "${contig}_" \\
 		${select_bed?"--bed \"${select_bed}\"":""} \\

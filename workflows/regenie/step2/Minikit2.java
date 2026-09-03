@@ -55,7 +55,7 @@ public class Minikit2 extends Launcher {
 	@Parameter(names={"--prefix"},description="prefix for output files")
 	private String filePrefix = "chunk";
 	@Parameter(names={"-N"},description="max item per file chunck. -1: no limit ")
-	private int max_items= 100_000;
+	private int max_items= 500_000;
 	@Parameter(names={"--gzip","-Z"},description="compress output files")
 	private boolean gzip_files=false;
 	@Parameter(names={"--reserve"},description="reserve 'n' output files of non-overlaping gene/target")
