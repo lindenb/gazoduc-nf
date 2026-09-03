@@ -59,7 +59,7 @@ take:
     dict
     all_references// meta,fasta_files
     dbsnp // meta,vcf,tbi
-    pedigree // meda,ped
+    _pedigree // meda,ped
     beds // meta,bed
     bams // meta,bam,bai
 main:
@@ -77,8 +77,8 @@ main:
 	/* checl all beds have an unique ID */
 	beds.map{meta,bed->[meta.id,bed]}
 		.groupTuple()
-		.filter{it[1].size()!=1}
-		.map{throw new IllegalArgumentException("In HAPLOTYPECALLER bed should have a unique id"); return it;}
+		.filter{t->t[1].size()!=1}
+		.map{t->throw new IllegalArgumentException("In HAPLOTYPECALLER bed should have a unique id"); return t;}
 
 
 	dispatch_ch = bams
@@ -178,21 +178,19 @@ main:
 		{
 		throw new IllegalArgumentException("unknown meta.gvcf_merge_method = ${metadata.gvcf_merge_method}.");
 		}
-    vcf_bed_ch = vcf_out    
 
 
     BCFTOOLS_CONCAT(
-        vcf_out.map{meta,vcf,tbi,bed->[vcf,tbi]}//gvcf,tbi
+        vcf_out.map{_meta,vcf,tbi,_bed->[vcf,tbi]}//gvcf,tbi
 			.flatMap()
             .collect()
             .map{files->[ [id:"gatkhapcaller"], files.sort() ]}
         )
     versions = versions.mix(BCFTOOLS_CONCAT.out.versions)
-	vcf_out = BCFTOOLS_CONCAT.out.vcf
 
 emit:
     versions
 	multiqc
-    vcf_bed_ch
-    vcf = vcf_out
+    vcf_bed_ch = vcf_out
+    vcf = BCFTOOLS_CONCAT.out.vcf
 }

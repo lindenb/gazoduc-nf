@@ -2,6 +2,30 @@
 <schema>
     <params>
         <section>
+            <param name="method" type="string">
+                <description>
+                <dl>
+                    <dt>make<dt>
+                        <dd>use parallel make. Call the GVCFs using a parallel make</dd>
+                </dl>
+                </description>
+            </param>
+            <param name="with_split_bed" type="boolean">
+                <description>Split the input bed file using bedtools makewindows, otherwise, use the bed as-is</description>
+            </param>
+
+            <param name="hapcaller_bed_cluster_args" type="string">
+                <description>after the initial bed file has been split into small fragment using makewindows, group the fragments using jvarkit bedcluster. Think about a BED for exome, you don't want to call all small intervals but rather batch of (say) 1Mb</description>
+            </param>
+
+            <param name="bed" type="string">
+                <description>call region for this bed. The special string <b>exome</b>  will use a GTF file to build a BED with the exonic data only</description>
+            </param>
+
+            <param name="makewindows_args" type="string">
+                <description>split input the bed (or the genome ) using bedtools makewindows <code>args</code></description>
+            </param>
+
             <param name="make_batch_size" type="int">
                 <description>when using 'make' strategy, it's the number of bam files called with gatk via <code>make -j $(make_batch_size)</code></description>
             </param>

@@ -34,12 +34,12 @@ take:
     metadata
     fasta
     fai
-    dict
+    _dict
     snpeff_directory
     gnomad_vcf
-    gtf
-    gff3
-    pedigree
+    _gtf
+    _gff3
+    _pedigree
     vcf
 main:
     versions = channel.empty()

@@ -42,7 +42,7 @@ take:
     dict
     all_references// meta,fasta_files
     dbsnp // meta,vcf,tbi
-    pedigree // meda,ped
+    _pedigree // meda,ped
     beds // meta,bed
     bams // meta,bam,bai
 main:
@@ -57,8 +57,8 @@ main:
 	/* checl all beds have an unique ID */
 	beds.map{meta,bed->[meta.id,bed]}
 		.groupTuple()
-		.filter{it[1].size()!=1}
-		.map{throw new IllegalArgumentException("In HAPLOTYPECALLER bed should have a unique id"); return it;}
+		.filter{t->t[1].size()!=1}
+		.map{t->throw new IllegalArgumentException("In HAPLOTYPECALLER bed should have a unique id"); return t;}
 
     HAPCALLER(
         fasta,
@@ -99,7 +99,7 @@ main:
 			.map{meta,bed->[meta,bed instanceof List?bed:[bed]]}
 			.flatMap{row->flatMapByIndex(row,1)}
 			.combine( //join doesn't support duplicate keys, so use combine
-				HAPCALLER.out.gvcf.map{meta,vcf,tbi,bed->[[id:meta.bed_id],vcf,tbi]}
+				HAPCALLER.out.gvcf.map{meta,vcf,tbi,_bed->[[id:meta.bed_id],vcf,tbi]}
 				)
 			.filter{meta1,_block_bed, meta2, _vcf,_tbi->meta1.id == meta2.id}
 			.map{_meta1,block_bed, _meta2, vcf,tbi->[[id:block_bed.baseName],vcf,tbi,block_bed]}
@@ -159,21 +159,19 @@ main:
 		{
 		throw new IllegalArgumentException("unknown meta.gvcf_merge_method = ${metadata.gvcf_merge_method}.");
 		}
-    vcf_bed_ch = vcf_out    
 
     BCFTOOLS_CONCAT(
-        vcf_out.map{meta,vcf,tbi,bed->[vcf,tbi]}//gvcf,tbi
+        vcf_out.map{_meta,vcf,tbi,_bed->[vcf,tbi]}//gvcf,tbi
 			.flatMap()
             .collect()
             .map{files->[ [id:"gatkhapcaller"], files.sort() ]}
         )
     versions = versions.mix(BCFTOOLS_CONCAT.out.versions)
-	vcf_out = BCFTOOLS_CONCAT.out.vcf
 emit:
     versions
 	multiqc
-    vcf_bed_ch
-    vcf = vcf_out
+    vcf_bed_ch = vcf_out    
+    vcf  = BCFTOOLS_CONCAT.out.vcf
 }
 
 /**

@@ -49,10 +49,10 @@ main:
     concat = channel.empty()
 
     bams_ch = bams
-        .map{meta,bam,bai->[bam,bai]}
+        .map{_meta,bam,bai->[bam,bai]}
         .flatMap()
         .collect()
-        .map{[[id: (workflow_meta.id?:"bam2vcf.dnc")],it.sort()]}
+        .map{t->[[id: (workflow_meta.id?:"bam2vcf.dnc")],t.sort()]}
     
 
     DIVIDE_AND_CONQUER1(
@@ -159,7 +159,7 @@ main:
         concat.map{_meta,vcf,tbi,_bed->[vcf,tbi]}
             .flatMap()
             .collect()
-            .map{[[id:(workflow_meta.id?:"gatk.dnc")],it.sort()]}
+            .map{t->[[id:(workflow_meta.id?:"gatk.dnc")],t.sort()]}
         )
     versions = versions.mix(BCFTOOLS_CONCAT.out.versions)
     out_vcf = BCFTOOLS_CONCAT.out.vcf

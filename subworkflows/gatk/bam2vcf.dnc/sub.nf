@@ -30,7 +30,7 @@ include { BED_SPLITX     } from '../../../modules/bed/splitx'
 
 workflow BAM2VCF_DIVIDE_AND_CONQUER {
 take:
-    workflow_meta
+    _workflow_meta
     level
     fasta
     fai
@@ -41,7 +41,7 @@ take:
     bed // [meta,bed]
     bams // [meta, [bams and bai] ]
 main:
-    versions = Channel.empty()
+    versions = channel.empty()
     bed_todo = bed.map{meta,bed_file->[meta.plus("level":level),bed_file]}
 
     GATK_BAM2VCF(
@@ -69,7 +69,7 @@ main:
             other: true
             }.set{branch2}
             
-    branch2.other.map{throw new IllegalArgumentException(" BAM2VCF_DIVIDE_AND_CONQUER ${it}");}
+    branch2.other.map{t->throw new IllegalArgumentException(" BAM2VCF_DIVIDE_AND_CONQUER ${t}");}
 
     BED_SPLITX(
         branch2.failure

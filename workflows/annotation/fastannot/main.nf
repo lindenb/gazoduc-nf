@@ -161,7 +161,7 @@ workflow  {
 				with_bcftools_csq : (params.gff3!=null && parseBoolean(params.with_bcftools_csq)),
 				with_filterso : (!isBlank(params.soacn) && parseBoolean(params.with_filterso)),
 				with_spliceai : parseBoolean(params.with_spliceai),
-				with_loeuf : params.vep_loeuf!=null,
+				with_loeuf : (params.vep_loeuf!=null && parseBoolean(params.with_vep_loeuf)),
 				with_utr_annotator : parseBoolean(params.with_utr_annotator)
 				),
 			PREPARE_ONE_REFERENCE.out.fasta,
@@ -264,7 +264,7 @@ workflow  {
 		/**
 		 * Add HMC
 		 */
-		if(parseBoolean(params.with_revel))  {
+		if(parseBoolean(params.with_hmc))  {
 			HMC_DOWNLOAD(PREPARE_ONE_REFERENCE.out.dict)
 			versions = versions.mix(REVEL_DOWNLOAD.out.versions)
 

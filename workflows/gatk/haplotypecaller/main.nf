@@ -35,7 +35,7 @@ include {parseBoolean                        } from '../../../modules/utils/func
 include {isBlank                             } from '../../../modules/utils/functions.nf'
 include {VCF_STATS                           } from '../../../subworkflows/vcfstats'
 include {BEDTOOLS_MAKEWINDOWS as BEDTOOLS_MAKEWINDOWS1 } from '../../../modules/bedtools/makewindows'
-include {BED_CLUSTER                         } from '../../../modules/jvarkit/bedcluster'
+include {BED_CLUSTER as BED_CLUSTER0         } from '../../../modules/jvarkit/bedcluster'
 include {GATK_BAM2VCF                        } from '../../../subworkflows/gatk/bam2vcf'
 include {GATK_BAM2VCF_DNC                    } from '../../../subworkflows/gatk/bam2vcf.dnc'
 include {runOnComplete; dumpParams           } from '../../../modules/utils/functions.nf'
@@ -62,21 +62,23 @@ include { JVARKIT_VCF_TO_TABLE as VCF2TXT    } from '../../../modules/jvarkit/vc
 include { JVARKIT_VCF_TO_TABLE as VCF2HTML   } from '../../../modules/jvarkit/vcf2table'
 include { HAPLOTYPECALLER_MAKE               } from '../../../subworkflows/gatk/haplotypecaller.make'
 
-// Print help message, supply typical command line usage for the pipeline
-if (params.help) {
-   log.info paramsHelp("nextflow run my_pipeline ")
-   exit 0
-}
 
 
 workflow {
+
+	// Print help message, supply typical command line usage for the pipeline
+	if (params.help) {
+	   log.info paramsHelp("nextflow run my_pipeline ")
+	   exit(0,"exiting");
+	}
+
 
     if(!workflow.stubRun) {
 		validateParameters()
 		}
 	if( params.help ) {
 		log.info(paramsHelp())
-            exit 0
+            exit(0,"exiting");
         }  else {
         // Print summary of supplied parameters
         log.info paramsSummaryLog(workflow)
@@ -84,13 +86,11 @@ workflow {
 
     /* no fastq samplesheet */
 	if(params.samplesheet==null) {
-		log.error("--samplesheet undefined")
-		exit -1
+		exit(-1,"--samplesheet undefined")
 		}
 	/* no fastq samplesheet */
 	if(params.fasta==null) {
-		log.error("--fasta undefined")
-		exit -1
+		exit(-1,"--fasta undefined")
 		}
 	bams_ch = channel.empty()
 	versions = channel.empty()
@@ -167,13 +167,13 @@ workflow {
   
 
 
-    bams_ch = META_TO_BAMS.out.bams.map{meta,bam,bai,fasta,fai,dict->[meta,bam,bai]}
+    bams_ch = META_TO_BAMS.out.bams.map{meta,bam,bai,_fasta,_fai,_dict->[meta,bam,bai]}
 
     /* check no duplicate samples */
-    bams_ch.map{meta,bam,bai->meta.id}
+    bams_ch.map{meta,_bam,_bai->meta.id}
         .unique()
         .count()
-        .combine(bams_ch.map{meta,bam,bai->meta.id}.count())
+        .combine(bams_ch.map{meta,_bam,_bai->meta.id}.count())
         .filter{c1,c2->c1!=c2}
         .map{
             throw new IllegalArgumentException("Check the samplesheet. There is a duplicate sample name");
@@ -183,7 +183,7 @@ workflow {
     META_TO_PED(
 		workflow_metadata, 
 		channel.empty(),
-		bams_ch.map{it[0]}
+		bams_ch.map{t->t[0]}
 		)
     versions = versions.mix(META_TO_PED.out.versions)
 
@@ -222,14 +222,14 @@ workflow {
         versions = versions.mix(BEDTOOLS_MAKEWINDOWS1.out.versions)
 
         /* if it's an exome , group the small genome together in BED */
-        BED_CLUSTER(
+        BED_CLUSTER0(
                 PREPARE_ONE_REFERENCE.out.dict,
                 BEDTOOLS_MAKEWINDOWS1.out.bed
                 )
-        versions = versions.mix(BED_CLUSTER.out.versions)
-        beds_ch = BED_CLUSTER.out.bed
+        versions = versions.mix(BED_CLUSTER0.out.versions)
+        beds_ch = BED_CLUSTER0.out.bed
                 .map{_meta,beds->beds}
-                .map{beds->beds instanceof List?beds:[beds]}
+                .map{beds->(beds instanceof List)?beds:[beds]}
                 .flatMap()
                 .map{bedf->[[id:bedf.baseName],bedf]}
         }
@@ -351,7 +351,7 @@ if( parseBoolean(params.with_guess_ploidy)) {
     */
     if(params.jvarkit_filter!=null) {
         JVARKIT_VCFFILTERJDK(
-            jvarkit_filter,
+            [[id:"filter"],file("${params.jvarkit_filter}")],
             [[id:"no_ped"],[]],
             vcf_ch
 		    )
@@ -394,7 +394,7 @@ if( parseBoolean(params.with_guess_ploidy)) {
             [[id:"nogtf"],[]],
             [[id:"nogff3"],[]],
             [[id:"noped"],[]],
-            vcf_ch.map{meta,vcf,idx->[meta,vcf]}
+            vcf_ch.map{meta,vcf,_idx->[meta,vcf]}
             )
         versions = versions.mix(ANNOT_SNV.out.versions)
         multiqc = multiqc.mix(ANNOT_SNV.out.multiqc)
@@ -443,9 +443,9 @@ if( parseBoolean(params.with_guess_ploidy)) {
         PREPARE_ONE_REFERENCE.out.fasta,
         PREPARE_ONE_REFERENCE.out.fai,
         bed,
-        gtf.map{[it[0],it[1]]}.first(),//meta,gtf
+        gtf.map{t->[t[0],t[1]]}.first(),//meta,gtf
         [[:],[]],//samples,
-        vcf_ch.map{[it[0],[it[1],it[2]]]}
+        vcf_ch.map{t->[t[0],[t[1],t[2]]]}
         )
     versions = versions.mix(BCFTOOLS_STATS.out.versions)
     multiqc = multiqc.mix(BCFTOOLS_STATS.out.stats)
@@ -460,7 +460,6 @@ if( parseBoolean(params.with_guess_ploidy)) {
 		multiqc
 		)
     }
-
+runOnComplete(workflow)
 }
 
-runOnComplete(workflow)

@@ -44,8 +44,8 @@ main:
     /* check all beds have an unique ID */
 	beds.map{meta,bed->[meta.id,bed]}
 		.groupTuple()
-		.filter{it[1].size()!=1}
-		.map{throw new IllegalArgumentException("In GATK_BAM2VCF bed should have a unique id"); return it;}
+		.filter{t->t[1].size()!=1}
+		.map{t->throw new IllegalArgumentException("In GATK_BAM2VCF bed should have a unique id"); return t;}
 
     BAM2VCF(
         fasta,
@@ -55,7 +55,7 @@ main:
         pedigree,
         references,
         bams.combine(beds)
-            .map{meta1,bam,bai,meta2,bed->[
+            .map{_meta1,bam,bai,meta2,bed->[
                 meta2, /* bed.meta */
                 [bam,bai],/*bam and bai */
                 bed
@@ -68,7 +68,7 @@ main:
 
     BCFTOOLS_CONCAT(
             BAM2VCF.out.vcf
-            .map{meta,vcf,idx,bed->[vcf,idx]}
+            .map{_meta,vcf,idx,_bed->[vcf,idx]}
             .flatMap()
             .collect()
             .map{vcf_files->[[ id:(metadata.id?:"bam2vcf")],vcf_files.sort()]}

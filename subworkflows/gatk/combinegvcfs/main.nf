@@ -52,7 +52,7 @@ take:
 
 main:
     versions= channel.empty()
-    multiqc = channel.empty()
+    
 
 	if(metadata.use_combinegvcf_make==null) {
 		log.warn("COMBINE_GVCFS: use_combinegvcf_make undefined")
@@ -60,7 +60,7 @@ main:
 
 	def use_combinegvcf_make = (metadata.use_combinegvcf_make==null || parseBoolean(metadata.use_combinegvcf_make));
 
-	ch1 = gvcfs_bed.map{meta,gvcf,tbi,bed ->
+	ch1 = gvcfs_bed.map{_meta,gvcf,tbi,bed ->
 				[
 				bed.toRealPath(),
 				[gvcf,tbi]
@@ -95,7 +95,7 @@ main:
 		gvcf_tbi_bed_ch = gvcf_tbi_ch
 			.combine(distinct_bed_ch)
 			.filter{meta1,_vcf,_tbi,meta2,_bed->meta1.vcf_id==meta2.id}
-			.map{meta1,gvcf,tbi,meta2,bed->[meta1,gvcf,tbi,bed]}		
+			.map{meta1,gvcf,tbi,_meta2,bed->[meta1,gvcf,tbi,bed]}		
 		}
 	else
 		{
@@ -113,12 +113,12 @@ main:
 		}
 		
 	ch2 =gvcf_tbi_bed_ch
-		.map{meta,gvcf,tbi,bed->[
+		.map{_meta,gvcf,tbi,bed->[
 			bed.toRealPath(),
 			[gvcf,tbi]
 		]}
 		.groupTuple()
-		.branch {bed,vcf_files->
+		.branch {_bed,vcf_files->
 			need_combine2:vcf_files.size()>1
 			other:true /* only one gvcf for one bed, no need to combine a second level */
 			}
@@ -145,8 +145,8 @@ main:
 	combined = ch2.other
 		.map{bed,vcf_files->[bed,vcf_files.flatten()]}
 		.map{bed,vcf_files->[
-			vcf_files.find{it.name.endsWith(".vcf.gz")},
-			vcf_files.find{it.name.endsWith(".vcf.gz.tbi")},
+			vcf_files.find{t->t.name.endsWith(".vcf.gz")},
+			vcf_files.find{t->t.name.endsWith(".vcf.gz.tbi")},
 			bed
 			]}
 		.map{vcf,tbi,bed->[
@@ -157,10 +157,9 @@ main:
 			]}
 		.mix(HC_COMBINE2.out.gvcf)
 
-	gvcf = combined
 
 emit:
     versions
-	multiqc
-	gvcf
+	multiqc = channel.empty()
+	gvcf = combined
 }

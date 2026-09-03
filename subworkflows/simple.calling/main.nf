@@ -57,8 +57,8 @@ workflow SIMPLE_CALLING {
 		/* checl all beds have an unique ID */
 		beds.map{meta,bed->[meta.id,bed]}
 			.groupTuple()
-			.filter{it[1].size()!=1}
-			.map{throw new IllegalArgumentException("In CALLING: bed should have a unique id: ${it}"); return it;}
+			.filter{t->t[1].size()!=1}
+			.map{t->throw new IllegalArgumentException("In CALLING: bed should have a unique id: ${t}"); return t;}
 	
 
 		/* group all the bams, make a (meta,bams,bed] */
@@ -108,20 +108,19 @@ workflow SIMPLE_CALLING {
 
 		/* group data by BATCH */
 		group_by_batch = vcf_out
-				.map{meta,vcf,tbi,bed->[meta.batch,[vcf,tbi]]} // group by bedid
+				.map{meta,vcf,tbi,_bed->[meta.batch,[vcf,tbi]]} // group by bedid
 				.groupTuple()
 				.map{batch_id,vcf_files->[[id:batch_id],vcf_files.flatten().sort()]}
 				
 		/** concat per batch, so we can have one vcf per batch/sample  */
 		BCFTOOLS_CONCAT(group_by_batch)
 		versions = versions.mix(BCFTOOLS_CONCAT.out.versions)
-		per_group_vcf = BCFTOOLS_CONCAT.out.vcf
 
 		if(metadata.with_merge==null || parseBoolean(metadata.with_merge)) {
 			// merge those having more than one sample
 			BCFTOOLS_MERGE(
 				BCFTOOLS_CONCAT.out.vcf
-					.map{meta,vcf,tbi-> [ [id:"bcftools.call"],[vcf,tbi]]}
+					.map{_meta,vcf,tbi-> [ [id:"bcftools.call"],[vcf,tbi]]}
 					.groupTuple()
 					.map{meta,files ->[meta, files.flatten().sort() ]}
 				)
@@ -135,7 +134,8 @@ workflow SIMPLE_CALLING {
 		
 	emit:
 		versions
-		per_group_vcf
+		multiqc = channel.empty()
+		per_group_vcf = BCFTOOLS_CONCAT.out.vcf
 		vcf = vcf_out
 	}
 
