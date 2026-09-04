@@ -5,8 +5,10 @@
             <param name="method" type="string">
                 <description>
                 <dl>
-                    <dt>make<dt>
-                        <dd>use parallel make. Call the GVCFs using a parallel make</dd>
+                    <dt>make</dt>
+                        <dd>use parallel make. Call the GVCFs for multiple bam files using a parallel make</dd>
+                    <dt>gvcf</dt>
+                        <dd>call GVCF, one per bam</dd>
                 </dl>
                 </description>
             </param>
@@ -15,11 +17,15 @@
             </param>
 
             <param name="hapcaller_bed_cluster_args" type="string">
-                <description>after the initial bed file has been split into small fragment using makewindows, group the fragments using jvarkit bedcluster. Think about a BED for exome, you don't want to call all small intervals but rather batch of (say) 1Mb</description>
+                <description>after the initial bed file has been split into small fragment using makewindows, group the fragments using jvarkit bedcluster. Think about a BED for exome, you don't want to call all small intervals but rather batch of (say) 1Mb. Not that the bed itself will be later re-clutserised with <code>--combine_gvcf_bed_cluster_args</code> to combine gvcfs by bed. So the first BED should contain many small records.</description>
             </param>
 
+	   <param name="combine_gvcf_bed_cluster_args">
+		<description>if this parameters is blank then the value of <code>--hapcaller_bed_cluster_args</code> is used</description>
+	   </param>
+
             <param name="bed" type="string">
-                <description>call region for this bed. The special string <b>exome</b>  will use a GTF file to build a BED with the exonic data only</description>
+                <description>call region for this bed. If unspecified, use the whole genome. The special string <b>exome</b>  will use a GTF file to build a BED with the exonic data only</description>
             </param>
 
             <param name="makewindows_args" type="string">
@@ -33,6 +39,16 @@
             <param name="with_genomicdb" type="boolean">
                 <description>Using genomicdb import instead of gatk combinegvcs</description>
             </param>
+	    <param name="with_qc" type="boolean">
+		    <description>make QC for output VCF</description>
+	    </param>
+	    <param name="with_multiqc" type="boolean">
+		    <description>run multiqc at the end</description>
+	    </param>
+
+        <param name="exon_slop" type="int">
+            <description>when --bed is 'exome', number of bases to extend the exon in order to capture splice sites.</description>
+        </param>
         </section>
     </params>
 </schema>

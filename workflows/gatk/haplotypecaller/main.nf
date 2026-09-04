@@ -127,7 +127,6 @@ workflow {
         dbsnp = VCF_INPUT.out.vcf.first()
         }
 
-    def gtf     =  channel.of([workflow_metadata,[],[]]).first()
   
     if(params.gtf==null) {
       /***************************************************
@@ -140,13 +139,17 @@ workflow {
 					arg_name: "gtf",
 					require_index: true,
 					download: true,
-					path: params.gtf
+					path: "${params.gtf}"
 					]),
 				PREPARE_ONE_REFERENCE.out.dict
 				)
 		versions = versions.mix(GTF_INPUT.out.versions)
         gtf = GTF_INPUT.out.gtf
         }
+   else
+	{
+	gtf = channel.of([[id:"gtf"],file("${params.gtf}"),file("${params.gtf}.tbi")])
+	}
 
 
 	READ_SAMPLESHEET(
