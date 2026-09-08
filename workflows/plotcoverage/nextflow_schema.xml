@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="plotcoverage">
+    <description>plot SV profile as PDF</description>
+    <params>
+        <section>
+            <param name="fasta" type="path">
+                <description>path to fasta reference</description>
+            </param>
+             <param name="samplesheet" type="path">
+                <description>path tosamplesheet</description>
+            </param>
+            <param name="min_sv_len" type="int">
+                <description>min SV length</description>
+            </param>
+
+            <param name="max_sv_len" type="int">
+                <description>max SV length</description>
+            </param>
+            
+        </section>
+    </params>
+</schema>

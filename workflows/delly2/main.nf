@@ -329,6 +329,7 @@ script:
 			?url_hg38
 			:""
 		)
+	def regex= task.ext.regex?:"^(chr)?[0-9XY]+\$"
 	def url= task.ext.url?:url0
 	def prefix = task.ext.prefix?:"exclude"
 """
@@ -336,6 +337,9 @@ hostname 1>&2
 mkdir -p TMP
 
 cp ${complement_bed} TMP/exclude.bed 
+
+
+awk -F '\t' '!(\$1 ~ /${regex}/) {printf("%s\t0\t%s\\n",\$1,\$2);}' "${fai}" >> TMP/exclude.bed
 
 if ${!url.isEmpty()}
 then
