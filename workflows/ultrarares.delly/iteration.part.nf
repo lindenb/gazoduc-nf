@@ -51,8 +51,8 @@ take:
 	exclude_bed_ch
 	bams_ch
 main:
-	versions = Channel.empty()
-	multiqc = Channel.empty()
+	versions = channel.empty()
+	multiqc = channel.empty()
 
 	/** remove genotype for genotype_vcf */
 	BCTOOLS_VIEW_REMOVE_GT(
@@ -86,7 +86,7 @@ main:
 
 	if(parseBoolean(metadata.with_jvarkit_filter)) {
 
-		vcf_ch =vcf_ch.map{meta,vcf,tbi->[meta,vcf]}
+		vcf_ch =vcf_ch.map{meta,vcf,_tbi->[meta,vcf]}
 
 		JVARKIT_VCFFILTERJDK(
 			jvarkit_filter,

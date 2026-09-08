@@ -71,14 +71,14 @@ main:
 		}
 
 	if((metadata.batch_size as int)<1) {
-		throw new IllegalArgumentException("undefined HAPLOTYPECALLER_MAKE: metadata.batch_size as <1");
+		exit(-1,"undefined HAPLOTYPECALLER_MAKE: metadata.batch_size as <1");
 		}
 
 	/* checl all beds have an unique ID */
 	beds.map{meta,bed->[meta.id,bed]}
 		.groupTuple()
 		.filter{t->t[1].size()!=1}
-		.map{t->throw new IllegalArgumentException("In HAPLOTYPECALLER bed should have a unique id"); return t;}
+		.subscribe{t->exit(-1,"In HAPLOTYPECALLER bed should have a unique id ${t[0]}");}
 
 
 	dispatch_ch = bams

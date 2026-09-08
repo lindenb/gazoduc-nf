@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="delly2">
+    <description>run delly2</description>
+    <params>
+        <section>
+            <param name="fasta" type="path">
+                <description>path to fasta reference</description>
+            </param>
+             <param name="samplesheet" type="path">
+                <description>path tosamplesheet</description>
+            </param>
+            <param name="delly_call_cpus" type="int">
+                 <description>number of CPUS for delly call</description>
+            </param>
+            <param name="delly_genotype_cpus" type="int">
+                 <description>number of CPUS for delly genotype</description>
+            </param>
+
+            <param name="with_gnomadsv" type="boolean">
+            </param>
+            
+        </section>
+    </params>
+</schema>

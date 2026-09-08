@@ -21,7 +21,7 @@
             </param>
 
 	   <param name="combine_gvcf_bed_cluster_args">
-		<description>if this parameters is blank then the value of <code>--hapcaller_bed_cluster_args</code> is used</description>
+		<description>How to group bed records before combining gvcfs file. if this parameters is blank then the value of <code>--hapcaller_bed_cluster_args</code> is used</description>
 	   </param>
 
             <param name="bed" type="string">
@@ -31,6 +31,11 @@
             <param name="makewindows_args" type="string">
                 <description>split input the bed (or the genome ) using bedtools makewindows <code>args</code></description>
             </param>
+
+            <param name="combine_gvcf_makewindows_args" type="string">
+                <description>split input the bed (or the genome ) using bedtools makewindows <code>args</code>. This split is applied for each bed of <code>makewindows_args</code> to reduce the size of the bed that will be used for  GenomicDBImport for example. If not defined, use the value of <code>--makewindows_args</code></description>
+            </param>
+
 
             <param name="make_batch_size" type="int">
                 <description>when using 'make' strategy, it's the number of bam files called with gatk via <code>make -j $(make_batch_size)</code></description>
@@ -42,12 +47,23 @@
 	    <param name="with_qc" type="boolean">
 		    <description>make QC for output VCF</description>
 	    </param>
+
+        <param name="with_annotation" type="boolean">
+		    <description>add annotations to vcf. Usually a bad idea to use this. Use the dedicated workflow</description>
+	    </param>
+        <param name="with_vcf2table" type="boolean">
+		    <description>apply jvarkit vcf2table. Usually a bad idea to use this. Use the dedicated workflow</description>
+	    </param>
+
 	    <param name="with_multiqc" type="boolean">
 		    <description>run multiqc at the end</description>
 	    </param>
 
         <param name="exon_slop" type="int">
             <description>when --bed is 'exome', number of bases to extend the exon in order to capture splice sites.</description>
+        </param>
+        <param name="gtf_contig_filter" type="string">
+            <description>grep command for selecting chromosome when gtf is used as source of exome</description>
         </param>
         </section>
     </params>

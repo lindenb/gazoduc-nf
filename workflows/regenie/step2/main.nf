@@ -161,7 +161,7 @@ workflow {
 			)
 			.collect()
 			.filter{array->array.size() > 1} /* two error flags */
-			.subscribe{array->throw new IllegalArgumentException("${array.join(" ")}")}
+			.subscribe{array->exit(-1,"${array.join(" ")}")}
 	
 	if(parseBoolean(params.with_vcf_stats)) {
 		/*run statistics over the vcf */

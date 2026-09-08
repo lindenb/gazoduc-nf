@@ -45,7 +45,7 @@ main:
 	beds.map{meta,bed->[meta.id,bed]}
 		.groupTuple()
 		.filter{t->t[1].size()!=1}
-		.map{t->throw new IllegalArgumentException("In GATK_BAM2VCF bed should have a unique id"); return t;}
+		.subscribe{exit(-1,"In GATK_BAM2VCF bed should have a unique id");}
 
     BAM2VCF(
         fasta,

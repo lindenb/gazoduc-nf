@@ -97,11 +97,11 @@ if( params.help ) {
 
 
   if(params.fasta==null) {
-      throw new IllegalArgumentException("undefined --fasta");
+      exit(-1,"undefined --fasta");
       }
 	
   if(!params.hts_type.matches("WGS|WES")) {
-    throw new IllegalArgumentException("hts_type should batch WES|WGS ${params.hts_type}")
+    exit(-1,"hts_type should batch WES|WGS ${params.hts_type}")
     }
   
   def metadata= [
@@ -321,7 +321,7 @@ if(params.known_indels_vcf!=null) {
     }
    else
     {
-    throw new IllegalArgumentException("unknown mapper: ${params.mapper}");
+    exit(-1,"unknown mapper: ${params.mapper}");
     }
 
   /***************************************************
@@ -331,7 +331,7 @@ if(params.known_indels_vcf!=null) {
   if(params.mapper.matches("(pb|parabricks)")) {
 
     single_end
-      .map{throw new IllegalArgumentException("SORRY: parabricks does'nt support single-end (2025-11-12)");}
+      .subscribe{exit(-1,"SORRY: parabricks does'nt support single-end (2025-11-12)");}
 
     /***************************************************
     *
@@ -405,7 +405,7 @@ if(params.known_indels_vcf!=null) {
     }
   else
     {
-      throw new IllegalArgumentException("unknown mapper: ${params.mapper}");
+      exit(-1,"unknown mapper: ${params.mapper}");
     }
 
 

@@ -46,10 +46,10 @@ workflow {
 
 
 	if(params.fasta==null) {
-			throw new IllegalArgumentException("undefined --fasta");
+			exit(-1,"undefined --fasta");
 			}
 	if(params.samplesheet==null) {
-			throw new IllegalArgumentException("undefined --samplesheet");
+			exit(-1,"undefined --samplesheet");
 			}
 
   /***************************************************

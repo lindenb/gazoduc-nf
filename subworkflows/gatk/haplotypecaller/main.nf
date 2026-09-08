@@ -51,14 +51,14 @@ main:
 
 
 	if(metadata.with_split_bed==null) {
-		log.warn("HAPLOTYPECALLER metadata.with_split_bed==null");
+		exit("HAPLOTYPECALLER metadata.with_split_bed==null",-1);
 		}
 
 	/* checl all beds have an unique ID */
 	beds.map{meta,bed->[meta.id,bed]}
 		.groupTuple()
 		.filter{t->t[1].size()!=1}
-		.map{t->throw new IllegalArgumentException("In HAPLOTYPECALLER bed should have a unique id"); return t;}
+		.subscribe{t->exit("In HAPLOTYPECALLER bed should have a unique id ${t[0]}",-1);}
 
     HAPCALLER(
         fasta,

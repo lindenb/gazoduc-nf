@@ -116,8 +116,8 @@ workflow {
 	if(params.samplesheet.contains(".")) {
 		bams_ch = channel.fromPath(params.samplesheet)
 			.splitCsv(header:true,sep:',')
-			.map{if(!it.containsKey("bam")) throw new IllegalArgumentException("${it} : bam missing"); return it;}
-			.map{if(!(it.bam.endsWith(".cram") || it.bam.endsWith(".bam"))) throw new IllegalArgumentException("${it}.bam should end with bam or cram"); return it;}
+			.map{if(!it.containsKey("bam")) exit(-1,"${it} : bam missing"); return it;}
+			.map{if(!(it.bam.endsWith(".cram") || it.bam.endsWith(".bam"))) exit(-1,"${it}.bam should end with bam or cram"); return it;}
 			.map{it.bai?it: (it.bam.endsWith(".bam") ? it.plus(["bai":it.bam+".bai"]):  it.plus(["bai":it.bam+".crai"]))}
                         .map{!it.fasta || it.fasta.isEmpty()?it.plus(["fasta":params.fasta]):it}
                         .map{!it.fai || it.fai.isEmpty()?it.plus(["fai":it.fasta+".fai"]):it}
@@ -214,10 +214,10 @@ workflow {
 				)
 			}
 		else {
-			throw new IllegalArgumentException("${params.combine_method}");
+			exit(-1, "${params.combine_method}");
 			}
 	} else {
-                throw new IllegalArgumentException("${params.combine_method}");
+                exit(-1, "${params.combine_method}");
                 }
 	
 		

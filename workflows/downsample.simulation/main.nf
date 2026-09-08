@@ -44,10 +44,10 @@ include {PREPARE_USER_BED                    } from '../../subworkflows/bedtools
 
 workflow {
 		if(params.samplesheet==null) {
-			throw new IllegalArgumentException("--samplesheet not defined");
+			exit(-1, "--samplesheet not defined");
 			}
 		if(params.fasta==null) {
-			throw new IllegalArgumentException("--fasta not defined");
+			exit(-1,"--fasta not defined");
 			}
 
         versions = channel.empty()

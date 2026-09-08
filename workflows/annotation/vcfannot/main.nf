@@ -48,10 +48,10 @@ workflow {
 
 
     if(params.fasta==null) {
-      throw new IllegalArgumentException("undefined --fasta");
+      exit(-1,"undefined --fasta");
       }
  	if(params.input==null) {
-      throw new IllegalArgumentException("undefined --input");
+      exit(-1,"undefined --input");
       }
 
 

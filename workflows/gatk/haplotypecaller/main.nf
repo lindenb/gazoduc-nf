@@ -178,9 +178,7 @@ workflow {
         .count()
         .combine(bams_ch.map{meta,_bam,_bai->meta.id}.count())
         .filter{c1,c2->c1!=c2}
-        .map{
-            throw new IllegalArgumentException("Check the samplesheet. There is a duplicate sample name");
-            }
+        .subscribe{_t->exit(-1,"Check the samplesheet. There is a duplicate sample name");   }
     
     /** build pedigree from meta data */
     META_TO_PED(
@@ -330,7 +328,7 @@ workflow {
         }
     else
         {
-        throw new IllegalArgumentException("undefined params.method=${params.method}")
+        exit(-1,"undefined params.method=${params.method}")
         }
  
  /***************************************************

@@ -24,10 +24,7 @@ SOFTWARE.
 */
 
 /*
-
-(/micromamba/lindenbaum-p@univ-nantes.fr/envs/nextflow-envs/env-98e21782f157950c4fe214511a437dc6) [lindenbaum-p@univ-nantes.fr@nautilus-devel-001 20260424.ultrarares.delly]$ delly call
-
-Usage: delly call [OPTIONS] -g <ref.fa> <sample1.sort.bam> <sample2.sort.bam> ...
+Usage: delly sr [OPTIONS] -g <ref.fa> <sample1.sort.bam> <sample2.sort.bam> ...
 
 Generic options:
   -? [ --help ]                       show help message
@@ -81,7 +78,7 @@ process CALL_DELLY {
 	export TMPDIR=\${PWD}/TMP
 	export PATH=\${PWD}:\${PATH}
 
-	delly call \\
+	delly sr \\
 		${args1} \\
 		--threads ${task.cpus} \\
 		${optional_exclude_bed?"--exclude \"${optional_exclude_bed}\"":""} \\

@@ -55,10 +55,10 @@ workflow {
 
 
 	if(params.fasta==null) {
-			throw new IllegalArgumentException("undefined --fasta");
+			exit(-1, "undefined --fasta");
 			}
 	if(params.vcf==null) {
-			throw new IllegalArgumentException("undefined --vcf");
+			exit(-1, "undefined --vcf");
 			}
 
 

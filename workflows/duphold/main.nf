@@ -29,21 +29,21 @@ include {DUPHOLD as RUN_DUPHOLD      } from '../../subworkflows/duphold'
 
 
 Map assertKeyExists(final Map hash,final String key) {
-    if(!hash.containsKey(key)) throw new IllegalArgumentException("no key ${key}'in ${hash}");
+    if(!hash.containsKey(key)) exit(-1,"no key ${key}'in ${hash}");
     return hash;
 }
 
 Map assertKeyExistsAndNotEmpty(final Map hash,final String key) {
     assertKeyExists(hash,key);
     def value = hash.get(key);
-    if(value.isEmpty()) throw new IllegalArgumentException("empty ${key}'in ${hash}");
+    if(value.isEmpty()) exit(-1,"empty ${key}'in ${hash}");
     return hash;
 }
 
 Map assertKeyMatchRegex(final Map hash,final String key,final String regex) {
     assertKeyExists(hash,key);
     def value = hash.get(key);
-    if(!value.matches(regex)) throw new IllegalArgumentException(" ${key}'in ${hash} doesn't match regex '${regex}'.");
+    if(!value.matches(regex)) exit(-1," ${key}'in ${hash} doesn't match regex '${regex}'.");
     return hash;
 }
 

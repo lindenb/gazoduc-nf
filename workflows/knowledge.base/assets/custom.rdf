@@ -140,6 +140,38 @@
     <!--  TAD boundary deletion causes PITX2-related cardiac electrical and structural defects  -->
 </u:Monarch>
 
+<u:Monarch>
+    <u:gene_name>MACROD2</u:gene_name>
+    <u:gene_disease_relation rdf:resource="https://umr1087.univ-nantes.fr/rdf/rel/litterature"/>
+    <u:disease rdf:resource="http://purl.obolibrary.org/obo/GO_0003161"/>
+    <u:pubmed rdf:resource="https://pubmed.ncbi.nlm.nih.gov/33201861"/>
+	<!--  Congenital heart disease risk loci identified by genome-wide association study in European patients  -->
+</u:Monarch>
+
+
+<u:Monarch>
+    <u:gene_name>GOSR2</u:gene_name>
+    <u:gene_disease_relation rdf:resource="https://umr1087.univ-nantes.fr/rdf/rel/litterature"/>
+    <u:disease rdf:resource="http://purl.obolibrary.org/obo/GO_0003161"/>
+    <u:pubmed rdf:resource="https://pubmed.ncbi.nlm.nih.gov/33201861"/>
+	<!--  Congenital heart disease risk loci identified by genome-wide association study in European patients  -->
+</u:Monarch>
+
+<u:Monarch>
+    <u:gene_name>WNT3</u:gene_name>
+    <u:gene_disease_relation rdf:resource="https://umr1087.univ-nantes.fr/rdf/rel/litterature"/>
+    <u:disease rdf:resource="http://purl.obolibrary.org/obo/GO_0003161"/>
+    <u:pubmed rdf:resource="https://pubmed.ncbi.nlm.nih.gov/33201861"/>
+	<!--  Congenital heart disease risk loci identified by genome-wide association study in European patients  -->
+</u:Monarch>
+
+<u:Monarch>
+    <u:gene_name>MSX1</u:gene_name>
+    <u:gene_disease_relation rdf:resource="https://umr1087.univ-nantes.fr/rdf/rel/litterature"/>
+    <u:disease rdf:resource="http://purl.obolibrary.org/obo/GO_0003161"/>
+    <u:pubmed rdf:resource="https://pubmed.ncbi.nlm.nih.gov/33201861"/>
+	<!--  Congenital heart disease risk loci identified by genome-wide association study in European patients  -->
+</u:Monarch>
 
 
 </rdf:RDF>

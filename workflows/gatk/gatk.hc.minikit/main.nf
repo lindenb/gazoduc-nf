@@ -59,7 +59,7 @@ workflow HC_MINIKIT {
 	main:
 		version_ch = channel.empty()
 		if(beds.name.equals("NO_FILE")) {
-			throw new IllegalArgumentException("--beds undefined");
+			exit(-1,"--beds undefined");
 			}
 		else	{
 			each_bed  = channel.fromPath(beds).splitText().map{it.trim()}
@@ -73,7 +73,7 @@ workflow HC_MINIKIT {
 			}
 		else
 			{
-			throw new IllegalArgumentException("bah gatk jar ${params.gatkjar}");
+			exit(-1,"bad gatk jar ${params.gatkjar}");
 			}
 		
 

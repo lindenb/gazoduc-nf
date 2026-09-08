@@ -37,7 +37,7 @@ if( params.help ) {
 
 String bamPrefix(String fn) {
 	fn = file(fn).name;
-	if(fn.contains("/")) throw new IllegalArgumentException(fn);
+	if(fn.contains("/")) exit(-1,"boum ${fn}");
 	if(fn.endsWith(".bam")) fn = fn.substring(0,fn.length()-4);
 	if(fn.endsWith(".cram")) fn = fn.substring(0,fn.length()-5);
 	if(fn.endsWith(".hs38me")) fn =  fn.substring(0,fn.length()-7);

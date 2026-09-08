@@ -59,14 +59,14 @@ workflow {
 
 
 	if(params.fasta==null) {
-			throw new IllegalArgumentException("undefined --fasta");
+			exit(-1,"undefined --fasta");
 			}
 	
     if(params.jvarkit_filter==null) {
-			throw new IllegalArgumentException("undefined --jvarkit_filter");
+			exit(-1,"undefined --jvarkit_filter");
 			}
 	 if(params.samplesheet==null) {
-			throw new IllegalArgumentException("undefined --samplesheet");
+			exit(-1,"undefined --samplesheet");
 			}
   
   /***************************************************

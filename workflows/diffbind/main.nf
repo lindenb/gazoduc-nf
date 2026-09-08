@@ -14,18 +14,9 @@ set -u
 
 
 workflow {
-	DIFFBIND(channel.fromPath(params.samplesheet))
-	}
 
-runOnComplete(workflow);
-
-
-workflow DIFFBIND {
-	take:
-		samplesheet
-	main:
-
-		rows1_ch = samplesheet.splitCsv(header:true, sep:'\t').
+		rows1_ch = channel.fromPath(samplesheet).
+			splitCsv(header:true, sep:'\t').
 			map{T->(!T.containsKey("sample") && T.containsKey("sampleId") ?T.plus("sample":T.sampleId):T)}.
 			map{T->(!T.containsKey("bam") && T.containsKey("bamReads") ?T.plus("bam":T.bamReads):T)}
 
@@ -102,6 +93,7 @@ workflow DIFFBIND {
 			pdf_ch.output
 			)
 
+	runOnComplete(workflow);
 	}
 
 process SAMTOOLS_IDXSTATS {
@@ -676,5 +668,3 @@ cp -v  index.html '${occupancy}' '${affinity}' '${pca}' '${samplesheet}' *.bed.g
 zip -9r "${params.prefix}archive.zip" "${params.prefix}archive"
 """
 }
-
-

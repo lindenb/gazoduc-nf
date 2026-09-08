@@ -74,34 +74,13 @@ include { JVARKIT_VCFSTATS                         } from '../../modules/jvarkit
 
 
 
-List fractionate(List Lsrc,int count) {
-	try {
-		def L0 = Lsrc.collect() //clone
-		def L = [];
-		int i = 0;
-		while(i< L0.size()) {
-			def item = L0[i];
-			if(!isBlank(item[0].status) && item[0].status=="case") {
-				L.add(item);
-				L0.remove(i);
-				}
-			else
-				{
-				++i;
-				}
-			}
+def fractionate(def Lsrc,def count) {
+		def cases    = Lsrc.findAll{item->!isBlank(item[0].status) && item[0].status=="case"}
+		def rest = Lsrc.findAll{item->isBlank(item[0].status) || item[0].status!="case"}
 		// sort using biggest files first, exomes at the end
-		Collections.sort(L0,(A,B)->Long.compare(B[1].size(),A[1].size()))
-		while((L.size()< count || count< 0) && !L0.isEmpty()) {
-			L.add(L0.remove(0));
-			}
-		return L;
-		}
-	catch(Throwable err) {
-		log.warn(String.valueOf(err.getMessage()));
-		err.printStackTrace();
-		throw err;
-		}
+		rest = rest.sort{a,b->Long.compare(b[1].size(), a[1].size())}
+		def need = count - cases.size();
+		return cases + (count < 0 ? rest : rest.take(need));
 	}
 
 
@@ -126,10 +105,10 @@ workflow {
 
 
 	if(params.fasta==null) {
-			throw new IllegalArgumentException("undefined --fasta");
+			exit(-1,"undefined --fasta");
 			}
 	if(params.samplesheet==null) {
-			throw new IllegalArgumentException("undefined --samplesheet");
+			exit(-1,"undefined --samplesheet");
 			}
 
   /***************************************************
@@ -139,7 +118,7 @@ workflow {
    */
 	PREPARE_ONE_REFERENCE(
 			metadata,
-			channel.of(params.fasta).map{file(it)}.map{[[id:it.baseName],it]}
+			channel.of(params.fasta).map{file(it)}.map{t->[[id:t.baseName],t]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
@@ -193,7 +172,7 @@ workflow {
 		PREPARE_ONE_REFERENCE.out.dict,
 		MERGE_EXCLUDE.out.bed,
 		META_TO_BAMS.out.bams
-			.filter{meta,bam,bai,fasta,fai,dict->meta.status=="case"}
+			.filter{meta,_bam,_bai,_fasta,_fai,_dict->meta.status=="case"}
 		)
 	versions = versions.mix(DELLY_CALL.out.versions)
 	multiqc = multiqc.mix(DELLY_CALL.out.multiqc)
@@ -224,29 +203,29 @@ workflow {
 
 	bams_list10   = META_TO_BAMS.out.bams
 		.collect(flat:false)
-		.flatMap{fractionate(it,10)}
+		.flatMap{t->fractionate(t,10)}
 
 
 	
 	bams_list100   = META_TO_BAMS.out.bams
 		.collect(flat:false)
-		.flatMap{fractionate(it,100)}
+		.flatMap{t->fractionate(t,100)}
 
 	bams_list250   = META_TO_BAMS.out.bams
 		.collect(flat:false)
-		.flatMap{fractionate(it,250)}
+		.flatMap{t->fractionate(t,250)}
 
 	bams_list500   = META_TO_BAMS.out.bams
 		.collect(flat:false)
-		.flatMap{fractionate(it,500)}
+		.flatMap{t->fractionate(t,500)}
 	
 	bams_list1000   = META_TO_BAMS.out.bams
 		.collect(flat:false)
-		.flatMap{fractionate(it,1000)}
+		.flatMap{t->fractionate(t,1000)}
 
 	bams_listALL   = META_TO_BAMS.out.bams
 		.collect(flat:false)
-		.flatMap{fractionate(it,-1)}
+		.flatMap{t->fractionate(t,-1)}
 		
 
 	other_params = [
@@ -363,7 +342,7 @@ workflow {
 			[ [id:"gnomadsv"], (params.gnomad_sv!=null?file(params.gnomad_sv):([])),  (params.gnomad_sv!=null?file("${params.gnomad_sv}.tbi"):([]))],
 			[ [id:"gtf"], (params.gtf!=null?file(params.gtf):([])) ],
 			jvarkit_filter,
-			vcf_ch.map{meta,vcf,tbi->[meta,vcf]}
+			vcf_ch.map{meta,vcf,_tbi->[meta,vcf]}
 			)
 	versions = versions.mix(ANNOTATION2.out.versions)
 	vcf_ch = ANNOTATION2.out.vcf
@@ -399,7 +378,7 @@ workflow {
 	VCF_BIOALCIDAEJDK(
 		[[id:"digest"],file("${moduleDir}/digest1.code")],
 		[[id:"noped"],[]],
-		vcf_ch.map{meta,vcf,tbi->[meta,vcf]}
+		vcf_ch.map{meta,vcf,_tbi->[meta,vcf]}
 		)
 	versions = versions.mix(VCF_BIOALCIDAEJDK.out.versions)
 
@@ -412,15 +391,15 @@ workflow {
 
 	multiqc = multiqc.mix(
 		JVARKIT_VCFSTATS.out.json
-			.flatMap{meta,jsons->jsons}
+			.flatMap{_meta,jsons->jsons}
 			.map{js->[[id:js.toString().md5()],js]}
 		)
 
-	COMPILE_VERSIONS(versions.collect().map{it.sort()})
+	COMPILE_VERSIONS(versions.collect().map{t->t.sort()})
 
 	MULTIQC(
 		[[id:"noconfig"],[]],
-		multiqc.map{meta,f->f}
+		multiqc.map{_meta,f->f}
 			.mix(COMPILE_VERSIONS.out.multiqc)
 			.collect()
 			.map{files->[[id:"delly2"],files.sort()]}
@@ -455,7 +434,7 @@ workflow {
 	versions = versions.mix(BCFTOOLS_QUERY.out.versions)
 
 	ch1 = BCFTOOLS_QUERY.out.output
-		.map{meta,f->f}
+		.map{_meta,f->f}
 		.splitCsv(header:false,sep:'\t')
 		.map{v->[
 			id : String.join("_",v[0],v[1],v[2],v[3]),
@@ -465,7 +444,7 @@ workflow {
 			ref: v[3]
 			]}
 		.combine(META_TO_BAMS.out.bams
-			.filter{meta,bam,bai,fasta,fai,dict->meta.status=="case"}
+			.filter{meta,_bam,_bai,_fasta,_fai,_dict->meta.status=="case"}
 			)
 		.filter{"A"=="B"} //TODO, handle multi fasta
 

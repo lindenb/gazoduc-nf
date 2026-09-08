@@ -57,7 +57,7 @@ workflow {
 			.splitCsv(header:true,sep:',')
 			.map{row->
 				if(isBlank(row.bam)) {
-					throw new IllegalArgumentException("property 'bam' missing in ${params.samplesheet} : ${row}");
+					exit(-1,"property 'bam' missing in ${params.samplesheet} : ${row}");
 					}
 				def bai = row.bai
 				if(isBlank(bai)) {
@@ -87,7 +87,7 @@ workflow {
 			// check object contains fasya
 			if(isBlank(obj.fasta)) {
 				if(isBlank(params.fasta)) {
-					throw new IllegalArgumentException("undefined '--fasta' ");
+					exit(-1,"undefined '--fasta' ");
 					}
 				obj.fasta = "${params.fasta}"
 				log.warn("missing property 'fasta' in ${obj} , using default ${params.fasta}");
@@ -103,7 +103,7 @@ workflow {
 			
 			if(!isBlank(obj.interval)) {
 				def tokens = "${obj.interval}".split(":");
-				if(tokens.size()!=2)  throw new IllegalArgumentException("property 'interval' should contain a colon ${obj}");
+				if(tokens.size()!=2)  exit(-1,"property 'interval' should contain a colon ${obj}");
 				obj.contig = "${tokens[0]}";
 				tokens = "${tokens[1]}".split("[\\-]");
 				if(tokens.size()==1) {
@@ -116,27 +116,27 @@ workflow {
 					}
 				else
 					{
- 					throw new IllegalArgumentException("multiple hyphen in interal of ${obj}");
+ 					exit(-1,"multiple hyphen in interal of ${obj}");
 					}
 				}
 
 			if(isBlank(obj.contig)) {
-				throw new IllegalArgumentException("undefined property 'contig' in ${obj} ");
+				exit(-1,"undefined property 'contig' in ${obj} ");
 				}
 				
 			if(obj.position!=null && obj.start==null && obj.end==null) {
-				if(!(obj.position instanceof Number)) throw new IllegalArgumentException("property 'position' is not a number ");
+				if(!(obj.position instanceof Number)) exit(-1,"property 'position' is not a number ");
 				obj.start = obj.position;
 				obj.end = obj.position;
 				}
 			else if(obj.position==null && obj.start!=null && obj.end!=null) {
-				if(!(obj.start instanceof Number)) throw new IllegalArgumentException("property 'start' is not a number in ${obj}");
-				if(!(obj.end instanceof Number)) throw new IllegalArgumentException("property 'end' is not a number in ${obj}");
-				if(obj.start> obj.end) throw new IllegalArgumentException("property 'start'> 'end' in ${obj}");
+				if(!(obj.start instanceof Number)) exit(-1,"property 'start' is not a number in ${obj}");
+				if(!(obj.end instanceof Number)) exit(-1,"property 'end' is not a number in ${obj}");
+				if(obj.start> obj.end) exit(-1,"property 'start'> 'end' in ${obj}");
 				}
 			else 
 				{
-				throw new IllegalArgumentException("need 'position' or start/end in ${obj} ");
+				exit(-1,"need 'position' or start/end in ${obj} ");
 				}
 
 			if(obj.interval==null) {
@@ -174,7 +174,7 @@ workflow {
 				}
 
 		targets_ch = dispatch1.without_bam.map{obj->
-			if(params.samplesheet==null) throw new IllegalArgumentException("--samplesheet is undefined and there is no property 'bams' in ${obj}");
+			if(params.samplesheet==null) exit(-1,"--samplesheet is undefined and there is no property 'bams' in ${obj}");
 			return obj;
 			}.combine(bams_ch.map{files->[files]}) //protect from combine
 			.map{obj,array->obj.plus(bams:array)}
@@ -185,14 +185,14 @@ workflow {
 			def obj = obj1.clone();
 
 
-			if(obj.bams==null) throw new IllegalArgumentException("missing property 'bams' in ${obj} ");
-			if(!(obj.bams instanceof List)) throw new IllegalArgumentException("'bams' is not an instance of List in ${obj} ");
+			if(obj.bams==null) exit(-1,"missing property 'bams' in ${obj} ");
+			if(!(obj.bams instanceof List)) exit(-1,"'bams' is not an instance of List in ${obj} ");
 			/* if there is a regex, put the bam matching the regex in this new list */
 			def L = [];
 			(0..<obj.bams.size()).each{i->
 				def bam_i = obj.bams[i];
-				if(!(bam_i instanceof Map)) throw new IllegalArgumentException("'${bam_i}' is not an instance of Map in ${obj} ");
-				if(isBlank(bam_i.bam)) throw new IllegalArgumentException("property 'bam' is missing in ${bam_i} ");
+				if(!(bam_i instanceof Map)) exit(-1,"'${bam_i}' is not an instance of Map in ${obj} ");
+				if(isBlank(bam_i.bam)) exit(-1,"property 'bam' is missing in ${bam_i} ");
 				if(isBlank(bam_i.bai)) {
 					bam_i.bai = "${bam_i.bam}${bam_i.bam.endsWith(".cram")?".crai":".bai"}";
 					}

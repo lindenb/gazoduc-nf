@@ -51,7 +51,7 @@ workflow {
 	
 	def gtf = [hash_ref,file(params.gtf),file(params.gtf+".tbi")]
 	def bed  = [ hash_ref, file(params.bed)]
-	if(!hash_ref.ucsc_name.equals("hg38")) throw new IllegalArgumentException("WANT hg38");
+	if(!hash_ref.ucsc_name.equals("hg38")) exit(-1,"WANT hg38");
 	
 
 	
@@ -140,7 +140,7 @@ workflow {
 
 	
 
-	ch1.need_merge.map{throw new IllegalStateException("TODO need to merge");}
+	ch1.need_merge.subscribe{exit(-1,"TODO need to merge");}
 	
 	all_bams = ch1.other
 		.map{t->[t[0],t[1][0],t[1][1]]}

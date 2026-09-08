@@ -105,7 +105,7 @@ workflow {
 			.map{assertKeyExistsAndNotEmpty(it,"sample")}
 			.map{
 				if(it.start!=null && it.end!=null) return it;
-				if(it.position==null) throw new IllegalArgumentException("missing 'position' in ${meta}");
+				if(it.position==null) exit(-1,"missing 'position' in ${meta}");
 				def pos = (it.position as int)
 				return it.plus([start:pos,end:pos]);
 				}

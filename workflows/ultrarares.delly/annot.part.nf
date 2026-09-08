@@ -33,15 +33,15 @@ include { JVARKIT_SVLEN                            } from '../../modules/jvarkit
 workflow ANNOTATION {
 take:
     metadata
-    fasta
+    _fasta
     fai
-    dict
+    _dict
     gnomad_sv
     gtf
     jvarkit_filter
     vcf_ch
 main:
-    versions = Channel.empty()
+    versions = channel.empty()
 
 
 
