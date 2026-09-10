@@ -197,7 +197,8 @@ def removeCommonSuffixes(def s) {
 		".bam",".cram",".bai",".csi",".crai",
 		".gtf",".gff",".gff3",
 		".fq",".fastq",".ora",
-		".bw",".bigwig",".bigbed"
+		".bw",".bigwig",".bigbed",
+		".broadpeak",".narrowpeak"
 		]
         return  _stripSuffixes(s, suffixes);
 	}
