@@ -125,6 +125,8 @@ longLabel ${f.name} ${meta.merge_type}
 type bigBed
 autoScale on
 visibility squish
+descriptionUrl index.html
+
 
 """})
     
@@ -217,7 +219,7 @@ track ${"${meta.sample}.${meta.merge_type}".md5()}
 superTrack on show
 shortLabel  ${meta.sample} ${meta.merge_type}
 longLabel ${meta.sample} ${meta.merge_type}
-html index.html
+descriptionUrl index.html
 
 
 """
@@ -233,6 +235,7 @@ track_ch = track_ch.mix(
         bigDataUrl ${f.name}
         shortLabel ${f.name}
 	longLabel ${f.name} ${meta.sample} ${meta.merge_type}
+	descriptionUrl index.html
         type bigWig
         autoScale on
         visibility full
@@ -250,6 +253,7 @@ track_ch = track_ch.mix(
         bigDataUrl ${f.name}
         shortLabel ${f.name}
 	longLabel ${f.name} ${meta.sample} ${meta.merge_type}
+	descriptionUrl index.html
         type bigNarrowPeak
         autoScale on
         visibility full
@@ -266,10 +270,13 @@ track_ch = track_ch.mix(
 
 process ZIP_IT {
 label "process_single"
+tag "${meta1.id}"
 input:
     tuple val(meta1),path(_fai)
     val(trackDb)
     path(files)
+output:
+    tuple val(meta1),path("*.zip"),emit:zip
 script:
     def title=task.ext.title?:"${params.title}"
 """

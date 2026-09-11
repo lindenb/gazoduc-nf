@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include { jvarkitJar  } from '../../../modules/utils/functions.nf'
+include { jvarkitJar    } from '../../../modules/utils/functions.nf'
 
 process JVARKIT_VCF_SET_DICTIONARY {
 	label "process_single"
@@ -40,16 +40,43 @@ process JVARKIT_VCF_SET_DICTIONARY {
 		def args1 = task.ext.args1?:""
 		def args2 = task.ext.args2?:"-n SKIP"
 		def args3 = task.ext.args3?:""
+		def args4 = task.ext.args2?:"--convert SKIP"
+
 		def prefix  = task.ext.prefix?:vcf.baseName+".setdict"
-		def sort = (task.ext.sort?:false).toBoolean()
+		def sort = (task.ext.sort==null || task.ext.sort==false?false:true)
 		def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
 		def jvarkit = "java ${jvm} -jar ${jvarkitJar()}"
+		// use jvarkit bedrenamecontig instead of vcfsetdict to prevent this error : https://github.com/dellytools/delly/issues/430
+		def plain = (task.ext.plain!=null && (task.ext.plain as boolean))
 	"""
 	hostname 1>&2
 
 	mkdir -p TMP
 
+	if ${plain}
+	then
+
+		# convert header, insert dict
+		bcftools view  --header-only ${args1} "${vcf}" |\\
+			${jvarkit}  vcfsetdict \\
+				${args2} \\
+				--reference '${dict_source}' |\\
+			gzip > TMP/jeter.vcf.gz
 		
+		# process body
+		bcftools view  --no-header ${args1} "${vcf}" |\\
+			${jvarkit}  bedrenamechr ${args4} -R '${dict_source}' --column 1 |\\
+			gzip >> TMP/jeter.vcf.gz
+
+
+		${sort?"bcftools sort -T TMP/sort -O u --max-mem \"${task.memory.giga}G\"  TMP/jeter.vcf.gz  ":"cat  TMP/jeter.vcf.gz "} |\\
+		bcftools view ${args3} \\
+					-O z \\
+					-o TMP/${prefix}.vcf.gz
+					
+
+	else
+
 		bcftools view  ${args1} "${vcf}" |\\
 		${jvarkit}  vcfsetdict \\
 				${args2} \\
@@ -58,6 +85,7 @@ process JVARKIT_VCF_SET_DICTIONARY {
 				bcftools view ${args3} \\
 					-O z \\
 					-o TMP/${prefix}.vcf.gz
+	fi
 
 	bcftools index \\
 		-f -t \\
