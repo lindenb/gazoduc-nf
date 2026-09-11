@@ -121,6 +121,21 @@ workflow {
 		PLOT_PCA(DBA_COUNT.out.rdata)
 		versions = versions.mix(PLOT_PCA.out.versions)
 
+
+		DBA_NORM(DBA_COUNT.out.rdata)
+		versions = versions.mix(DBA_NORM.out.versions)
+
+
+		DBA_CONTRAST(DBA_NORM.out.rdata)
+		versions = versions.mix(DBA_CONTRAST.out.versions)
+
+
+		DBA_ANALYZE(DBA_CONTRAST.out.rdata)
+		versions = versions.mix(DBA_CONTRAST.out.versions)
+
+		DBA_REPORT(DBA_ANALYZE.out.rdata)
+		versions = versions.mix(DBA_REPORT.out.versions)
+
 		if("A"=="B") {
 				/*
 		
@@ -133,7 +148,7 @@ workflow {
 		pca_ch = 
 
 
-		norm_ch = DBA_NORM(dba_count_ch.output)
+		norm_ch = 
 		contrast_ch = DBA_CONTRAST(norm_ch.output)
 		analyze_ch = DBA_ANALYZE(contrast_ch.output)
 		report_ch = DBA_REPORT(analyze_ch.output)
@@ -295,7 +310,7 @@ cat << '__EOF__' > TMP/jeter.R
 library(DiffBind)
 
 DBA <- dba.load(file='dba', dir='.', pre='', ext='RData')
-png("${prefix}.png",width= 840, height = 840)
+png("${prefix}_mqc.png",width= 840, height = 840)
 plot(DBA,
 	main="${title}",
 	cexRow = 1.4,
@@ -378,7 +393,7 @@ mkdir -p TMP
 cat << '__EOF__' > TMP/jeter.R
 library(DiffBind)
 DBA <- dba.load(file='dba', dir='.', pre='', ext='RData')
-png("${prefix}.png", width= 840, height = 840)
+png("${prefix}_mqc.png", width= 840, height = 840)
 dba.plotPCA(DBA,
 	attributes=DBA_CONDITION,
 	title="Condition"
@@ -386,7 +401,7 @@ dba.plotPCA(DBA,
 dev.off()
 __EOF__
 
-R --vanilla < TMP/jeter.R
+R --vanilla < TMP/jeter.R 1>&2
 
 cat << EOF > versions.yml
 ${task.process}:
@@ -400,53 +415,60 @@ The next step is to tell DiffBind how the data are to be normalized.
 
 */
 process DBA_NORM {
-tag "${dba.name}"
+tag "${meta.id}"
+label "process_single"
+conda "${moduleDir}/../../conda/diffbind.yml"
 afterScript "rm -rf TMP"
 input:
-        path(dba)
+       tuple val(meta),path("dba.RData")
 output:
-        path("dba_norm_DBA.RData"),emit:output
+       tuple val(meta),path("*.RData"),emit:rdata
+       path("versions.yml"),emit:versions
 script:
 """
 mkdir -p TMP
 
-cp -v  "${dba}" TMP/dba_DBA.RData
 
 cat << '__EOF__' > TMP/jeter.R
 library(DiffBind)
-DBA <- dba.load(file='DBA', dir='TMP', pre='dba_', ext='RData')
+DBA <- dba.load(file='dba', dir='.', pre='', ext='RData')
 DBA <- dba.normalize(DBA)
 dba.save(DBA, file='DBA', dir='.', pre='dba_norm_', ext='RData')
 __EOF__
 
-R --vanilla < TMP/jeter.R
+R --vanilla < TMP/jeter.R 1>&2
+
+cat << EOF > versions.yml
+${task.process}:
+	R: \$(R --version | head -n1)
+EOF
 """
 }
 
 
 /**  Sets up contrasts for differential binding affinity analysis  */
 process DBA_CONTRAST {
-tag "${dba.name}"
+tag "${meta.id}"
+label "process_single"
+conda "${moduleDir}/../../conda/diffbind.yml"
 afterScript "rm -rf TMP"
 input:
-        path(dba)
+       tuple val(meta),path("dba.RData")
 output:
-      	path("dba_contrast_DBA.RData"),emit:output
-	path("show.tsv"),optional:true,emit:show
+      	tuple val(meta),path("dba_contrast_DBA.RData"),emit:rdata
+	tuple val(meta),path("show.tsv"),optional:true,emit:show
+	path("versions.yml"),emit:versions
 script:
 	/**  By default, dba.contrast won't create contrasts with less than 3 members in each group.  The easiest solution is to set minMembers=2 when calling dba.contrast */
-	def minMembers=2
+	def minMembers= task.ext.minMembers?:2
+	def categories = task.ext.categories?:"DBA_CONDITION"
 """
 mkdir -p TMP
-${LOAD_DIFFBIND()}
-
-cp -v  "${dba}" TMP/dba_DBA.RData
 
 cat << '__EOF__' > TMP/jeter.R
 library(DiffBind)
-DBA <- dba.load(file='DBA', dir='TMP', pre='dba_', ext='RData')
-
-DBA <- dba.contrast(DBA , categories = DBA_CONDITION, minMembers=${minMembers})
+DBA <- dba.load(file='dba', dir='.', pre='', ext='RData')
+DBA <- dba.contrast(DBA , categories = ${categories}, minMembers=${minMembers})
 
 df <- dba.show(DBA, bContrasts = TRUE)
 
@@ -459,71 +481,105 @@ if(!is.null(df)) {
 dba.save(DBA, file='DBA', dir='.', pre='dba_contrast_', ext='RData')
 __EOF__
 
-R --vanilla < TMP/jeter.R
+R --vanilla < TMP/jeter.R 1>&2
+
+cat << EOF > versions.yml
+${task.process}:
+	R: \$(R --version | head -n1)
+EOF
 """
 }
 
 process DBA_ANALYZE {
-tag "${dba.name}"
+tag "${meta.id}"
+label "process_single"
+conda "${moduleDir}/../../conda/diffbind.yml"
 afterScript "rm -rf TMP"
 input:
-	path(dba)
+	tuple val(meta),path("dba.RData")
 output:
-        path("dba_analyze_DBA.RData"),emit:output
-	path("${params.prefix}ma.png"),emit:ma
-	path("${params.prefix}boxplot.png"),emit:boxplot
+        tuple val(meta),path("*.RData"),emit:rdata
+	tuple val(meta),path("ma_mpqc.png"),optional:true,emit:ma
+	tuple val(meta),path("box_mqc.png"),optional:true,emit:boxplot
+	tuple val(meta),path("venn_mqc.png"),optional:true,emit:venn
+	path("versions.yml"),emit:versions
 script:
 """
 mkdir -p TMP
-${LOAD_DIFFBIND()}
-
-cp -v  "${dba}" TMP/dba_DBA.RData
 
 cat << '__EOF__' > TMP/jeter.R
 library(DiffBind)
-DBA <- dba.load(file='DBA', dir='TMP', pre='dba_', ext='RData')
+DBA <- dba.load(file='dba', dir='.', pre='', ext='RData')
+
 DBA <- dba.analyze(DBA , method=c(DBA_DESEQ2))
 
-#dba.plotVenn(DBA,contrast=1,method=DBA_DESEQ2)
-#dba.plotMA(DBA, method=DBA_DESEQ2)
 
-png("${params.prefix}ma.png")
-dba.plotMA(DBA, bXY=TRUE)
-dev.off()
+DBA
 
-png("${params.prefix}boxplot.png")
-dba.plotBox(DBA)
-dev.off()
+printErr <- function(e) {
+	cat("An error occured", conditionMessage(e), "\\n")
+	NA
+	}
+
+printWarn <- function(e) {
+	cat("An error occured", conditionMessage(e), "\\n")
+	NA
+	}
+
+tryCatch({
+	png("venn_mqc.png")
+	dba.plotVenn(DBA,contrast=1,method=DBA_DESEQ2)
+	dev.off()
+	},error = printErr, warning = printWarn)
+
+
+tryCatch({
+	png("ma_mqc.png")
+	dba.plotMA(DBA,contrast=1,method=DBA_DESEQ2)
+	dev.off()
+	},error = printErr, warning = printWarn)
+
+tryCatch({
+	png("box_mqc.png")
+	dba.plotBox(DBA,contrast=1,method=DBA_DESEQ2)
+	dev.off()
+	},error = printErr, warning = printWarn)
+
 
 
 dba.save(DBA, file='DBA', dir='.', pre='dba_analyze_', ext='RData')
 __EOF__
 
-R --vanilla < TMP/jeter.R
+R --vanilla < TMP/jeter.R  &>  diffbind.log
+
+cat << EOF > versions.yml
+${task.process}:
+	R: \$(R --version | head -n1)
+EOF
 """
 }
 
 process DBA_REPORT {
-tag "${dba.name}"
+tag "${meta.id}"
+label "process_single"
+conda "${moduleDir}/../../conda/diffbind.yml"
 afterScript "rm -rf TMP"
 
 input:
-	path(dba)
+	tuple val(meta),path("dba.RData")	
 output:
-	path("*{bed.gz,bed.gz.tbi}"),emit:output
-	path("filtered.tsv"),emit:filtered
+	tuple val(meta),path("raw.bed.gz"),path("raw.bed.gz.tbi"),emit:raw
+	tuple val(meta),path("filtered.bed.gz"),path("filtered.bed.gz.tbi"),emit:filtered
+	path("versions.yml"),emit:versions
 script:
-	def FDR  = 0.1
-	def fold = 1
+	def fdr  = task.ext.fdr?:0.1
+	def fold = task.ext.fold?:1
 """
 mkdir -p TMP
-${LOAD_DIFFBIND()}
-
-cp -v  "${dba}" TMP/dba_DBA.RData
 
 cat << '__EOF__' > TMP/jeter.R
 library(DiffBind)
-DBA <- dba.load(file='DBA', dir='TMP', pre='dba_', ext='RData')
+DBA <- dba.load(file='dba', dir='.', pre='', ext='RData')
 DBA.report <- dba.report(DBA , th = 1, bCalled=TRUE, method=DBA_DESEQ2)
 DBA.report <- sort(DBA.report)
 
@@ -550,33 +606,33 @@ head(DBA.report)
   ###Selecting based on asb(fold change) > 1 and FDR < 1%
   df_select <- df[which(abs(df\$fold) >= ${fold}),]
   
-  df_select <- df_select[which(df_select\$FDR <= ${FDR}),]
+  df_select <- df_select[which(df_select\$FDR <= ${fdr}),]
   
   write.table(df_select,file= "TMP/jeter2.bed", quote=F, row.names=F, col.names=T, sep="\t")
 
 
 __EOF__
 
-R --vanilla < TMP/jeter.R
+R --vanilla < TMP/jeter.R 1>&2
 
-#module load htslib
 sed 's/^chrom/#chrom/' TMP/jeter1.bed |\\
-	LC_ALL=C sort -t '\t' -T TMP -k1,1 -k2,2n |\\
-	bgzip > "TMP/jeter1.bed.gz"
-tabix --comment '#' -f -p bed TMP/jeter1.bed.gz
+	LC_ALL=C sort -t '\t' -T TMP -k1,1 -k2,2n -S ${task.memory.kilo} |\\
+	bgzip > "raw.bed.gz"
 
-mv TMP/jeter1.bed.gz "${params.prefix}raw.bed.gz"
-mv TMP/jeter1.bed.gz.tbi "${params.prefix}raw.bed.gz.tbi"
-
-cp TMP/jeter2.bed filtered.tsv
+tabix -f -p bed raw.bed.gz
 
 sed 's/^chrom/#chrom/' TMP/jeter2.bed |\\
-	LC_ALL=C sort -t '\t' -T TMP -k1,1 -k2,2n  |\\
-	bgzip > "TMP/jeter2.bed.gz"
-tabix --comment '#' -f -p bed TMP/jeter2.bed.gz
+	LC_ALL=C sort -t '\t' -T TMP -k1,1 -k2,2n -S ${task.memory.kilo} |\\
+	bgzip > "filtered.bed.gz"
 
-mv TMP/jeter2.bed.gz "${params.prefix}filtered.fdr_${FDR}_fold_${fold}.bed.gz"
-mv TMP/jeter2.bed.gz.tbi "${params.prefix}filtered.fdr_${FDR}_fold_${fold}.bed.gz.tbi"
+tabix -f -p bed filtered.bed.gz
+
+
+cat << EOF > versions.yml
+${task.process}:
+        R: \$(R --version | head -n1)
+EOF
+
 """
 }
 
