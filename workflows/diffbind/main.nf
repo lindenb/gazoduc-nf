@@ -1,66 +1,136 @@
+/*
 
-include {runOnComplete;moduleLoad} from '../../modules/utils/functions.nf'
+Copyright (c) 2026 Pierre Lindenbaum
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+The MIT License (MIT)
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+*/
+include {runOnComplete               } from '../../modules/utils/functions.nf'
+include { assertKeyExistsAndNotEmpty }  from '../../modules/utils/functions.nf'
+include { parseBoolean               }  from '../../modules/utils/functions.nf'
+include { isBlank                    }  from '../../modules/utils/functions.nf'
+include { removeCommonSuffixes       }  from '../../modules/utils/functions.nf'
+
+def LOAD_DIFFBIND() {
+	return """
 
 
-def LOAD_DIFFBIND = """
-
-set +u
-export SSH_TTY=zobi
-source \${HOME}/${params.mamba_tool.equals("micromamba")?".bash_profile":".bashrc"}
-${params.mamba_tool} activate DIFFBIND
-set -u
-
-"""
+	"""
+	}
 
 
 workflow {
+		versions = channel.empty()
 
-		rows1_ch = channel.fromPath(samplesheet).
-			splitCsv(header:true, sep:'\t').
-			map{T->(!T.containsKey("sample") && T.containsKey("sampleId") ?T.plus("sample":T.sampleId):T)}.
-			map{T->(!T.containsKey("bam") && T.containsKey("bamReads") ?T.plus("bam":T.bamReads):T)}
+		if(params.samplesheet==null) {
+			exit(-1,"undefined samplesheet")
+			}
 
-
-		if(params.downsample.toBoolean()) {
-
-			rows1_ch.map{T->(!T.containsKey("sample") && T.containsKey("SampleId") ?T.plus("sample":T.SampleId):T)}
-
-			idxstats_ch = SAMTOOLS_IDXSTATS(rows1_ch).output.
-				splitText().
-                                map{T->T[0].plus("countReads":(T[1] as long))}
-
-			//mergeidx_ch = MERGE_IDXSTATS(idxstats_ch.collect())
-
-			min_count_reads = idxstats_ch.map{it.countReads}.min()
-
-			rows4_ch = idxstats_ch.combine(min_count_reads).
-				map{T->T[0].plus("minCountReads":T[1])}
+		rows1_ch = channel.fromPath("${params.samplesheet}")
+			.splitCsv(header:true, sep:'\t')
+			.map{T->assertKeyExistsAndNotEmpty(T,"bam")}
+			.map{T->assertKeyExistsAndNotEmpty(T,"peaks")}
+			.map{T->assertKeyExistsAndNotEmpty(T,"condition")}
+			.map{T->assertKeyExistsAndNotEmpty(T,"replicate")}
+			.map{T->
+				if(isBlank(T.id)) {
+					return T.plus(id:T.bam.md5())
+					}
+				return T;
+				}
+			.map{T->
+				if(isBlank(T.bai)) {
+					return T.plus(bai:"${T.bam}.bai")
+					}
+				return T;
+				}
+			.map{T->
+				if(isBlank(T.sample)) {
+					return T.plus(sample:"${removeCommonSuffixes(file("${T.bam}").name)}")
+					}
+				return T;
+				}
 		
-			downsample_bam_ch = DOWNSAMPLE_BAM(rows4_ch).output.
-					map{T->T[0].plus("bam":T[1])}
+		if(parseBoolean(params.downsample)) {
+			bams_ch = rows1_ch.map{T->[T,file("${T.bam}"),file("${T.bai}")]}
+
+			SAMTOOLS_IDXSTATS(bams_ch)
+			
+			
+			idxstats_ch = SAMTOOLS_IDXSTATS.out.count
+				.splitText()
+                .map{meta,row->[meta,(row as long)]}
+
+			min_count_reads = idxstats_ch.map{_meta,c->c}.min()
+
+			bams_ch = bams_ch
+				.join(idxstats_ch)
+				.map{meta,bam,bai,count_r->[meta.plus("countReads":count_r),bam,bai]}
+				.combine(min_count_reads)
+				.map{meta1,bam,bai,min_c->[meta1.plus("minCountReads":min_c),bam,bai]}
+		
+			DOWNSAMPLE_BAM(bams_ch)
+
+			downsample_bam_ch = 
+					DOWNSAMPLE_BAM.out.bam
+						.combine(rows1_ch)
+						.filter{meta1,_bam,_bai,meta2->meta1.id == meta2.id}
+						.filter{_meta1,fbam,fbai,meta2->meta2.plus([bam:"${fbam}",bai:"${fbai}"])}
 			}
 		else
 			{
 			downsample_bam_ch = rows1_ch
 			}
 
-
-		dba1 = DBA_LOAD( downsample_bam_ch.collect() )
 		
+
 		
-		dba_count_ch = DBA_COUNT(dba1.output)
+		DBA_LOAD(
+				downsample_bam_ch
+					.collect()
+					.map{t->[[id:"dba"],t.sort{A,B->A.id <=> B.id}]}
+				)
+		versions = versions.mix(DBA_LOAD.out.versions)
+		
+		DBA_COUNT(DBA_LOAD.out.rdata)
+		versions = versions.mix(DBA_COUNT.out.versions)
 
-
-		plot_dba_ch = PLOT_DBA(
-			dba1.output.map{[it,"OccupancyAnalysis"]}.
-			mix(dba_count_ch.output.map{[it,"ClusteringAffinity"]})
+		PLOT_DBA(
+			DBA_LOAD.out.rdata.map{meta,f->[meta.plus(id:"OccupancyAnalysis"),f]}
+				.mix(DBA_COUNT.out.rdata.map{meta,f->[meta.plus(id:"ClusteringAffinity"),f]})
 			)
+		versions = versions.mix(PLOT_DBA.out.versions)
+
+		PLOT_PCA(DBA_COUNT.out.rdata)
+		versions = versions.mix(PLOT_PCA.out.versions)
+
+		if("A"=="B") {
+				/*
+		
+
+
+		
 
 
 	
-		pca_ch = PLOT_PCA(
-			dba_count_ch.output
-			)
+		pca_ch = 
 
 
 		norm_ch = DBA_NORM(dba_count_ch.output)
@@ -72,8 +142,8 @@ workflow {
 		
 
 		plot_peaks_ch  = PLOT_PEAKS(
-			rows1_ch.filter{it.containsKey("bigWig")}.
-				map{T->[(T.SampleID+" "+(T.ncbiSrs?:"")+" "+(T.ncbiSrx?:"")).trim().replace(' ','_'), T.Condition, T.bigWig].join("\t")}.collect(),
+			rows1_ch.filter{t->t.containsKey("bigWig")}
+				.map{T->[(T.SampleID+" "+(T.ncbiSrs?:"")+" "+(T.ncbiSrx?:"")).trim().replace(' ','_'), T.Condition, T.bigWig].join("\t")}.collect(),
 			report_ch.filtered.splitCsv(header:true,sep:'\t')
 			)
 
@@ -93,73 +163,67 @@ workflow {
 			pdf_ch.output
 			)
 
-	runOnComplete(workflow);
+		
+		*/
+		}
+	runOnComplete(workflow)
 	}
 
 process SAMTOOLS_IDXSTATS {
-tag "${row.sample}"
+tag "${meta.id}"
+label "process_single"
+
 input:
-	val(row)
+	tuple val(meta),path(bam),path(bai)
 output:
-	tuple val(row),path("count.txt"),emit:output
+	tuple val(meta),path("*.count.txt"),emit:count
 script:
+	def prefix=task.ext.prefix?:"${meta.id}"
 """
 hostname 1>&2
-${moduleLoad("samtools")}
 set -o pipefail
 
-samtools idxstats "${row.bam}" | awk -F '\t' 'BEGIN {N=0;} (\$1 ~ /^(chr)?[0-9]+/) {N+=int(\$3);} END {printf("%d",N);}' > count.txt
-"""
-}
-
-process MERGE_IDXSTATS {
-executor "local"
-tag "N=${L.size()}"
-input:
-	val(L)
-output:
-	path("output.tsv"),emit:output
-script:
-"""
-cat << EOF > output.tsv
-${L.collect{T->[T.sample,T.bam,T.countReads].join("\t")}.join("\n")}
-EOF
+samtools idxstats --threads ${task.cpus} "${bam}" |\\
+	awk -F '\t' 'BEGIN {N=0;} (\$1 ~ /^(chr)?[0-9]+/) {N+=int(\$3);} END {printf("%d",N);}' > ${prefix}.count.txt
 """
 }
 
 process DOWNSAMPLE_BAM {
-tag "${row.sample}"
-cpus 4
+label "process_single"
+tag "${meta.id}"
+
 input:
-	val(row)
+	tuple val(meta),path(bam),path(bai)
 output:
-	tuple val(row),path("${row.sample}.bam"),path("${row.sample}.bam"),emit:output
+	tuple val(meta),path("*.bam"),path("*.bai"),emit:bam
 script:
-	def factor = row.countReads> row.minCountReads ? " -s "+(row.minCountReads/(double)row.countReads) : ""
+	def factor = meta.countReads> meta.minCountReads ? " -s "+(meta.minCountReads/( meta.countReads as double) ) : ""
+	def prefix= task.ext.prefix?:"${meta.id}"
 """
 hostname 1>&2
-${moduleLoad("samtools")}
 set -o pipefail
 
-samtools view ${factor} --threads ${task.cpus} --write-index  -O BAM -o "${row.sample}.bam##idx##${row.sample}.bam.bai" "${row.bam}"
+samtools view ${factor} --threads ${task.cpus} --write-index  -O BAM -o "${prefix}.bam##idx##${prefix}.bam.bai" "${bam}"
 """
 }
 
 
 
 process DBA_LOAD {
-tag "N=${L.size()}"
+label "process_single"
+tag "N=${rows.size()}"
 afterScript "rm -rf TMP"
+conda "${moduleDir}/../../conda/diffbind.yml"
 input:
-	val(L)
+	tuple val(meta),val(rows)
 output:
-	path("dba_DBA.RData"),emit:output
-	path("${params.prefix}samplesheet.tsv"),emit:samplesheet
+	tuple val(meta),path("dba_DBA.RData"),emit:rdata
+	tuple val(meta),path("*.tsv"),emit:samplesheet
+	path("versions.yml"),emit:versions
 script:
+	def prefix=task.ext.prefix?:"${meta.id}"
 """
 mkdir -p TMP
-
-${LOAD_DIFFBIND}
 
 
 cat << EOF | paste -s -d '\t' > TMP/samplesheet.tsv
@@ -175,17 +239,17 @@ Replicate
 EOF
 
 
-cat << __EOF__ >> TMP/samplesheet.tsv
-${L.collect{[
-	it.sample,
-	it.Peaks,
-	(it.PeakCaller?:"narrow"),
-	it.bam,
-	(it.Tissue?:"NA"),
-	(it.Condition?:"NA"),
-	(it.QC?:"NA"),
-	(it.Factor?:"NA"),
-	(it.Replicate?:"1")
+cat << __EOF__ | sort -T TMP -t '\t' -k1,1 >> TMP/samplesheet.tsv
+${rows.collect{t->[
+	t.sample,
+	t.peaks,
+	(t.PeakCaller?:"narrow"),
+	t.bam,
+	(t.Tissue?:"NA"),
+	t.condition,
+	(t.QC?:"NA"),
+	(t.Factor?:"NA"),
+	(t.replicate)
 	].join("\t")}.join("\n")}
 __EOF__
 
@@ -201,31 +265,39 @@ __EOF__
 
 R --vanilla < TMP/jeter.R
 
-mv TMP/samplesheet.tsv ./${params.prefix}samplesheet.tsv
+mv TMP/samplesheet.tsv ./${prefix}samplesheet.tsv
+
+cat << EOF > versions.yml
+${task.process}:
+	R: \$(R --version | head -n1)
+EOF
 """
 }
 
 process PLOT_DBA {
-tag "${dba.name} ${title}"
+label "process_single"
+tag "${meta.id}"
+conda "${moduleDir}/../../conda/diffbind.yml"
 afterScript "rm -rf TMP"
 input:
-	tuple path(dba),val(title)
+	tuple val(meta),path("dba.RData")
 output:
-	path("${params.prefix}${title}.png"),emit:output
+	tuple val(meta),path("*.png"),emit:png
+	path("versions.yml"),emit:versions
 script:
+	def prefix = task.ext.prefix?:"${meta.id}"
+	def title = task.ext.title?:"${meta.id}"
 """
 mkdir -p TMP
-${LOAD_DIFFBIND}
 
-cp -v  "${dba}" TMP/dba_DBA.RData
 
 cat << '__EOF__' > TMP/jeter.R
 library(DiffBind)
-DBA <- dba.load(file='DBA', dir='TMP', pre='dba_', ext='RData')
-png("${params.prefix}${title}.png",width= 840, height = 840)
+
+DBA <- dba.load(file='dba', dir='.', pre='', ext='RData')
+png("${prefix}.png",width= 840, height = 840)
 plot(DBA,
 	main="${title}",
-	sub="${dba.name}",
 	cexRow = 1.4,
 	cexCol = 1.4
 	)
@@ -233,6 +305,11 @@ dev.off()
 __EOF__
 
 R --vanilla < TMP/jeter.R
+
+cat << EOF > versions.yml
+${task.process}:
+	R: \$(R --version | head -n1)
+EOF
 """
 }
 
@@ -244,51 +321,64 @@ sample (occupancy scores).
 
 */
 process DBA_COUNT {
-memory "50G"
+tag "${meta.id}"
+label "process_single"
+conda "${moduleDir}/../../conda/diffbind.yml"
+afterScript "rm -rf TMP"
 input:
-	path(dba)
+	tuple val(meta),path("dba.RData")
 output:
-	path("dba_count_DBA.RData"),emit:output
+	tuple val(meta),path("*.RData"),emit:rdata
+	path("versions.yml"),emit:versions
 script:
+	def parallel =  task.ext.parallel
+	// https://support.bioconductor.org/p/9147145/
+
 """
 mkdir -p TMP
 
-${LOAD_DIFFBIND}
-
-cp -v  "${dba}" TMP/dba_DBA.RData
-
 cat << '__EOF__' > TMP/jeter.R
 library(DiffBind)
-DBA <- dba.load(file='DBA', dir='TMP', pre='dba_', ext='RData')
-DBA <- dba.count(DBA , bParallel=FALSE)
+DBA <- dba.load(file='dba', dir='.', pre='', ext='RData')
+#  logical indicating if counting and analysis operations should be run in parallel using multicore by default.
+DBA\$config\$RunParallel <- ${parallel?"TRUE":"FALSE"}
+#  number of cores to use when performing multi-core parallel processing.
+DBA\$config\$cores <- ${task.cpus}
+DBA <- dba.count(DBA , bParallel=${parallel?"TRUE":"FALSE"})
 dba.save(DBA, file='DBA', dir='.', pre='dba_count_', ext='RData')
 __EOF__
 
 R --vanilla < TMP/jeter.R
+
+cat << EOF > versions.yml
+${task.process}:
+	R: \$(R --version | head -n1)
+EOF
 """
 }
 
 
 
 process PLOT_PCA {
-tag "${dba.name}"
+tag "${meta.id}"
+label "process_single"
+conda "${moduleDir}/../../conda/diffbind.yml"
 afterScript "rm -rf TMP"
 input:
-	path(dba)
+	tuple val(meta),path("dba.RData")
 output:
-	path("${params.prefix}PCA_CONDITION.png"),emit:output
+	tuple val(meta),path("*.png"),emit:png
+	path("versions.yml"),emit:versions
 script:
+	def prefix = task.ext.prefix?:"PCA_CONDITION"
 """
 mkdir -p TMP
 
-${LOAD_DIFFBIND}
-
-cp -v  "${dba}" TMP/dba_DBA.RData
 
 cat << '__EOF__' > TMP/jeter.R
 library(DiffBind)
-DBA <- dba.load(file='DBA', dir='TMP', pre='dba_', ext='RData')
-png("${params.prefix}PCA_CONDITION.png", width= 840, height = 840)
+DBA <- dba.load(file='dba', dir='.', pre='', ext='RData')
+png("${prefix}.png", width= 840, height = 840)
 dba.plotPCA(DBA,
 	attributes=DBA_CONDITION,
 	title="Condition"
@@ -297,6 +387,11 @@ dev.off()
 __EOF__
 
 R --vanilla < TMP/jeter.R
+
+cat << EOF > versions.yml
+${task.process}:
+	R: \$(R --version | head -n1)
+EOF
 """
 }
 
@@ -314,7 +409,6 @@ output:
 script:
 """
 mkdir -p TMP
-${LOAD_DIFFBIND}
 
 cp -v  "${dba}" TMP/dba_DBA.RData
 
@@ -344,7 +438,7 @@ script:
 	def minMembers=2
 """
 mkdir -p TMP
-${LOAD_DIFFBIND}
+${LOAD_DIFFBIND()}
 
 cp -v  "${dba}" TMP/dba_DBA.RData
 
@@ -378,9 +472,10 @@ output:
         path("dba_analyze_DBA.RData"),emit:output
 	path("${params.prefix}ma.png"),emit:ma
 	path("${params.prefix}boxplot.png"),emit:boxplot
+script:
 """
 mkdir -p TMP
-${LOAD_DIFFBIND}
+${LOAD_DIFFBIND()}
 
 cp -v  "${dba}" TMP/dba_DBA.RData
 
@@ -422,7 +517,7 @@ script:
 	def fold = 1
 """
 mkdir -p TMP
-${LOAD_DIFFBIND}
+${LOAD_DIFFBIND()}
 
 cp -v  "${dba}" TMP/dba_DBA.RData
 
@@ -464,7 +559,7 @@ __EOF__
 
 R --vanilla < TMP/jeter.R
 
-module load htslib
+#module load htslib
 sed 's/^chrom/#chrom/' TMP/jeter1.bed |\\
 	LC_ALL=C sort -t '\t' -T TMP -k1,1 -k2,2n |\\
 	bgzip > "TMP/jeter1.bed.gz"
@@ -504,7 +599,6 @@ script:
 	def xEnd = java.lang.Math.max(1,chromEnd+len) 
 """
 hostname 1>&2
-${moduleLoad("ucsc")}
 set -o pipefail
 
 mkdir -p TMP
@@ -522,7 +616,7 @@ do
 	i=\$((i+1))
 done
 
-${LOAD_DIFFBIND}
+${LOAD_DIFFBIND()}
 
 cat "${moduleDir}/plot.coverage.R" |\\
 	sed 's%__SAMPLESHEET__%TMP/sn_bigwig.tsv%' |\\

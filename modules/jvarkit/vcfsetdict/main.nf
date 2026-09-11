@@ -40,7 +40,7 @@ process JVARKIT_VCF_SET_DICTIONARY {
 		def args1 = task.ext.args1?:""
 		def args2 = task.ext.args2?:"-n SKIP"
 		def args3 = task.ext.args3?:""
-		def args4 = task.ext.args2?:"--convert SKIP"
+		def args4 = task.ext.args4?:"--convert SKIP"
 
 		def prefix  = task.ext.prefix?:vcf.baseName+".setdict"
 		def sort = (task.ext.sort==null || task.ext.sort==false?false:true)
@@ -57,15 +57,15 @@ process JVARKIT_VCF_SET_DICTIONARY {
 	then
 
 		# convert header, insert dict
-		bcftools view  --header-only ${args1} "${vcf}" |\\
-			${jvarkit}  vcfsetdict \\
+		bcftools view --header-only ${args1} "${vcf}" |\\
+			${jvarkit} vcfsetdict \\
 				${args2} \\
 				--reference '${dict_source}' |\\
 			gzip > TMP/jeter.vcf.gz
 		
 		# process body
-		bcftools view  --no-header ${args1} "${vcf}" |\\
-			${jvarkit}  bedrenamechr ${args4} -R '${dict_source}' --column 1 |\\
+		bcftools view --no-header ${args1} "${vcf}" |\\
+			${jvarkit} bedrenamechr ${args4} -R '${dict_source}' --column 1 |\\
 			gzip >> TMP/jeter.vcf.gz
 
 
@@ -77,8 +77,8 @@ process JVARKIT_VCF_SET_DICTIONARY {
 
 	else
 
-		bcftools view  ${args1} "${vcf}" |\\
-		${jvarkit}  vcfsetdict \\
+		bcftools view ${args1} "${vcf}" |\\
+		${jvarkit} vcfsetdict \\
 				${args2} \\
 				--reference '${dict_source}' |\\
 				${sort?"bcftools sort -T TMP/sort -O u --max-mem \"${task.memory.giga}G\"  |":""} \\
