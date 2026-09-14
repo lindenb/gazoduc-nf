@@ -4,7 +4,7 @@ T2 <-read.table("__SAMPLESHEET__",
 	sep="\t",
 	stringsAsFactors =FALSE,
 	colClasses=c("character","character","character"),
-	col.names=c("sample","condition","wig")
+	col.names=c("sample","condition","bam","bai")
 	)
 
 
@@ -37,9 +37,10 @@ head(T1)
 
 plot(x=T1$pos,
 	 y=T1$cov,
-         main="Wig __CHROM__:__START__-__END__ extended to __CHROM__:__XSTART__-__XEND__",
+		 main = "__TITLE__  __CHROM__:__START__-__END__",
+         sub="bam __CHROM__:__START__-__END__ extended to __CHROM__:__XSTART__-__XEND__",
          xlab="Position",
-         ylab="Wig Depth",
+         ylab="BAM Depth",
          xlim = c(__XSTART__,__XEND__),
          ylim = c(0,capy),
          col=  pigments[1],

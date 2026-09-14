@@ -1,6 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schema name="diffbind">
-  <description>apply diffbind</description>
+  <description> Compute differentially bound sites from multiple ChIP-seq experiments using affinity (quantitative) data.</description>
+  <todo>
+
+
+<h2>Occupancy analysis</h2>
+<p>Peaksets provide insight into the potential occupancy of the ChIPed protein at specific genomic regions.</p>
+
+<h2>PCA</h2>
+<p>To see how well the samples cluster with one another, we can draw a PCA plot</p>
+
+<h2>Affinity analysis</h2>
+<p> binding affinity matrix containing a read count for each sample at every consensus binding site, whether or not it was identified as a peak in that sample</p>
+
+<h2>MA Plot</h2>
+<p>MA plots are a useful way to visualize the relationship between the overall binding level at
+each site and the magnitude of the change in binding enrichment between conditions, as well
+as the effect of normalization on data.</p>
+
+<h2>Box Plot</h2>
+<p>Boxplots provide a way to view how read distributions differ between classes of binding sites.</p>
+
+</todo>
+
   <params>
     <section>
        <param name="samplesheet" type="path">
@@ -18,9 +40,26 @@
       <param name="downsample" type="boolean">
         <description>downsample bams if the coverage is too high</description>
       </param>
-        <param name="parallel" type="boolean">
-        <description>run dba.count in parallel</description>
+      <param name="parallel" type="boolean">
+          <description>run dba.count in parallel</description>
       </param>
+      <param name="with_condition_pairs" type="boolean">
+          <description>if true, find all pairs of conditions, and run diffbind for each pair</description>
+      </param>
+       <param name="with_all_conditions" type="boolean">
+          <description>process all conditions in the same call of diffbind</description>
+      </param>
+     <param name="with_plot" type="boolean">
+          <description>if true, plot regions with high differences as PDF</description>
+      </param>
+      
+     <param name="fdr" type="boolean">
+          <description>value for FDR (False discovery rate)</description>
+      </param>
+    <param name="fold" type="boolean">
+          <description>value for FOLD</description>
+      </param>
+
     </section>
   </params>
 </schema>

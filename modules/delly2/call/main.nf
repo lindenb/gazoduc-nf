@@ -70,6 +70,8 @@ process CALL_DELLY {
          	tuple val(meta),path("*.bcf"),path("*.bcf.csi"),emit:vcf
 		path("versions.yml"),emit:versions
     script:
+    // delly2 call replaced with delly2 sr in recent version of delly
+    def subcmd = task.ext.subcmd?:"sr"
 		def args1  = task.ext.args1?:""
 		def prefix = task.ext.prefix?:"${meta.id}"
 	"""
@@ -78,7 +80,7 @@ process CALL_DELLY {
 	export TMPDIR=\${PWD}/TMP
 	export PATH=\${PWD}:\${PATH}
 
-	delly sr \\
+	delly ${subcmd} \\
 		${args1} \\
 		--threads ${task.cpus} \\
 		${optional_exclude_bed?"--exclude \"${optional_exclude_bed}\"":""} \\
@@ -100,4 +102,4 @@ EOF
 	"""
 	touch ${prefix}.bcf ${prefix}.bcf.csi versions.yml
 	"""
-    }
+  }

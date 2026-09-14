@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="DIFFBIND">
+<description>call DIFFBIND</description>
+<input>
+	<tuple>
+		<val name="meta1"/>
+		<path name="samplesheet"/>
+	</tuple>
+	<tuple>
+		<val name="meta2"/>
+		<path name="R_code"/>
+	</tuple>
+</input>
+<output>
+</output>
+</process>
