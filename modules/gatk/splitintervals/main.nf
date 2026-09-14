@@ -46,7 +46,7 @@ script:
    verify(!isBlank(args1),"SPLIT_INTERVALS undefined args1")
    def args2 = task.ext.args2?:"--SORT true"
    def jvm = task.ext.jvm?:"-XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
-   def with_bed = (task.ext.with_bed as boolean)
+   def with_bed = "${task.ext.with_bed}".toBoolean()
 """	
 	hostname 1>&2
 	mkdir -p TMP/INTERVALS TMP/BEDS

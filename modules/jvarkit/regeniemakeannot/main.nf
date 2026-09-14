@@ -44,7 +44,7 @@ script:
 	def jvarkit = task.ext.jvarkit?:"java  ${jvm} -jar ${jvarkitJar()}"
     def prefix = task.ext.prefix?:"${meta.id}"
 	def args1 = task.ext.args1?:""
-	def without_mask_score = (task.ext.without_mask_score as boolean)
+	def without_mask_score = "${task.ext.without_mask_score}".toBoolean()
 	def reserve = task.ext.reserve?:20
 """
 set -o pipefail

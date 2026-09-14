@@ -41,7 +41,7 @@ output:
         tuple val(meta), path('*.regions.bed.gz'), path('*.regions.bed.gz.csi'), optional:true, emit: regions_bed
         path  "versions.yml"                            , emit: versions
 script:
-    def per_base =(task.ext.per_base!=null && (task.ext.per_base as boolean)==true)
+    def per_base =(task.ext.per_base!=null && "${task.ext.per_base}".toBoolean())
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix?:"${meta.id}"
 """

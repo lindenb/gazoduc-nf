@@ -53,7 +53,7 @@ script:
     //def arg1 = ""
     def cpus3 = task.cpus>3?"--thread ${(task.cpus/3) as int}":""
     def plink_args  = "--const-fid 1 --allow-extra-chr --allow-no-sex --threads ${task.cpus}"
-    def no_call_to_hom_ref= (task.ext.no_call_to_hom_ref ==null || (task.ext.no_call_to_hom_ref as boolean))
+    def no_call_to_hom_ref= (task.ext.no_call_to_hom_ref ==null || "${task.ext.no_call_to_hom_ref}".toBoolean())
     def prefix = task.ext.prefix?:"${meta.id}.indep"
     def jvm = task.ext.jvm?:"-Djava.io.tmpdir=TMP"
     def maf = task.ext.maf?:0.1

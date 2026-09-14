@@ -40,7 +40,7 @@ script:
 	def cmd2 = task.ext.cmd2?:"cat"
 	def prefix = task.ext.prefix?:"${meta.id}"
 	def suffix = task.ext.suffix?:"txt"
-	def ignore_empty = (task.ext.ignore_empty as boolean)
+	def ignore_empty = "${task.ext.ignore_empty}".toBoolean()
 """
 mkdir -p TMP
 

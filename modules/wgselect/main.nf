@@ -60,10 +60,10 @@ script:
 	def gnomadAF = ((task.ext.gnomadAF?:0.01) as double)
 	def soacn = (task.ext.soacn?: "") // please setup in config like SO:0001629,SO:0001818
 	def exclude_soacn = task.ext.exclude_soacn?:""
-	def inverse_so = (task.ext.inverse_so as boolean)
+	def inverse_so = "${task.ext.inverse_so}".toBoolean()
 	def f_missing = (task.ext.f_missing?:0.01) as double
 	
-	def with_homvar = (task.ext.with_homvar as boolean)
+	def with_homvar = "${task.ext.with_homvar}".toBoolean()
 	def max_maf = ((task.ext.max_maf?:0.1) as double)
 	def fisherh = ((task.ext.fisherh?:0.05) as double)
 	def minDP= ((task.ext.minDP?:20) as int)
@@ -75,21 +75,21 @@ script:
 	def cadd_phred = ((task.ext.cadd_phred?:-1.0) as double)
 	// filters like --apply-filters 'PASS,.'
 	def args1 = task.ext.args1?:""
-	def with_count = (task.ext.with_count as boolean)
-	def with_contrast  = (task.ext.with_contrast as boolean)
+	def with_count = "${task.ext.with_count}".toBoolean()
+	def with_contrast  = "${task.ext.with_contrast}".toBoolean()
 	def jvm = task.ext.jvm?:" -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
 	def prefix = task.ext.prefix?:"${meta.id}${bed?".${bed.name}":""}.wgselect"
-	def with_gnomad_filtered_out =(task.ext.with_gnomad_filtered_out as boolean)
-	def rename_contigs =  (task.ext.rename_contigs as boolean)
+	def with_gnomad_filtered_out = "${task.ext.with_gnomad_filtered_out}".toBoolean()
+	def rename_contigs =  "${task.ext.rename_contigs}".toBoolean()
 	def jvarkit = "java ${jvm} -jar ${jvarkitJar()}"
 	def id_format = task.ext.id_format?:"+'%VKX'"
 	def filterjdk_args = task.ext.filterjdk_args?:""
-	def with_norm =  (task.ext.with_norm as boolean)
+	def with_norm =  "${task.ext.with_norm}".toBoolean()
 	/** alpha missense */
 	def alphamissense_treshold = ((task.ext.alphamissense_treshold?:-1) as double)
-	def with_alphamissense = (task.ext.with_alphamissense as boolean)
+	def with_alphamissense = "${task.ext.with_alphamissense}".toBoolean()
 	def phyloP_treshold = ((task.ext.phyloP_treshold?:-1) as double)
-	def with_phyloPBigWig = (task.ext.with_phyloPBigWig as boolean)
+	def with_phyloPBigWig = "${task.ext.with_phyloPBigWig}".toBoolean()
 	def args_vcfgnomad = task.ext.args_vcfgnomad?:""
 """
 hostname 1>&2

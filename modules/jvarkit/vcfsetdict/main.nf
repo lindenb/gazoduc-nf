@@ -47,7 +47,7 @@ process JVARKIT_VCF_SET_DICTIONARY {
 		def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
 		def jvarkit = "java ${jvm} -jar ${jvarkitJar()}"
 		// use jvarkit bedrenamecontig instead of vcfsetdict to prevent this error : https://github.com/dellytools/delly/issues/430
-		def plain = (task.ext.plain!=null && (task.ext.plain as boolean))
+		def plain = (task.ext.plain!=null && "${task.ext.plain}".toBoolean())
 	"""
 	hostname 1>&2
 

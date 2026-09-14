@@ -32,7 +32,7 @@ output:
     tuple val(meta),path("*.txt"),emit:output
     path("versions.yml"),emit:versions
 script:
-    def here_document = (meta.here_document!=null && (meta.here_document as boolean)?true:(task.ext.header_document!=null && (task.ext.here_document as boolean)))
+    def here_document = (meta.here_document!=null && "${meta.here_document}".toBoolean())?true:(task.ext.here_document!=null && ("${task.ext.here_document}".toBoolean()))
     def message =  "${meta.message?:(task.ext.message?:"")}"
     def args1 = "${meta.args1?:(task.ext.args1?:"")}"
     def cmd1 = "${meta.cmd1?:(task.ext.cmd1?:"cat")}"

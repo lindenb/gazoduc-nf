@@ -49,6 +49,8 @@ workflow {
 			.map{T->assertKeyExistsAndNotEmpty(T,"peaks")}
 			.map{T->assertKeyExistsAndNotEmpty(T,"condition")}
 			.map{T->assertKeyExistsAndNotEmpty(T,"replicate")}
+			.map{T->assertKeyExistsAndNotEmpty(T,"tissue")}
+			.map{T->assertKeyExistsAndNotEmpty(T,"factor")}
 			.map{T->
 				if(isBlank(T.id)) {
 					return T.plus(id:T.bam.md5())
@@ -260,10 +262,10 @@ ${rows.collect{t->[
 	t.peaks,
 	(t.PeakCaller?:"narrow"),
 	t.bam,
-	(t.Tissue?:"NA"),
+	(t.tissue?:"NA"),
 	t.condition,
 	(t.QC?:"NA"),
-	(t.Factor?:"NA"),
+	(t.factor?:"NA"),
 	(t.replicate)
 	].join("\t")}.join("\n")}
 __EOF__

@@ -37,7 +37,7 @@ output:
 script:	
 	//def ucsc_name = (meta.ucsc_name?:"")
 	def prefix = task.ext.prefix?:"${meta.id}"
-    def with_sort = (task.ext.with_sort ==null || (task.ext.with_sort as boolean))
+    def with_sort = (task.ext.with_sort ==null || "${task.ext.with_sort}".toBoolean())
     def cmd1 = task.ext.cmd1?:"cat"
     def args1 = task.ext.args1?:""//e.g: -type=bed9+5
 """

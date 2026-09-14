@@ -253,7 +253,7 @@ script:
 	def image_size = ((task.ext.image_size?:500)/(is_pdf?72.0:1) as int)
 	def prefix = task.ext.prefix?:"${meta.id}"
 	def max_af = task.ext.max_af?:-1
-	def left_align = (task.ext.left_align as boolean)
+	def left_align = "${task.ext.left_align}".toBoolean()
 """
 
 mkdir -p TMP
@@ -486,7 +486,7 @@ script:
 	def image_size = ((task.ext.image_size?:500)/(is_pdf?72.0:1) as int)
 	def prefix = task.ext.prefix?:"${meta.id}"
 	def max_af = task.ext.max_af?:-1
-	def left_align = (task.ext.left_align as boolean)
+	def left_align = "${task.ext.left_align}".toBoolean()
 """
 mkdir -p TMP
 set -x
