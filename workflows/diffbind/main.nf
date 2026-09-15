@@ -30,12 +30,15 @@ include { removeCommonSuffixes       }  from '../../modules/utils/functions.nf'
 include { DIFFBIND as APPLY_DIFFBIND }  from '../../modules/diffbind'
 include { GHOSTSCRIPT_MERGE          } from '../../modules/gs/merge'
 include { ZIP                        } from '../../modules/utils/zip'
+include { MULTIQC                    } from '../../modules/multiqc'
+include { COMPILE_VERSIONS           } from '../../modules/versions/main.nf'
 
 
 
 
 workflow {
 		versions = channel.empty()
+		multiqc = channel.empty()
 		to_zip = channel.empty()
 		if(params.samplesheet==null) {
 			exit(-1,"undefined samplesheet")
@@ -161,8 +164,14 @@ workflow {
 			rcode
 			)
 		versions = versions.mix(APPLY_DIFFBIND.out.versions)
-		to_zip = to_zip.mix(APPLY_DIFFBIND.out.filtered.map{_meta,f,_tbi->f})
 		to_zip = to_zip.mix(APPLY_DIFFBIND.out.png.flatMap{_meta,f->f})
+		to_zip = to_zip.mix(APPLY_DIFFBIND.out.raw.map{_meta,f->f})
+
+		multiqc = multiqc.mix(APPLY_DIFFBIND.out.png.flatMap{_meta,f->f}.map{f->[[id:"x"],f]})
+
+		FILTER_DIFFBIND(APPLY_DIFFBIND.out.raw)
+		versions = versions.mix(FILTER_DIFFBIND.out.versions)
+		to_zip = to_zip.mix(FILTER_DIFFBIND.out.bed.map{_meta,f,_tbi->f})
 		
 		/**
 		 * plot peaks 
@@ -175,7 +184,7 @@ workflow {
 				.map{a->[a.sort()]} //wrap into another array for combine below
 
 
-			intervals_ch = APPLY_DIFFBIND.out.filtered
+			intervals_ch = FILTER_DIFFBIND.out.bed
 				.map{meta,fbed,_tbi->[meta,fbed]}
 				.splitCsv(sep:'\t',header:true)
 				.map{meta,row->[[contig:row["#chrom"],start:(row.start as int), end: (row.end as int)],[comparaison:meta.id,fdr:(row.FDR as double),fold:row.fold as double]]}
@@ -189,6 +198,7 @@ workflow {
 				[[id:"rcode"],file("${moduleDir}/plot.coverage.R",checkIfExists:true)]
 				)
 			versions = versions.mix(PLOT_PEAKS.out.versions)
+			
 
 			GHOSTSCRIPT_MERGE(
 				PLOT_PEAKS.out.pdf
@@ -202,13 +212,23 @@ workflow {
 			to_zip = to_zip.mix(GHOSTSCRIPT_MERGE.out.pdf.map{_meta,f->f})
 			}
 
-		ZIP(
-			to_zip.collect().map{f->[[id:"diffbind"],f.sort()]} 
-			)
+		
 
 
 		
-		
+
+	COMPILE_VERSIONS(versions.collect().map{t->t.sort()})
+	to_zip = to_zip.mix(COMPILE_VERSIONS.out.multiqc)
+
+	ZIP( to_zip.collect().map{f->[[id:"diffbind"],f.sort()]} )
+
+	MULTIQC(
+		[[id:"noconfig"],[]],
+		multiqc.map{_meta,f->f}
+			.mix(COMPILE_VERSIONS.out.multiqc)
+			.collect()
+			.map{files->[[id:"diffbind"],files.sort()]}
+		)
 		
 	runOnComplete(workflow)
 	}
@@ -295,6 +315,55 @@ ${rows.collect{t->[
 __EOF__
 """
 }
+
+process FILTER_DIFFBIND {
+label "process_single"
+tag "${meta.id}"
+conda "${moduleDir}/../../conda/diffbind.yml"
+afterScript "rm -rf TMP"
+input:
+	tuple val(meta),val(tsv)
+output:
+	tuple val(meta),path("*.bed.gz"),path("*.bed.gz.tbi"),emit:bed
+	path("versions.yml"),emit:versions
+script:
+	def fdr = task.ext.fdr?:0.05
+	def fold = task.ext.fold?:1.0
+	def prefix = task.ext.prefix?:"${meta.id}.FDR_${fdr}_FOLD_${fold}"
+"""
+mkdir -p TMP
+
+cat << 'EOF' > TMP/jeter.R
+df <- read.csv( "${tsv}",h=TRUE ,sep="${tsv.name.endsWith(".csv") || tsv.name.endsWith(".csv.gz")?",":"\t"}", stringsAsFactor = FALSE)
+head(df)
+
+
+## Selecting based on asb(fold change) and false discovery rate
+df_select <- df[which(abs(df\$fold) >= ${fold}),]
+  
+df_select <- df_select[which(df_select\$FDR <= ${fdr}),]
+  
+write.table(df_select,file= "TMP/jeter1.bed", quote=F, row.names=F, col.names=T, sep="\t")
+
+
+EOF
+
+R --vanilla < TMP/jeter.R 1>&2 
+
+sed 's/^chrom/#chrom/' TMP/jeter1.bed |\\
+	LC_ALL=C sort -t '\t' -T TMP -k1,1 -k2,2n -S ${task.memory.kilo} |\\
+	bgzip > "${prefix}.filter.bed.gz"
+
+tabix -f -p bed "${prefix}.filter.bed.gz"
+
+
+cat << EOF > versions.yml
+"${task.process}":
+	R: \$(R --version | head -n1)
+EOF
+"""
+}
+
 
 process PLOT_PEAKS {
 label "process_single"

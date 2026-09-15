@@ -193,9 +193,3 @@ df <- data.frame(chrom=seqnames(DBA.report),
   
   write.table(df,file = "TMP/jeter1.bed", quote=F, col.names=T, row.names = F, sep="\t")
   
-  ## Selecting based on asb(fold change) and false discovery rate
-  df_select <- df[which(abs(df$fold) >= fold),]
-  
-  df_select <- df_select[which(df_select$FDR <= fdr),]
-  
-  write.table(df_select,file= "TMP/jeter2.bed", quote=F, row.names=F, col.names=T, sep="\t")

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="JVARKIT_VCFALPHAGENOME">
+<description>Annotate VCF with google alpagenome predictions</description>
+<input>
+    <tuple>
+        <val name="meta1"/>
+        <path name="annnotation1"/>
+        <path name="annnotation1_idx"/>
+    </tuple>
+    <tuple>
+        <val name="meta2"/>
+        <path name="annnotation2"/>
+        <path name="annnotation2_idx"/>
+    </tuple>
+      <tuple>
+        <val name="meta"/>
+        <path name="vcf"/>
+    </tuple>
+</input>
+<output>
+    <tuple name="vcf">
+        <val name="meta"/>
+        <path pattern="*.vcf.gz"/>
+    </tuple>
+    <path name="versions" pattern="versions.yml"/>
+</output>
+<tools>
+    <tool name="jvarkit"/>
+    <tool name="bcftools"/>
+</tools>
+</process>

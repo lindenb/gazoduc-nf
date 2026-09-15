@@ -81,6 +81,7 @@ include { HMC_DOWNLOAD                             } from '../../../modules/hmc/
 include { DOWNLOAD_CYTOBAND                        } from '../../../modules/ucsc/download.cytobands'
 include { LCR_DOWNLOAD                             } from '../../../modules/lcr/download'
 include { BCFTOOLS_CLOSEST as CLOSEST_CENTROMER    } from '../../../modules/bcftools/closest'
+include { JVARKIT_VCFALPHAGENOME                   } from '../../../modules/jvarkit/vcfalphagenome'
 
 workflow  {
 		versions = channel.empty()
@@ -189,7 +190,20 @@ workflow  {
 			versions = versions.mix(JVARKIT_VCFGNOMAD.out.versions)
 			vcf = JVARKIT_VCFGNOMAD.out.vcf
 			}
-		
+
+		/**
+		 * Apply Google Alpha Genome
+		 */	
+		if(parseBoolean(params.with_alphagenome) && (!isBlank(params.local_alphagenome_impact) || !isBlank(params.local_alphagenome_splicing))) {
+			JVARKIT_VCFALPHAGENOME(
+				[[id:"ag_impact"],file("${params.local_alphagenome_impact}"),file("${params.local_alphagenome_impact}.tbi")],
+				[[id:"ag_splice"],file("${params.local_alphagenome_splicing}"),file("${params.local_alphagenome_splicing}.tbi")],
+				vcf
+				)
+			versions = versions.mix(JVARKIT_VCFALPHAGENOME.out.versions)
+			vcf = JVARKIT_VCFALPHAGENOME.out.vcf
+			}
+
 		/**
 		 * Apply BCFTOOLS contrast
 		 */

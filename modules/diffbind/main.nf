@@ -34,15 +34,12 @@ process DIFFBIND {
     output:
         tuple val(meta),path("*.png", arity: '1..*'),emit:png
 		tuple val(meta),path("*.show.tsv"),optional:true,emit:show_tsv
-        tuple val(meta),path("*.raw.bed.gz"),path("*.raw.bed.gz.tbi"),emit:raw
-	    tuple val(meta),path("*.filtered.bed.gz"),path("*.filtered.bed.gz.tbi"),emit:filtered
+        tuple val(meta),path("*.raw.bed.gz"),emit:raw
         tuple val(meta),path("*.diffbind.log"),emit:log
 		path("versions.yml"),emit:versions
     script:
         def parallel = "${task.ext.parallel}".toBoolean()
 		def prefix = task.ext.prefix?:"${meta.id}"
-        def fdr  = task.ext.fdr?:0.1
-	    def fold = task.ext.fold?:1
 
 	"""
 	hostname 1>&2
@@ -55,8 +52,7 @@ cpus <- ${task.cpus}
 parallel <- ${parallel?"TRUE":"FALSE"}
 
 prefix <- "${prefix}"
-fdr <- ${fdr}
-fold <- ${fold}
+
 
 samplesheet <- read.csv( "${samplesheet}",h=TRUE ,sep="${samplesheet.name.endsWith(".csv")?",":"\t"}", stringsAsFactor = FALSE)
 head(samplesheet)
@@ -70,16 +66,8 @@ R --vanilla < TMP/jeter.R &>  "${prefix}.diffbind.log"
 
 sed 's/^chrom/#chrom/' TMP/jeter1.bed |\\
 	LC_ALL=C sort -t '\t' -T TMP -k1,1 -k2,2n -S ${task.memory.kilo} |\\
-	bgzip > "${prefix}.raw.bed.gz"
-
-tabix -f -p bed "${prefix}.raw.bed.gz"
-
-sed 's/^chrom/#chrom/' TMP/jeter2.bed |\\
-	LC_ALL=C sort -t '\t' -T TMP -k1,1 -k2,2n -S ${task.memory.kilo} |\\
-	bgzip > "${prefix}.filtered.bed.gz"
-
-tabix -f -p bed "${prefix}.filtered.bed.gz"
-
+	sed 's/^#chrom/chrom/' |\\
+	gzip --best > "${prefix}.raw.bed.gz"
 
 cat << EOF > versions.yml
 "${task.process}":

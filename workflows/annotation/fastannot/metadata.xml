@@ -69,6 +69,12 @@ if cases and controls are defined <code>bcftools contrast</code> is applied.
             <default>true</default>
         </param>
 
+        <param name="with_alphagenome">
+         <description>apply google alphagenome</description>
+            <type>boolean</type>
+            <default>true</default>
+        </param>
+
         <param name="with_utr_annotator">
             <description>apply VEP/UTR annotator</description>
             <type>boolean</type>
