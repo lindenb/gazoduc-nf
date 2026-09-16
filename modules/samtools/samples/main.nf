@@ -22,36 +22,80 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+include { verify       } from '../../../modules/utils/functions.nf'
+include { parseBoolean } from '../../../modules/utils/functions.nf'
+
 process SAMTOOLS_SAMPLES {
 tag "${meta.id?:""}"
 label "process_single"
 afterScript "rm -rf TMP"
 conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 input:
-    tuple val(meta1),path("REFS/*")
-    tuple val(meta ),path("BAMS/*")
+    tuple val(meta1),path(reference_files)
+    tuple val(meta ),path(bams)
 output:
     tuple val(meta),path("*.tsv"),emit:samplesheet
     path("versions.yml"),emit:versions
 script:
+    verify(((bams instanceof Path) && bams.name.endsWith(".list")) || (bams instanceof List),"bam input should be an array of a path with '.list' suffix")
+    verify(((reference_files instanceof Path) && (reference_files.name.endsWith(".list") || reference_files.name.endsWith("a")) || (reference_files instanceof List)),"reference input should be an array of a path with '.list' suffix or a path to an indexed fasta. got '${reference_files}'" )
+
     def args1 = task.ext.args1?:""
     // check sample is defined
-    def check_sample = (task.ext.check_sample?:true).toBoolean()
+    def check_sample = task.ext.check_sample==null || parseBoolean("${task.ext.check_sample}")
     // check no dup sample
-    def check_dup = (task.ext.check_dup?:true).toBoolean()
+    def check_dup = task.ext.check_dup==null || parseBoolean("${task.ext.check_dup}")
     // check fasta is known
-    def check_ref = (task.ext.check_ref?:true).toBoolean()
+    def check_ref = task.ext.check_ref==null || parseBoolean("${task.ext.check_ref}")
+    def prefix = task.ext.prefix?:"${meta.id}."
 """
 mkdir -p TMP
 
-# not created if there is no ref...
-mkdir -p REFS
 
-find \${PWD}/BAMS/ -name "*am" |\\
-    samtools samples \\
-        ` find REFS/ \\( -name "*.fasta" -o  -name "*.fa" -o -name "*.fna" \\)  -printf "-f %p "` \\
-        ${args1} > TMP/samplesheet.tsv
+## extract BAM list
 
+if ${(bams instanceof Path) && bams.name.endsWith(".list")}
+then
+
+    grep -E '\\.(bam|cram)\$'  '${bams}' > TMP/input.tsv || true
+
+else
+
+
+cat << EOF | { grep -E '\\.(bam|cram)\$' || true ; } > TMP/input.tsv
+${(bams instanceof Path)?"":bams.collect{f->f.toRealPath()}.join("\n")}
+EOF
+
+fi
+
+
+## extract REF list
+
+if ${(reference_files instanceof Path) && reference_files.name.endsWith(".list")}
+then
+
+     grep -E '\\.(fa|fasta|fna)\$'  '${reference_files}' > TMP/references.tsv || true
+
+elif ${(reference_files instanceof Path)}
+then
+
+    # input is path to fasta file, give full path to get fai
+    echo '${reference_files.toRealPath()}' > TMP/references.tsv
+
+else 
+
+
+cat << EOF | { grep -E '\\.(fa|fasta|fna)\$' || true ; } > TMP/references.txt
+${(reference_files instanceof Path)?"":reference_files.collect{f->f.toRealPath()}.join("\n")}
+EOF
+
+fi
+
+samtools samples \\
+    -F TMP/references.tsv \\
+    ${args1} < TMP/input.tsv > TMP/samplesheet.tsv
+
+# check no missing sample in column 1
 if ${check_sample}
 then
 	awk -F '\t' '(\$1==".")' TMP/samplesheet.tsv > TMP/sn.txt
@@ -59,6 +103,7 @@ then
 	test ! -s TMP/sn.txt
 fi
 
+# check no missing ref in column 3
 if ${check_ref}
 then
 	awk -F '\t' '(\$3==".")' TMP/samplesheet.tsv > TMP/fa.txt
@@ -66,6 +111,7 @@ then
 	test ! -s TMP/fa.txt
 fi
 
+# check duplicate sample or bam
 if ${check_dup}
 then
 
@@ -81,7 +127,7 @@ fi
 
 
 
-mv TMP/samplesheet.tsv ./
+mv TMP/samplesheet.tsv ./${prefix}samplesheet.tsv
 
 
 

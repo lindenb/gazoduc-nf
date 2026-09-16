@@ -69,6 +69,13 @@ main:
 
 
 	if(metadata.with_mosdepth==null || parseBoolean(metadata.with_mosdepth)) {
+
+		dispatch1_ch = bams.combine(bed)
+			.multiMap{meta1,bam,bai,meta2,bedf->
+				bed: [meta2,bedf]
+				bam: [meta1,bam,bai]
+				} 
+
 		/***************************************************
 		*
 		*  MOSDEPTH
@@ -77,7 +84,8 @@ main:
 		MOSDEPTH(
 			fasta,
 			fai,
-			bams.combine(bed).map{meta1,bam,bai,_meta2,bedf->[meta1,bam,bai,bedf]} ,
+			dispatch1_ch.bed,
+			dispatch1_ch.bam
 			)
 		versions_ch = versions_ch.mix(MOSDEPTH.out.versions)
 

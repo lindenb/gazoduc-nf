@@ -33,7 +33,8 @@ conda "${moduleDir}/../../conda/mosdepth.yml"
 input:
     tuple val(meta1),path(fasta)
     tuple val(meta2),path(fai)
-    tuple val(meta), path(bam), path(bai),path(optional_bed)
+    tuple val(meta3),path(optional_bed)
+    tuple val(meta ), path(bam), path(bai)
 output:
         tuple val(meta), path('*.global.dist.txt')      , emit: global_txt
         tuple val(meta), path('*.summary.txt')          , emit: summary_txt

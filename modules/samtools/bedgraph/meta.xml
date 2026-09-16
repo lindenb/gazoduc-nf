@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<process name="SAMTOOLS_BEDGRAPH">
-<description>generates a bedgraph of coverage using samtools depth and multiple bams</description>
-<input>
-</input>
-<output>
-</output>
-</process>

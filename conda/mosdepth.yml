@@ -2,5 +2,5 @@ channels:
   - conda-forge
   - bioconda
 dependencies:
-  - bioconda::mosdepth=0.3.10
+  - bioconda::mosdepth=0.3.14
 

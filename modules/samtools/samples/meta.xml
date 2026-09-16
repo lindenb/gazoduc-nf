@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
+<process name="SAMTOOLS_SAMPLES">
 <description>No description available</description>
 <input>
+    <tuple>
+        <val name="meta1"/>
+        <path name="reference_files"/>
+    </tuple>
+     <tuple>
+        <val name="meta"/>
+        <path name="bam_files"/>
+    </tuple>
 </input>
 <output>
 </output>

@@ -162,13 +162,19 @@ workflow {
 			no_depth : true
 			}
 	
+
+	dispatch1_ch=bams2.no_depth
+			.combine(BEDTOOLS_SLOP.out.bed)
+			.multiMap{meta1,bam,bai,meta2,bedf->
+				bed: [meta2,bedf]
+				bam: [meta1,bam,bai]
+				}
 	
 	MOSDEPTH(
 		PREPARE_ONE_REFERENCE.out.fasta,
 		PREPARE_ONE_REFERENCE.out.fai,
-		bams2.no_depth
-			.combine(BEDTOOLS_SLOP.out.bed)
-			.map{meta1,bam,bai,_meta2,bedf->[meta1,bam,bai,bedf]}
+		dispatch1_ch.bed,
+		dispatch1_ch.bam
 		)
 	versions = versions.mix(MOSDEPTH.out.versions)
 
