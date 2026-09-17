@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<schema>
+  <description>UltraRares pipeline parameters</description>
+  <params>
+    <section name="Input">
+      <param name="fasta" type="path">
+      </param>
+
+	<param name="cluster_size" type="int">
+		<description>split bed into chuncks of 'n' pb</description>
+	</param>
+	
+      <param name="cpus_per_samtools_depth" type="int">
+		<description>number of samtools depth in parallel per process </description>
+	</param>
+
+ <param name="cpus_per_mosdepth" type="int">
+		<description>number of cpus for MOSDEPTH </description>
+	</param>
+<param name="mosdepth_args" type="string">
+		<description>extra parameters for mosdepth like --mapq or --use-median </description>
+	</param>
+
+  
+
+      <param name="aggregate_method" type="string">
+            <description>datamash method for depth aggregation (median/mean/min/max...)</description>
+      </param>
+	
+	<param name="fraction_of_depth" type="int">
+		<description>if greater than 0, switch to a mode where we want the fraction of sample having a depth &gt;= 'x'</description>
+	</param>
+
+    </section>
+  </params>
+
+</schema>
