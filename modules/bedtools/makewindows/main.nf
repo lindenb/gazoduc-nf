@@ -35,13 +35,14 @@ output:
 script:
     def option1= (bed.name.endsWith(".fai")?"-g":"-b")
     def args = task.ext.args?:""
+    def awk_expr = task.ext.awk_expr?:"(1==1)" // give a chance to filter the windows
     if((args as String).trim().isEmpty()) exit(-1,"args empty for ${task.process}")
     def prefix = task.ext.prefix?:"${meta.id}.makewindows"
 """
 mkdir -p TMP
 
 bedtools makewindows ${args} ${option1} "${bed}" |\\
-    awk -F '\t' '(\$2!=\$3)' |\\
+    awk -F '\t' '((\$2!=\$3) && (${awk_expr}))' |\\
     sort -S ${task.memory.kilo} -T TMP -t '\t' -k1,1 -k2,2n |\\
     uniq > TMP/jeter.bed
 

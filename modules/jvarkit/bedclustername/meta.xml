@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="BED_CLUSTER_NAME">
+<description>Clusters a BED file into a set of BED files using the 4th column of the bed name</description>
+<input>
+</input>
+<output>
+</output>
+</process>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="burden.flatten">
+    <description>quick burden using flatten+contrast</description>
+    <params>
+        <section>
+            <param name="fasta" type="path">
+                <description>path to fasta reference</description>
+            </param>
+             <param name="vcf" type="path">
+                <description>path one vcfs</description>
+            </param>
+            <param name="cases" type="path">
+                <description>file containing cases</description>
+            </param>
+            <param name="controls" type="path">
+                <description>file containing controls</description>
+            </param>
+            <param name="gtf" type="path">
+                <description>gtf file</description>
+            </param>
+            <param name="sliding_windows" type="string">
+                <description>comma separated pairs of winsize,winshift,winsize,winshift,....</description>
+            </param>
+            <param name="bed_cluster_args" type="string">
+                <description>param to run bedcluster</description>
+            </param>
+             <param name="ag_phred" type="double">
+                <description>alphagenome phread treshold</description>
+            </param>
+        </section>
+    </params>
+</schema>
