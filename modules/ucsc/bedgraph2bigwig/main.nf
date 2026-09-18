@@ -65,11 +65,11 @@ bedGraphToBigWig \\
         ${args1} \\
         TMP/jeter.bed "${chrominfo}" TMP/jeter.bw
 
-mv  TMP/jeter.bb ${prefix}.bw
+mv  TMP/jeter.bw ${prefix}.bw
 
 cat << EOF > versions.yml
 "${task.process}":
-    bedToBigBed: todo
+    bedGraphToBigWig: <(bedGraphToBigWig 2>&1|head -n1 | cut -d '-' -f 1)
 EOF
 """
 stub:
