@@ -67,7 +67,7 @@ workflow {
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
 	if(params.bed==null) {
-		bed_ch = PREPARE_ONE_REFERENCE.out.scatter_bed
+		bed_ch = PREPARE_ONE_REFERENCE.out.fai2bed // yes, better using fai2bed than scatter: less call to the bam index
 		}
 	else
 		{
@@ -101,36 +101,36 @@ workflow {
 
 
 	if( ("${params.fraction_of_depth}" as int) <= 0 ) {
-	/** extract autosome bed for mosdepth */
-	AUTOSOMES_BED(bed_ch)
+		/** extract autosome bed for mosdepth */
+		AUTOSOMES_BED(bed_ch)
 
-	dispatch_ch = bams_ch
-		.combine(AUTOSOMES_BED.out.bed)
-		.multiMap{meta1,bam,bai,meta2,bed->
-			bed: [meta2,bed]
-			bam: [meta1,bam,bai]
-			}
+		dispatch_ch = bams_ch
+			.combine(AUTOSOMES_BED.out.bed)
+			.multiMap{meta1,bam,bai,meta2,bed->
+				bed: [meta2,bed]
+				bam: [meta1,bam,bai]
+				}
 
-	
-	/** extract coverage with mosdepth */
-	MOSDEPTH(
-		PREPARE_ONE_REFERENCE.out.fasta,
-		PREPARE_ONE_REFERENCE.out.fai,
-		dispatch_ch.bed,
-		dispatch_ch.bam
-		)
-	 versions = versions.mix(MOSDEPTH.out.versions)
-	
-	 mk_samplesheet = 		MOSDEPTH.out.summary_txt
-			.splitCsv(header:true,sep:'\t')
-			.filter{_meta,row->row.chrom=="total_region" && (row.mean as double) > 0}
-			.join(bams_ch)
-			.map{meta,row,bam,_bai->[meta.plus("avg_depth":(row.mean as double)),bam]}
-			.map{meta,bam->"${bam},${meta.avg_depth}"}
-			.collect()
-			.map{f->[[id:"coverage"],f.sort()]}
+		
+		/** extract coverage with mosdepth */
+		MOSDEPTH(
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+			dispatch_ch.bed,
+			dispatch_ch.bam
+			)
+		versions = versions.mix(MOSDEPTH.out.versions)
+		
+		mk_samplesheet = 		MOSDEPTH.out.summary_txt
+				.splitCsv(header:true,sep:'\t')
+				.filter{_meta,row->row.chrom=="total_region" && (row.mean as double) > 0}
+				.join(bams_ch)
+				.map{meta,row,bam,_bai->[meta.plus("avg_depth":(row.mean as double)),bam]}
+				.map{meta,bam->"${bam},${meta.avg_depth}"}
+				.collect()
+				.map{f->[[id:"coverage"],f.sort()]}
 
-	 }
+		}
 	else
 		{
 		mk_samplesheet = bams_ch.map{_meta,bam,_bai->"${bam},1.0"}

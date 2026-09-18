@@ -36,7 +36,7 @@ include { BCFTOOLS_QUERY as EXTRACT_TO_QQMAN                      } from '../../
 include { QQMAN                                                   } from '../../modules/qqman'
 include { BED_CLUSTER_NAME                                        } from '../../modules/jvarkit/bedclustername'
 include { BEDTOOLS_MAKEWINDOWS                                    } from '../../modules/bedtools/makewindows'
-include { CAT as CAT_CONTRAST                                     } from '../../modules/utils/cat'
+include { BCFTOOLS_CONCAT                                         } from '../../modules/bcftools/concat3'
 
 workflow {
 	
@@ -160,7 +160,6 @@ workflow {
         .flatMap{_meta,beds->beds}
         .map{bed->[[id:makeKey([bed])],bed]}
         .combine(vcfs_ch)
-        .take(2)
         .multiMap{meta1,bed,meta2,vcfs,tbis->
             vcfs: [meta2,vcfs,tbis]
             bed: [meta1,bed]
@@ -176,16 +175,16 @@ workflow {
         )
     versions = versions.mix(FLATTEN_BURDEN.out.versions)
 
-    CAT_CONTRAST(FLATTEN_BURDEN.out.bed
-        .map{_meta,f->f}
+    BCFTOOLS_CONCAT(FLATTEN_BURDEN.out.vcf
+        .flatMap{_meta,f,t->[f,t]}
         .collect()
         .map{f->[[id:"contrast"],f.sort()]}
         )
-    versions = versions.mix(CAT_CONTRAST.out.versions)
+    versions = versions.mix(BCFTOOLS_CONCAT.out.versions)
 
     /** extract CHROM/POS/P_VALUE for each method */
 	EXTRACT_TO_QQMAN(
-			CAT_CONTRAST.out.output
+			BCFTOOLS_CONCAT.out.vcf.map{m,v,_t->[m,v]}
 			)
     versions = versions.mix(EXTRACT_TO_QQMAN.out.versions)
 
@@ -275,7 +274,7 @@ input:
         tuple val(meta5),path(controls)
         tuple val(meta ),path(bed)
 output:
-        tuple val(meta),path("*.bed"),emit:bed
+        tuple val(meta),path("*.vcf.gz"),path("*.vcf.gz.tbi"),emit:vcf
         path("versions.yml"),emit:versions
 script:
         def prefix = task.ext.prefix?:"${meta.id}"
@@ -296,10 +295,15 @@ bcftools concat -a --regions-file TMP/jeter.bed -O v ${vcfs.join(" ")} |\\
            --splicing ${ag_splice} |\\
         bcftools view -i 'INFO/AG_PHRED >= ${ag_phred} ' |\\
         ${jvarkit} vcfflatten --bed "${bed}" |\\
-        bcftools +contrast -0 ${controls} -1 ${cases} -O u |\\
-        bcftools query -f '%CHROM\t%POS0\t%END\t%KEY.%METHOD\t%PASSOC\\n' > TMP/jeter2.bed
+        bcftools +contrast -i 'INFO/KEY!="FLATTEN_VARIANT"' -0 ${controls} -1 ${cases} -O u |\\
+	bcftools sort -T TMP/sort -o TMP/jeter.vcf.gz
 
-mv  TMP/jeter2.bed ${prefix}.bed
+
+bcftools index -f -t TMP/jeter.vcf.gz
+
+mv TMP/jeter.vcf.gz ${prefix}.vcf.gz
+mv TMP/jeter.vcf.gz.tbi ${prefix}.vcf.gz.tbi
+
 touch versions.yml
 """
 }
