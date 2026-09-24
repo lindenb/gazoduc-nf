@@ -41,7 +41,7 @@ output:
 	tuple val(meta),path("*.other.fq.gz"),emit:other
 	path("versions.yml"),emit:versions
 script:
-	def has_bed = optional_bed?true:false
+	def has_bed = opt_bed?true:false
 	def reference_arg = (fasta?"--reference \"${fasta}\"":"")
 	def args1 = task.ext.args1?:"" // e.g: --fetch-pairs
 	def args2 = task.ext.args2?:"" 
@@ -64,7 +64,7 @@ then
 		-M \\
 		-O BAM \\
 		-o TMP/jeter.bam \\
-		--regions-file "${optional_bed}" \\
+		--regions-file "${opt_bed}" \\
 		"${bam}"
 fi
 

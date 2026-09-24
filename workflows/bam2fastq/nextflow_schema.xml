@@ -11,7 +11,14 @@
 	  <param name="bed" type="path">
 			<description>main bed file</description>
       </param>
-	
+      <param name="method" type="string">
+			<description>method name: samtools|gatk|pb|parabricks</description>
+      </param>
+
+    <param name="with_md5" type="boolean">
+			<description>calculate md5 checksum for each fastq</description>
+      </param>
+
 
     </section>
   </params>

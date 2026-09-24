@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="SHA1SUM">
+<description>create .sh1 checksum file from file</description>
+<input>
+</input>
+<output>
+</output>
+</process>

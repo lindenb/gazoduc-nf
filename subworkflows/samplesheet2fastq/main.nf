@@ -25,8 +25,8 @@ SOFTWARE.
 include { isBlank                    } from '../../modules/utils/functions'
 include { assertKeyExistsAndNotEmpty } from '../../modules/utils/functions'
 include { ORA_TO_FASTQ               } from '../../subworkflows/ora/ora2fastq'
-include { BAM_TO_FASTQ               } from '../../subworkflows/bam2fastq'
-include { SAMTOOLS_SAMPLES           } from '../../modules/samtools/samples'
+//include { BAM_TO_FASTQ               } from '../../subworkflows/bam2fastq'
+//include { SAMTOOLS_SAMPLES           } from '../../modules/samtools/samples'
 include { isEmptyGz                  } from '../../modules/utils/functions.nf'
 include { extractIlluminaName        } from '../../modules/utils/functions.nf'
 include { verify                     } from '../../modules/utils/functions.nf'
@@ -124,82 +124,11 @@ main:
      * INPUT is BAM OR CRAM
      *
      */
-    ch3 = ch0.bam.branch {v->
-        no_sample:  !hasKey(v,"sample") && !hasKey(v,"id")
-        has_sample : true
-        }
+    ch0.bam.subscribe{_m->exit(-1,"bam/cram input is not supported")}
     
-    /* collect all references */
-    all_references = ch0.bam
-        .filter{t->hasKey(t,"fasta")}
-        .map{t->
-            if(hasKey(t,"fai")) return t;
-            return t.plus(fai: t.fasta+".fai")
-            }
-        .flatMap{t->[t.fasta,t.fai]}
-        .unique()
-        .map{t->file(t)}
-        .toSortedList() // enable empty array , not 'collect()'
-        .map{t->[[id:"references"],t]}
-
-    //undefined Sample name for bam, call samtools samples to resole sample name
-    SAMTOOLS_SAMPLES(
-        all_references,
-        ch3.no_sample
-            .map{t->file(t.bam)}
-            .collect()
-            .map{t->[workflow_metadata,t.sort()]}
-        )
-    versions = versions.mix(SAMTOOLS_SAMPLES.out.versions)
-    
-
-    resolved_bam_sample_ch = SAMTOOLS_SAMPLES.out.samplesheet
-        .map{t->t[1]}
-        .splitCsv(header:false,sep:'\t')
-        .map{t->[t[0],t[1],t[2]]} //extract sample bam  and ref
-        .map{sample,bam,ref->
-            if(isBlank(sample)) throw new IllegalArgumentException("no sample/id defined for ${bam}");
-            return [sample,bam,ref];
-            }
-        .map{sample,bam,ref->[file(bam).toRealPath().toString(),sample,ref]}
-        .join(ch3.no_sample.map{meta->[file(meta.bam).toRealPath().toString(),meta]}, failOnMismatch:true)
-        .map{_bam,sn,ref,meta->
-            def h = meta.plus([id:sn,sample:sn])
-            if(isBlank(h.fasta) && !isBlank(ref)) {
-                h = h.plus([fasta:ref, fai: ref+".fai"]);
-                }
-            return h;
-            }
 
     
 
-     BAM_TO_FASTQ(
-        workflow_metadata,
-     	ch3.has_sample
-            .mix(resolved_bam_sample_ch)
-            .map{  t->              
-                if(!hasKey(t,"fasta") && t.bam.endsWith(".cram"))  exit(-1,"no fasta sequence defined for ${t.bam}"); 
-                return t;
-                }
-            .map{t->
-                if(hasKey(t,"id")) return t;
-                if(hasKey(t,"sample")) return t.plus(id:t.sample);
-                exit(-1,"undefined id in ${t}");
-                }
-            .map{t->assertKeyExistsAndNotEmpty(t,"id")}
-            .map{t->[
-                cleanupHash(t),
-                file(t.bam),
-                (hasKey(t,"bai")?file(t.bai): file(t.bam+(t.bam.endsWith(".bam")?".bai":".crai"))),
-                (hasKey(t,"fasta")?file(t.fasta):[]),
-                (hasKey(t,"fai")?file(t.fai): (hasKey(t,"fasta")?file(t.fasta+".fai"):[])),
-                (hasKey(t,"dict")?file(t.dict):(hasKey(t,"fasta")?file(t.fasta.replaceAll("\\.(fasta|fa|fna)\$",".dict")):[])),
-                (hasKey(t,"bed")?file(t.bed): [] )
-                ]}
-     	)
-    versions = versions.mix(BAM_TO_FASTQ.out.versions)
-    paired = paired.mix(BAM_TO_FASTQ.out.paired_end) 
-    single = single.mix(BAM_TO_FASTQ.out.single_end) 
 
 
      /**

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="PB_BAM2FQ">
+<description>Convert BAM to fastq using parabricks</description>
 <input>
 </input>
 <output>

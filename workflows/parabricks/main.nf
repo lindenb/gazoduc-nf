@@ -59,7 +59,7 @@ include {BCFTOOLS_CALL                            } from '../../subworkflows/bcf
 include {FREEBAYES_CALL                           } from '../../subworkflows/freebayes/call'
 include {HAPLOTYPECALLER                          } from '../../subworkflows/gatk/haplotypecaller'
 include {SAMPLESHEET_TO_FASTQ                     } from '../../subworkflows/samplesheet2fastq'
-include {PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref'
+include {PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref2'
 include {META_TO_BAMS                             } from '../../subworkflows/samtools/meta2bams1'
 include { META_TO_PED                             } from '../../subworkflows/pedigree/meta2ped'
 include { PREPARE_USER_BED                        } from '../../subworkflows/bedtools/prepare.user.bed'

@@ -34,14 +34,11 @@ input:
     tuple val(meta3),path(dict)
 	tuple val(meta ),path(bam),path(bai)
 output:
-	tuple val(meta),
-			path("*.R1.fq.gz"),
-			path("*.R2.fq.gz"),
-            path("*.R0.fq.gz"),//unpaired
-            optional:true,emit:paired_end
-    tuple val(meta),
-			path("*.SE.fq.gz"),
-            optional:true,emit:single_end
+	tuple val(meta),path("*.R1.fq.gz"),optional:true,emit:R1
+	tuple val(meta),path("*.R2.fq.gz"),optional:true,emit:R2
+        tuple val(meta),path("*.R0.fq.gz"),optional:true,emit:unpaired
+    	tuple val(meta),path("*.SE.fq.gz"),optional:true,emit:single
+	tuple val(meta),path("*.log"),emit:log
 	path("versions.yml"),emit:versions
 script:
 	def prefix = task.ext.prefix?:"${meta.id}.bam2fq"
@@ -72,7 +69,7 @@ then
         ${fasta?"--REFERENCE_SEQUENCE \"${fasta}\"":""} \\
         --SECOND_END_FASTQ "TMP/${prefix}.R2.fq.gz" \\
         --UNPAIRED_FASTQ "TMP/${prefix}.R0.fq.gz\" \\
-        --VALIDATION_STRINGENCY LENIENT
+        --VALIDATION_STRINGENCY LENIENT &> ${prefix}.log
 
 else
 
@@ -81,7 +78,7 @@ else
         --INPUT "${bam}" \\
         --FASTQ "TMP/${prefix}.SE.fq.gz" \\
         ${fasta?"--REFERENCE_SEQUENCE \"${fasta}\"":""} \\
-        --VALIDATION_STRINGENCY LENIENT
+        --VALIDATION_STRINGENCY LENIENT &> ${prefix.log}
 
 fi
 
@@ -109,6 +106,6 @@ else
     touch "$prefix}.fq.gz"
 fi
 
-touch versions.yml
+touch versions.yml ${prefix}.log
 """
 }
