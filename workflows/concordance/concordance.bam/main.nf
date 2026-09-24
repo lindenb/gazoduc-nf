@@ -22,338 +22,182 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include { runOnComplete; dumpParams     } from '../../../modules/utils/functions.nf'
-include { PREPARE_ONE_REFERENCE         } from '../../../subworkflows/samtools/prepare.one.ref'
-include { GHOSTSCRIPT_MERGE             } from '../../../modules/gs/merge'
-include { MULTIQC                       } from '../../../modules/multiqc'
-include { BCFTOOLS_INDEX_STATS          } from '../../../modules/bcftools/index.stats'
+include { runOnComplete                          } from '../../../modules/utils/functions.nf'
+include { isBlank                                } from '../../../modules/utils/functions.nf'
+include { parseBoolean                           } from '../../../modules/utils/functions.nf'
+include { jvarkitJar                             } from '../../../modules/utils/functions.nf'
+include { PREPARE_ONE_REFERENCE                  } from '../../../subworkflows/samtools/prepare.one.ref2'
+include { BEDTOOLS_MAKEWINDOWS                   } from '../../../modules/bedtools/makewindows'
+include { BCFTOOLS_MERGE                         } from '../../../modules/bcftools/merge3'
+include { BCFTOOLS_CONCAT_NAIVE                  } from '../../../modules/bcftools/concat.naive'
+include { BED_CLUSTER                            } from '../../../modules/jvarkit/bedcluster'
+include { READ_SAMPLESHEET as SAMPLESHEET_TRUTH  } from '../../../subworkflows/nf/read_samplesheet'
+include { READ_SAMPLESHEET as SAMPLESHEET_CALL   } from '../../../subworkflows/nf/read_samplesheet'
+include { META_TO_BAMS  as TRUTH_TO_BAMS         } from '../../../subworkflows/samtools/meta2bams1'
+include { META_TO_BAMS  as CALL_TO_BAMS          } from '../../../subworkflows/samtools/meta2bams1'
+include { GATK_GENOTYPE_VCF                      } from '../../../modules/gatk/genotypevcf'
 
 workflow {
-	if(params.samplesheet==null) {
-		log.warn("undefined --samplesheet");
-		java.lang.System.exit(-1);
-		}
-	if(params.fasta==null) {
-		log.warn("undefined --fasta");
-		java.lang.System.exit(-1);
-		}
-	if(params.bed==null) {
-		log.warn("undefined --bed");
-		java.lang.System.exit(-1);
-		}
-    if(params.gnomad==null) {
-		log.warn("undefined --gnomad");
-		java.lang.System.exit(-1);
-		}
-   versions = channel.empty()
-   multiqc = channel.empty()
-   metadata = [
+	versions = channel.empty()
+    _multiqc = channel.empty()
+    metadata = [
 		id:"concordance"
 		]
 
-   PREPARE_ONE_REFERENCE(
-   		[id:"x",skip_scatter:true],
-   		channel.of(params.fasta).map{f->file(f)}.map{f->[[id:f.baseName],file(f)]}.first()
-   		)
 
-   	bed_ch =	channel.of(params.bed).map{f->file(f)}.map{f->[[id:f.baseName],file(f)]}.first()
-    gnomad_ch =	channel.of(params.gnomad).map{f->file(f)}.map{f->[[id:f.baseName],file(f),file(f+".tbi")]}.first()
-   
-   	bams = channel.fromPath(params.samplesheet)
-   		.splitCsv(header:true,sep:',')
-   		.map{row->[
-				[
-					id:row.id,
-					type:row.type,
-					sample:row.sample
-				],
-				file(row.bam),
-				file(row.bam+".crai"),
-				]}
-    GENOTYPE_TRUTH(
-   		PREPARE_ONE_REFERENCE.out.fasta,
-   		PREPARE_ONE_REFERENCE.out.fai,
-   		PREPARE_ONE_REFERENCE.out.dict,
-   		bed_ch,
-        gnomad_ch,
-   		bams.filter{meta,_bam,_bai->meta.type=="truth"}
-   		)
-    
-	BCFTOOLS_INDEX_STATS(GENOTYPE_TRUTH.out.vcf)		
-	versions=versions.mix(BCFTOOLS_INDEX_STATS.out.versions)
-	stats_ch = BCFTOOLS_INDEX_STATS.out.stats
-		.map{_meta,f->f}
-		.splitCsv(header:false,sep:'\t')
-		.map{v->v.join("\t")}
-		.collectFile(name:"stats.tsv", newLine: true)
-		.map{f->[[id:"idxstats"],f]}
+	if(params.fasta==null) {
+		exit(-1,"undefined --fasta");
+		}
 	
-	PLOT_INDEX_STATS(stats_ch)
-	versions=versions.mix(PLOT_INDEX_STATS.out.versions)
+    if(params.gnomad==null) {
+		exit(-1,"undefined --gnomad");
+		}
+	if(params.truth_bams==null) {
+		exit(-1,"undefined --truth_bams");
+		}
+    if(params.call_bams==null) {
+		exit(-1,"undefined --call_bams");
+		}
 
-   	CONCAT_SITES(
-   		PREPARE_ONE_REFERENCE.out.fasta,
-   		PREPARE_ONE_REFERENCE.out.fai,
-   		GENOTYPE_TRUTH.out.vcf
-   			.map{meta,vcf,tbi->vcf}
-   			.collect()
-   			.map{[[id:"merge"],it.sort()]},
+	gnomad_ch = [
+		[id:"gnomad"],
+		file("${params.gnomad}",checkIfExists:true),
+		file("${params.gnomad}.tbi",checkIfExists:true)
+		]
+  
+
+   PREPARE_ONE_REFERENCE(
+   		metadata.plus(
+			with_bed :false,
+			with_scatter:  isBlank(params.bed)
+			),
+   		channel.of("${params.fasta}")
+			.map{f->file(f,checkIfExists:true)}
+			.map{f->[[id:f.baseName],file(f)]}
    		)
-   		
+	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
-   	GENOTYPE_CALL(
+	if(isBlank(params.bed)) {
+		input_bed_ch = PREPARE_ONE_REFERENCE.out.bed2fai
+	} else {
+		input_bed_ch = [[id:"user_bed"],file("${params.bed}")]
+		}
+	
+    BEDTOOLS_MAKEWINDOWS(input_bed_ch)
+    versions = versions.mix(BEDTOOLS_MAKEWINDOWS.out.versions)
+
+    BED_CLUSTER(
+        PREPARE_ONE_REFERENCE.out.dict,
+        BEDTOOLS_MAKEWINDOWS.out.bed
+        )
+    versions = versions.mix(BED_CLUSTER.out.versions)
+    bed_ch = BED_CLUSTER.out.bed
+        .map{_meta,bed->bed}
+        .map{t->(t instanceof List)?t:[t]}
+        .flatMap()
+        .map{bed->[[id:bed.baseName],bed]}
+
+	SAMPLESHEET_TRUTH(
+			[arg_name:"truth_bams"],
+			"${params.truth_bams}"
+			)
+	versions = versions.mix(SAMPLESHEET_TRUTH.out.versions)
+
+	TRUTH_TO_BAMS(
+			metadata ,
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+			SAMPLESHEET_TRUTH.out.samplesheet
+			)
+	versions = versions.mix(TRUTH_TO_BAMS.out.versions)
+
+	bams_ch = TRUTH_TO_BAMS.out.bams
+
+	dispatch1_ch = bed_ch.combine(bams_ch)
+		.multiMap{meta1,bed,meta2,bam,bai->
+			bam: [meta2.plus(bed_id:meta1.id),bam,bai]
+			bed: [meta1,bed]
+		}
+
+	  GENOTYPE_TRUTH(
    		PREPARE_ONE_REFERENCE.out.fasta,
    		PREPARE_ONE_REFERENCE.out.fai,
    		PREPARE_ONE_REFERENCE.out.dict,
-   		CONCAT_SITES.out.vcf,
-   		bams.filter{meta,_bam,_bai->meta.type!="truth"}
+   		dispatch1_ch.bed,
+        gnomad_ch,
+   		dispatch1_ch.bam
    		)
+	versions = versions.mix(GENOTYPE_TRUTH.out.versions)
 
-    BCFTOOLS_MERGE(
-   		GENOTYPE_CALL.out.vcf
-			.map{meta,vcf,tbi->[vcf,tbi]}
-			.flatMap()
+	BCFTOOLS_MERGE(
+		GENOTYPE_TRUTH.out.vcf
+			.map{meta,vcf,tbi->[[id:meta.bed_id],[vcf,tbi]]}
+			.groupTuple()
+			.map{meta,a->[meta,a.flatten().sort()]}
+		)
+	versions = versions.mix(BCFTOOLS_MERGE.out.versions)
+
+	BCFTOOLS_CONCAT_NAIVE(
+		BCFTOOLS_MERGE.out.vcf
+			.flatMap{_meta,vcf,tbi->[vcf,tbi]}
 			.collect()
-			.map{[[id:"merge"],it.sort()]}
-   		)
-    CONCORDANCE(
-   		GENOTYPE_TRUTH.out.vcf,
-   		BCFTOOLS_MERGE.out.vcf
-   		)
+			.map{f->[[id:"truth"],f.sort()]}
+		)
+	versions = versions.mix(BCFTOOLS_CONCAT_NAIVE.out.versions)
+
+	SAMPLESHEET_CALL(
+			[arg_name:"truth_bams"],
+			"${params.truth_bams}"
+			)
+	versions = versions.mix(SAMPLESHEET_CALL.out.versions)
+
+	CALL_TO_BAMS(
+			metadata ,
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+			SAMPLESHEET_CALL.out.samplesheet
+			)
+	versions = versions.mix(CALL_TO_BAMS.out.versions)
+
+	GATK_GENOTYPE_VCF(
+		PREPARE_ONE_REFERENCE.out.fasta,
+		PREPARE_ONE_REFERENCE.out.fai,
+		PREPARE_ONE_REFERENCE.out.dict,
+		[[id:"nodbsnp"],[],[]],
+		BCFTOOLS_CONCAT_NAIVE.out.vcf,
+		CALL_TO_BAMS.out.bams.map{meta,bam,bai->[meta,[bam,bai]]}
+		)
+	versions = versions.mix(GATK_GENOTYPE_VCF.out.versions)
+
+	CONCORDANCE(
+		PREPARE_ONE_REFERENCE.out.fasta,
+		PREPARE_ONE_REFERENCE.out.fai,
+		PREPARE_ONE_REFERENCE.out.dict,
+		BCFTOOLS_CONCAT_NAIVE.out.vcf,
+		GATK_GENOTYPE_VCF.out.vcf
+		)
 	versions = versions.mix(CONCORDANCE.out.versions)
 
-	PLOT_CONCORDANCE(CONCORDANCE.out.concordance)
-	versions = versions.mix(PLOT_CONCORDANCE.out.versions)
-
-
-   	GHOSTSCRIPT_MERGE(
-		PLOT_CONCORDANCE.out.pdf
-			.map{meta,f->f}
-			//.map{[it.name,it]} //PREVENT FILE NAME COLLISTION
-			//.groupTuple()
-			//.map{f,L->L[0]}
-			.collect()
-			.map{files->[ [id:"plot"],files.sort()]}
-		)
-   	 versions = versions.mix(GHOSTSCRIPT_MERGE.out.versions)
-
-   	 MERGE_CONCORDANCES( 
+    MERGE_CONCORDANCES( 
 		CONCORDANCE.out.concordance
-			.map{meta,f->f}
+			.map{_meta,f->f}
 			.collect()
-			.map{files->[[id:"concordance"],files.sort()]}
+			.map{files->[metadata,files.sort()]}
 		)
 	versions = versions.mix(MERGE_CONCORDANCES.out.versions)
 
-	MULTIQC(
-		[[id:"no_conf"],[]],
-		multiqc.map{meta,f->f}
-			.collect()
-			.map{f->[[id:metadata.id],f.sort()]}
-		)
 
 
-	README(
-		bed_ch ,
-		gnomad_ch ,
-		GENOTYPE_TRUTH.out.vcf.first(),
-		CONCAT_SITES.out.vcf ,
-		GENOTYPE_CALL.out.vcf.first() ,
-		BCFTOOLS_MERGE.out.vcf ,
-		bams.filter{meta,_bam,_bai->meta.type=="truth"}
-			.map{meta,bam,bai->bam}
-			.take(10)
-			.collect()
-			.map{f->[[id:"truth"],f.sort()]} ,
-		bams.filter{meta,_bam,_bai->meta.type!="truth"}
-			.map{meta,bam,bai->bam}
-			.take(10)
-			.collect()
-			.map{f->[[id:"cases"],f.sort()]} ,
-		CONCORDANCE.out.concordance.first()
-	)
 
+	runOnComplete(workflow)
 }
 
-runOnComplete(workflow)
 
 
-process README {
-executor "local"
-input:
-	tuple val(meta1),path(bed)
-	tuple val(meta2),path(gnomad),path(gnomad_tbi)
-	tuple val(meta2a),path(truth_vcf),path(tbi1)
-	tuple val(meta2b),path(concat_vcf),path(concat_vcf_tbi)
-	tuple val(meta2c),path(call_vcf),path(tbi2)
-	tuple val(meta2d),path(merge_vcf),path(tbi3)
-	tuple val(meta3),val(truth)
-	tuple val(meta4),val(calls)
-	tuple val(meta5),path(concordance)
-output:
-	path("README.md")
-script:
-	def antislash = '`'
-	def antislash3 = '```'
-"""
-set +o pipefail
-
-cat << '__EOF__' > README.md
-# BAM concordance
-__EOF__
-
-############################################################
-
-if ${bed?true:false}
-then
-
-cat << _'_EOF__' >> README.md
-
-## Input BED
-
-Input bed was ${antislash}${bed.toRealPath()}${antislash}.
-
-${antislash3}
-__EOF__
-
-head "${bed}" >> README.md
-
-cat << '__EOF__' >> README.md
-(...)
-${antislash3}
-__EOF__
-
-fi
-
-
-############################################################
-
-
-cat << '__EOF__' >> README.md
-
-## Input GNOMAD
-
-Gnomad was ${antislash}${gnomad.toRealPath()}${antislash}.
-
-__EOF__
-
-
-############################################################
-cat << '__EOF__' >> README.md
-
-## TRUTH Samples:
-
-example:
-${antislash3}
-__EOF__
-
-cat << EOF >> README.md
-${truth.join("\n")}
-EOF
-
-cat << '__EOF__' >> README.md
-(...)
-${antislash3}
-__EOF__
-
-############################################################
-cat << '__EOF__' >> README.md
-
-## CALL Samples:
-
-example:
-${antislash3}
-__EOF__
-
-cat << 'EOF' >> README.md
-${calls.join("\n")}
-EOF
-
-cat << '__EOF__' >> README.md
-(...)
-${antislash3}
-__EOF__
-############################################################
-
-
-cat << '__EOF__' >> README.md
-
-## Workflow
-
-'Truth' samples are genotyped using GATK Haplotype caller in ${bed.name}.
-We keep the snp diallelic variants with het genotypes  with a depth > 4 and depth <= 30 and MQ>=55.
-Variants are discarded if they're in gnomad with AF/NFE > 0.01
-
-
-For example:
-${antislash3}
-__EOF__
-
-
-gunzip -c "${truth_vcf}" | grep -v "^##" | head >> README.md
-
-
-cat << '__EOF__' >> README.md
-(...)
-${antislash3}
-
-All 'Truth' vcfs are combined to create a site-only VCF site 'truth.vcf' containing
-all the variants that have been found in all 'Truth' VCF.
-
-
-${antislash3}
-__EOF__
-
-gunzip -c "${concat_vcf}" | grep -v "^##" | head >> README.md
-
-
-cat << '__EOF__' >> README.md
-(...)
-${antislash3}
-
-
-The 'truth.vcf' is used to **genotype** the **CALL** bams.
-For example:
-${antislash3}
-__EOF__
-
-gunzip -c "${call_vcf}" | grep -v "^##" | head >> README.md
-
-
-cat << '__EOF__' >> README.md
-(...)
-${antislash3}
-
-All 'Call' vcf are merged into one 'call.vcf' that contains all the genotypes.
-
-${antislash3}
-__EOF__
-
-gunzip -c "${merge_vcf}" | grep -v "^##" | head | cut -f 1-20 | sed 's/\$/ (...)/' >> README.md
-
-cat << '__EOF__' >> README.md
-(...)
-${antislash3}
-
-Each 'Truth' vcf is challenged with 'bcftools gtcheck' against the 'call.vcf'
-The output looks like:
-${antislash3}
-__EOF__
-
-head ${concordance} >> README.md
-
-cat << '__EOF__' >> README.md
-${antislash3}
-
-For each 'TRUTH' samples we plot the number of informative sites vs the concordance of the CALL samples.
-__EOF__
-
-"""
-}
 
 
 process GENOTYPE_TRUTH {
-tag "${meta.sample}"
+tag "${meta.id} ${bed.name}"
 label "process_single"
 afterScript "rm -rf TMP"
 conda "${moduleDir}/../../../conda/bioinfo.01.yml"
@@ -365,11 +209,12 @@ input:
     tuple val(meta5),path(gnomad),path(gnomad_tbi)
 	tuple val(meta ),path(bam),path(bai)
 output:
-	tuple val(meta),path("*.vcf.gz"),path("*.vcf.gz.tbi"),optional:true,emit:vcf
+	tuple val(meta),path("*.bcf"),path("*.bcf.csi"),emit:vcf
+	path("versions.yml"),emit:versions
 script:
    def jvm = task.ext.jvm?:"-XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP -DGATK_STACKTRACE_ON_USER_EXCEPTION=true"
    def max_af = (task.ext.max_af?:0.01) as double
-   def prefix = task.ext.prefix ?:"${meta.sample}.${meta.type}."
+   def prefix = task.ext.prefix ?:"${meta.id}.${meta4.id}"
 """
 set -x
 mkdir -p TMP/isec1 TMP/isec2
@@ -380,56 +225,67 @@ gatk --java-options "${jvm}" HaplotypeCaller \\
     -I "${bam}" \\
     -O "TMP/jeter.vcf.gz" \\
 
+## supprime -i 'INFO/DP>=4 && INFO/DP<=100 && INFO/MQ>=55 && FORMAT/GQ>=90'
+
 # select good one
-bcftools view -m 2 -M 2 -i 'AC=1 && INFO/DP>=4 && INFO/DP<=30 && INFO/MQ>=55' --type snps -O z -o TMP/jeter2.vcf.gz TMP/jeter.vcf.gz
-bcftools index -f -t TMP/jeter2.vcf.gz
-mv TMP/jeter2.vcf.gz  TMP/jeter.vcf.gz
-mv TMP/jeter2.vcf.gz.tbi  TMP/jeter.vcf.gz.tbi
-bcftools query -f '.' TMP/jeter.vcf.gz |wc -l 1>&2
+bcftools view --threads ${task.cpus} -m 2 -M 2 --type snps -O z -o TMP/jeter2.bcf TMP/jeter.vcf.gz
+bcftools index --threads ${task.cpus}  -f TMP/jeter2.bcf
+
+mv TMP/jeter2.bcf  TMP/jeter.bcf
+mv TMP/jeter2.bcf.csi  TMP/jeter.bcf.csi
+
+bcftools query -f '.' TMP/jeter.bcf |wc -l 1>&2
+rm -f TMP/jeter.vcf.gz TMP/jeter.vcf.gz.tbi
 
 #find frequent gnomad
-bcftools query -f '%CHROM\t%POS0\t%END\\n'  TMP/jeter.vcf.gz > TMP/jeter.bed
+bcftools query -f '%CHROM\t%POS0\t%END\\n'  TMP/jeter.bcf > TMP/jeter.bed
 
 if test ! -s TMP/jeter.bed
 then
 	echo 'chr22\t0\t1' > TMP/jeter.bed
 fi
 
-bcftools isec --regions-file TMP/jeter.bed -c none "${gnomad}" "TMP/jeter.vcf.gz" -O b --write-index -p TMP/isec1 -n =2 -w 1
+bcftools isec \\
+	--regions-file TMP/jeter.bed \\
+	-c none \\
+	"${gnomad}" \\
+	"TMP/jeter.bcf" \\
+	-O b \\
+	--write-index \\
+	-p TMP/isec1 -n =2 -w 1
+
 bcftools view -O b  --write-index -i 'INFO/AF_nfe >= ${max_af }'  TMP/isec1/0000.bcf -o TMP/bad_gnomad.bcf
 rm  TMP/isec1/0000.bcf  TMP/isec1/0000.bcf.csi
 
 #remove frequent gnomad
-bcftools isec -c none  "TMP/jeter.vcf.gz"  TMP/bad_gnomad.bcf  -O z -p TMP/isec2 -n ~10 -w 1
-bcftools index -f -t TMP/isec2/0000.vcf.gz
-mv TMP/isec2/0000.vcf.gz  TMP/jeter.vcf.gz
-mv TMP/isec2/0000.vcf.gz.tbi  TMP/jeter.vcf.gz.tbi
-bcftools query -f '.' TMP/jeter.vcf.gz |wc -l 1>&2
+bcftools isec -c none  \\
+	"TMP/jeter.bcf" \\
+	TMP/bad_gnomad.bcf  \\
+	-O b \\
+	-p TMP/isec2 \\
+	-n ~10 -w 1
+
+bcftools index -f  TMP/isec2/0000.bcf
+mv TMP/isec2/0000.bcf  TMP/jeter.bcf
+mv TMP/isec2/0000.bcf.csi  TMP/jeter.bcf.csi
+bcftools query -f '.' TMP/jeter.bcf |wc -l 1>&2
 
 
 
-bcftools query -f '.' TMP/jeter.vcf.gz > TMP/flag.txt
-
-if test -s TMP/flag.txt
-then
-	mv TMP/jeter.vcf.gz ${meta.sample}.${meta.type}.vcf.gz
-	mv TMP/jeter.vcf.gz.tbi ${meta.sample}.${meta.type}.vcf.gz.tbi
-fi
+mv TMP/jeter.bcf ${prefix}.bcf
+mv TMP/jeter.bcf.csi ${prefix}.bcf.csi
+touch versions.yml 
 """
 
 stub:
-    def prefix ="${meta.sample}.${meta.type}"
+   def prefix = task.ext.prefix ?:"${meta.id}.${meta4.id}"
 """
-touch versions.yml ${prefix}.vcf.gz ${prefix}.vcf.gz.tbi
+touch versions.yml ${prefix}.bcf ${prefix}.bcf.csi
 """
 }
 
 
-
-
-
-
-process	GENOTYPE_CALL {
+process CONCORDANCE {
 tag "${meta.id}"
 label "process_single"
 afterScript "rm -rf TMP"
@@ -438,95 +294,86 @@ input:
 	tuple val(meta1),path(fasta)
 	tuple val(meta2),path(fai)
 	tuple val(meta3),path(dict)
-	tuple val(meta4),path(sitesvcf),path(sitesvcftbi)
-	tuple val(meta),path(bam),path(bai)
+    tuple val(meta6),path(truth_vcf),path(truth_vcf_tbi)
+    tuple val(meta ),path(call_vcf),path(tbi)
 output:
-   	tuple val(meta),path("*.vcf.gz"),path("*.vcf.gz.tbi"),emit:vcf
+    tuple val(meta),path("*.txt.gz"),emit:concordance
+    tuple val(meta),path("*.vcf.gz"),path("*.vcf.gz.tbi"),optional:true,emit:vcf
+    path("versions.yml"),emit:versions
 script:
-   def jvm = task.ext.jvm?:"-XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP -DGATK_STACKTRACE_ON_USER_EXCEPTION=true"
-   def prefix = "${meta.id}.${meta.sample}.${bam.name}"
+  def prefix = task.ext.prefix?:"${meta.id}"
+  def jvm = task.ext.jvm?:" -Djava.io.tmpdir=TMP"
+  def keep_vcf = parseBoolean(task.ext.keep_vcf?:false)
+  def min_depth = task.ext.min_depth?:2
 """
-mkdir -p TMP
+mkdir -p TMP/isec1  TMP/isec2
 set -x
 
 
-gatk --java-options "${jvm}" HaplotypeCaller \\
-	-L "${sitesvcf}" \\
-	--alleles "${sitesvcf}" \\
-	-R "${fasta}" \\
-	-I "${bam}" \\
-	-O "TMP/jeter.vcf.gz" \\
-	 --output-mode EMIT_ALL_ACTIVE_SITES
+bcftools isec \\
+    --threads "${task.cpus}" \\
+    -c none \\
+   "${call_vcf}" \\
+    "${truth_vcf}" -O z  -p TMP/isec1 -n =2 -w 1
 
-bcftools annotate -x 'ID,INFO,FILTER,QUAL' -O z -o TMP/jeter2.vcf.gz TMP/jeter.vcf.gz
-bcftools index -f -t TMP/jeter2.vcf.gz
+find TMP/isec1 -type f 1>&2
+head TMP/isec1/sites.txt 1>&2
 
-mv TMP/jeter2.vcf.gz ${prefix}.vcf.gz
-mv TMP/jeter2.vcf.gz.tbi ${prefix}.vcf.gz.tbi
-"""
-stub:
-   def prefix = "${meta.id}.${meta.sample}.${bam.name}"
-"""
-touch versions.yml ${prefix}.vcf.gz ${prefix}.vcf.gz.tbi
-"""
-}
+cat << 'EOF' > TMP/jeter.code
+if(!variant.getContig().matches("(chr)?[0-9]+")) return false;
+//if(variant.isFiltered()) return false;
 
+for(Genotype g : variant.getGenotypes()) {
+    /*
+	if(g.isFiltered()) return false;
+    if(!g.isHet()) return false;
+    if(!g.hasAD()) return false;
+    final int[] ad = g.getAD();
+    if(ad.length!=2) return false;
+    if(ad[0]< ${min_depth} || ad[1]< ${min_depth}) return false;
+	*/
+	}
+return true;
+EOF
 
-process BCFTOOLS_MERGE {
-tag "${meta.id}"
-label "process_short"
-afterScript "rm -rf TMP"
-conda "${moduleDir}/../../../conda/bioinfo.01.yml"
-memory "10G"
-input:
-	tuple val(meta),path("VCFS/*")
-output:
-	tuple val(meta),path("*.vcf.gz"),path("*.vcf.gz.tbi"),emit:vcf
-script:
-"""
-mkdir -p TMP
-find VCFS/ -name "*.vcf.gz" | sort -V > TMP/jeter.list
-bcftools merge --force-samples --file-list TMP/jeter.list --missing-to-ref -O z -o merged.vcf.gz
-bcftools index -f -t merged.vcf.gz
-"""
-
-stub:
-   def prefix = "merged"
-"""
-touch versions.yml ${prefix}.vcf.gz ${prefix}.vcf.gz.tbi
-"""
-}
+bcftools view  --apply-filters 'PASS,.' -m2 -M2 --types snps -Ov  TMP/isec1/0000.vcf.gz |\\
+   java ${jvm} -jar ${jvarkitJar()} vcffilterjdk -f TMP/jeter.code  |\\
+   bcftools view -O b -o TMP/jeter2.bcf
 
 
-process CONCORDANCE {
-tag "${meta.id} ${meta.sample}"
-label "process_single"
-afterScript "rm -rf TMP"
-conda "${moduleDir}/../../../conda/bioinfo.01.yml"
-input:
-	tuple val(meta),path(truth_vcf),path(tbi)
-	tuple val(meta2),path(merged),path(mergedidx)
-output:
-	tuple val(meta),path("*.txt"),emit:concordance
-	path("versions.yml"),emit:versions
-script:
-    def prefix = "${meta.id}.${meta.sample}.concordance"
-"""
-mkdir -p TMP
-bcftools gtcheck -u GT -g "${truth_vcf}" "${merged}" |\
+bcftools index --threads "${task.cpus}"  -f  TMP/jeter2.bcf
+bcftools index --stats TMP/jeter2.bcf 1>&2
+
+
+bcftools isec \\
+    --threads "${task.cpus}" \\
+    --write-index \\
+    -c none \\
+    TMP/jeter2.bcf "${truth_vcf}"\\
+    -O b  -p TMP/isec2 -n =2 -w 2
+
+find TMP/isec2 -type f  1>&2
+head TMP/isec2/sites.txt 1>&2
+
+bcftools gtcheck -u GT -g TMP/jeter2.bcf  TMP/isec2/0001.bcf |\
 	grep  '^DCv2' | cut -f2- |\\
-	awk '{printf("%s\t%f\\n",\$0,(int(\$6)/(1.0*int(\$5))));}'  |\
+	awk '{printf("%s\t%f\\n",\$0,(int(\$5)==0?-1:(int(\$6)/(1.0*int(\$5)))));}'  |\
 	LC_ALL=C sort -T TMP -t '\t' -k7,7gr |\\
-	awk '{printf("%s\t%s\\n",\$0,(NR==1?"best":"."));}'  > ${prefix}.txt
+	awk -F '\t' '{printf("%s\t%s\\n",\$0,(NR==1 && \$7*1.0 > 0.0?"best":"."));}' |gzip > ${prefix}.concordance.txt.gz
+
+if ${keep_vcf}
+then
+    bcftools merge --threads "${task.cpus}" --force-samples -O z -o TMP/merge.vcf.gz TMP/jeter2.bcf  TMP/isec2/0001.bcf
+    bcftools index --threads "${task.cpus}" -t -f  TMP/merge.vcf.gz
+    mv TMP/merge.vcf.gz ${prefix}.merge.truth.call.vcf.gz
+    mv TMP/merge.vcf.gz.tbi ${prefix}.merge.truth.call.vcf.gz.tbi
+fi
 
 touch versions.yml
 """
-stub:
-    def prefix = "${meta.id}.${meta.sample}.concordance"
-"""
-touch versions.yml ${prefix}.txt
-"""
 }
+
+
 
 process PLOT_CONCORDANCE {
 label "process_single"
@@ -586,22 +433,23 @@ afterScript "rm -rf TMP"
 input:
 	tuple val(meta),path("DATA/??.txt")
 output:
-	tuple val(meta),path("*.tsv"),emit:table
+	tuple val(meta),path("*.tsv.gz"),emit:table
 	path("versions.yml"),emit:versions
 script:
 	def prefix= task.ext.prefix?:"${meta.id}.concordance"
 """
 mkdir -p TMP
-echo -e 'Query_Sample\tGenotyped_Sample\tDiscordance\tAverage_-log_P(HWE)\tNumber_of_sites_compared\tNumber_of_matching_genotypes\tfraction\tbest' > ${prefix}.tsv
-find DATA -name "*.txt" -exec cat '{}' ';'  | LC_ALL=C sort -S ${task.memory.kilo} -T TMP -t '\t' -k7,7gr  >> ${prefix}.tsv
+echo -e 'Query_Sample\tGenotyped_Sample\tDiscordance\tAverage_-log_P(HWE)\tNumber_of_sites_compared\tNumber_of_matching_genotypes\tfraction\tbest' |gzip > ${prefix}.tsv.gz
+find DATA -name "*.txt" -exec gunzip -c '{}' ';'  | LC_ALL=C sort -S ${task.memory.kilo} -T TMP -t '\t' -k7,7gr -k6,6nr | gzip --best >> ${prefix}.tsv.gz
 touch versions.yml
 """
 stub:
 	def prefix= task.ext.prefix?:"${meta.id}.concordance"
 """
-touch versions.yml ${prefix}.tsv
+touch versions.yml ${prefix}.tsv.gz
 """
 }
+
 
 
 process PLOT_INDEX_STATS {
@@ -616,7 +464,7 @@ output:
 	tuple val(meta),path("*.pdf"),emit:pdf
 	path("versions.yml"),emit:versions
 script:
-	def prefix= task.ext.prefix?:"${meta.id}.plot"
+	def _prefix= task.ext.prefix?:"${meta.id}.plot"
 """
 touch versions.yml
 mkdir -p TMP
@@ -648,7 +496,7 @@ touch versions.yml
 """
 
 stub:
-	def prefix= task.ext.prefix?:"${meta.id}.plot"
+	def _prefix= task.ext.prefix?:"${meta.id}.plot"
 """
 touch versions.yml 
 """

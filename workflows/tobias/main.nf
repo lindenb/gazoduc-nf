@@ -1,17 +1,97 @@
+/*
+
+Copyright (c) 2026 Pierre Lindenbaum
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+The MIT License (MIT)
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+*/
+include { isBlank                                  } from '../../modules/utils/functions.nf'
+include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref2'
+include { SAMTOOLS_MERGE                           } from '../../modules/samtools/merge3'
 
 workflow {
-	TOBIAS(params.fasta, file(params.blacklist),file(params.samplesheet),file(params.jaspar))
-	}
+	def metadata = [id:"tobias"]
+	versions = channel.empty()
+_	multiqc  = channel.empty()
 
-def TOBIAS_CONTAINER = "https://depot.galaxyproject.org/singularity/tobias:0.13.3--py37h37892f8_0"
 
-workflow TOBIAS {
-	take:
-		fasta
-		blacklist
-		samplesheet
-		jasparDir
-	main:
+	if(params.fasta==null) {
+			exit(-1,"undefined --fasta");
+			}
+	if(params.samplesheet==null) {
+			exit(-1,"undefined --samplesheet");
+			}
+	
+  /***************************************************
+   *
+   *  PREPARE FASTA REFERENCE
+   *
+   */
+	PREPARE_ONE_REFERENCE(
+			metadata.plus(
+				with_bed : true,
+				with_scatter : false,
+				with_complement : false
+				),
+			channel.of(params.fasta)
+				.map{t->file(t,checkIfExists:true)}
+				.map{t->[[id:t.baseName],t]}
+			)
+	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
+
+
+
+	bams_ch = Channel.fromPath("${params.samplesheet}")
+		.splitCsv(sep:'\t',header:true)
+		.map{row->
+			if(isBlank(row.bam)) exit(-1,"bam missing in ${row}");
+			if(isBlank(row.condition)) exit(-1,"condition missing in ${row}");
+			if(isBlank(row.id)) {
+				row=row.plus(id: "${row.bam.md5()}")
+				}
+			if(isBlank(row.bai)) {
+				row=row.plus(bai:"${row.bam}.bai")
+				}
+			return row;
+			}
+		.map{row->[
+			[id:"${row.id}",condition:"${row.condition}"],
+			file("${row.bam}",checkIfExists:true),
+			file("${row.bai}",checkIfExists:true)
+			]}
+
+
+	MACS3_CALLPEAKS(bams_ch)
+	versions = versions.mix(MACS3_CALLPEAKS.out.versions)
+	
+	SAMTOOLS_MERGE(
+		PREPARE_ONE_REFERENCE.out.fasta,
+		PREPARE_ONE_REFERENCE.out.fai,
+		bams_ch
+			.map{meta,bam,_bai->[[id:meta.condition,condition:meta.condition],bam]}
+			.groupTuple()
+			.map{meta,bams->[meta,bams.sort()]}
+		)
+	versions = versions.mix(SAMTOOLS_MERGE.out.versions)
+
+
 		ref_ch = channel.of([file(fasta),file(fasta+".fai")])
 
 		conditions_ch = channel.of(params.conditions.split("[,; ]")).
@@ -129,6 +209,29 @@ workflow TOBIAS {
 	}
 
 
+process MACS3_CALLPEAKS {
+tag "${meta.id}"
+label "process_single"
+input:
+	tuple val(meta),path(bam),path(bai)
+script:
+	def args1= task.ext.args1?:""
+	def prefix = task.ext.prefix?"${meta.id}_raw"
+"""
+mkdir -p TMP
+
+macs3 callpeak \\
+	-t ${bam} \\
+	--name "${meta.id}" \\
+	--outdir TMP \\
+	${args1}  &> ${meta.id}.log
+	
+mv TMP/*.broadPeak ${prefix}.bed
+touch versions.yml
+"""
+}
+
+
 /**
 
 Similar to other enzymes used in chromatin accessibility assays (e.g. DNaseI for DNase-seq), the Tn5 transposase harbours an inherent insertion bias.
@@ -198,16 +301,25 @@ mv -v TMP/${id}.footprint.bw ./
 
 
 process DOWNLOAD_JASPAR {
-executor "local"
+label "process_single"
 afterScript "rm -rf TMP"
+input:
+	val(meta)
 output:
-	path("jaspar"),emit:output
+	tuple val(meta),path("jaspar"),emit:jaspar
+	path("versions.yml"),emit:versions
 script:
+	def url=task.ext.url?:"https://jaspar.elixir.no/download/data/2024/CORE/JASPAR2024_CORE_non-redundant_pfms_jaspar.zip"
 """
 mkdir -p TMP
-wget -O TMP/jeter.zip  "https://jaspar.elixir.no/download/data/2024/CORE/JASPAR2024_CORE_non-redundant_pfms_jaspar.zip"
+wget -O TMP/jeter.zip  "${url}"
 (cd TMP && unzip -o jeter.zip && rm -vf jeter.zip)
 mv -v TMP jaspar
+
+cat << EOF > versions.yml
+${task.process}:
+	url: ${url}
+EOF
 """
 }
 
@@ -222,18 +334,20 @@ process FORMAT_MOTIFS {
 tag "${jaspar}"
 container  "${TOBIAS_CONTAINER}"
 input:
-	path(jaspar)
+	tuple val(meta),path(jaspar)
 output:
-	path("joined_motifs.jaspar"),emit:output
+	tuple val(meta),path("*.txt"),emit:motifs
 script:
+	def args1=task.ext.args1?:""
+	def prefix=task.ext.prefix?:"${meta.id}.format_motifs"
 """
 mkdir -p TMP
 TOBIAS FormatMotifs \\
+	${args1} \\
 	--input ${jaspar}/* \\
 	--task join \\
-	--output TMP/joined_motifs.jaspar
+	--output ${prefix}.txt &> ${prefix}.log
 
-mv -v TMP/joined_motifs.jaspar ./
 """
 }
 
@@ -374,3 +488,30 @@ TOBIAS PlotAggregate \\
 	--share_y both --plot_boundaries --title "${id1}_${id2}"
 """
 }
+
+
+process PLOT_HEATMAP {
+script:
+	def prefix=task.ext.prefix?:"${meta.id}heatmap_comparison"
+"""
+TOBIAS PlotHeatmap \\
+	--signals/results/bias_correction/CMC_CONTROL_corrected.bw/results/bias_correction/CMC_KLF12_B10_corrected.bw/results/bias_correction/CMC_KLF12_F5_corrected.bw \\
+		--output ${prefix}.pdf \\
+		 ${bound_unbound_bed.collect{a->"--TFBS ${a[0]} ${a[1]}"}.join(" ")} \\
+		--signal_labels "${labels}" \\
+		--title '${meta.id} heatmap across conditions' \\
+		--sort-by -1 \\
+		--share_colorbar > ${prefix}.log
+"""
+}
+
+
+
+intervene venn \\
+	--input ${beds.join(" ")} \\
+	--output TMP \\
+	--names 'CMC_CONTROL bound sites','CMC_KLF12_B10 bound sites','CMC_KLF12_F5 bound sites' \\
+	--title 'Overlap of sites for TF: Deaf1_MA0185.2' > /dev/null 
+
+
+cp TMP/Intervene_venn.pdf Deaf1_MA0185.2_venn_diagram.pdf 

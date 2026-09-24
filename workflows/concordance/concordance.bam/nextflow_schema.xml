@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<schema name="concordance.bams">
+  <description>Concordance bams</description>
+  <params>
+    <section name="Input">
+      <param name="fasta" type="path">
+		<description>path to fasta reference</description>
+	  </param>
+		<param name="truth_bams" type="path">
+            <description>list of BAMS used as the truth bams. One BAM per line.</description>
+        </param>
+
+        <param name="call_bams" type="path">
+            <description>list of BAMS used as the call bams. One BAM per line.</description>
+        </param>
+		
+		<param name="bed_cluster_size" type="string">
+            <description>--size value for jvarkit/bedcluster when parallelizing by bed</description>
+        </param>
+
+
+
+    </section>
+  </params>
+
+</schema>

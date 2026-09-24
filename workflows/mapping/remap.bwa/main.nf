@@ -31,23 +31,59 @@ Takes a mapped set of BAM or CRAM files and remap them on a new reference
 */
 
 
-include {REMAP_BWA_01} from '../../../subworkflows/mapping/remap.bwa'
-include {dumpParams;runOnComplete} from '../../../modules/utils/functions.nf'
+include { runOnComplete                          } from '../../../modules/utils/functions.nf'
+include { PREPARE_ONE_REFERENCE                  } from '../../../subworkflows/samtools/prepare.one.ref2'
+include { READ_SAMPLESHEET                       } from '../../../subworkflows/nf/read_samplesheet'
+include { META_TO_BAMS                           } from '../../../subworkflows/samtools/meta2bams2'
 
 
 
-if( params.help ) {
-    dumpParams(params);
-    exit 0
-}  else {
-    dumpParams(params);
-}
 
 
 workflow {
-	genome = channel.of(file(params.fasta), file(params.fai) , file(params.dict)).collect()
-	remap_ch = REMAP_BWA_01(genome, channel.fromPath(params.samplesheet), file(params.bed))
-	}
+    versions = channel.empty()
+    multiqc = channel.empty()
+    
+    metadata= [id:"remap"]
 
-runOnComplete(workflow);
+
+	if(params.fasta==null) {
+		exit(-1,"undefined --fasta");
+		}
+    
+	if(params.samplesheet==null) {
+		exit(-1,"undefined --samplesheet");
+		}
+    
+    PREPARE_ONE_REFERENCE(
+   		metadata.plus(
+			with_bed :false,
+			with_scatter:  isBlank(params.bed)
+			),
+   		channel.of("${params.fasta}")
+			.map{f->file(f,checkIfExists:true)}
+			.map{f->[[id:f.baseName],file(f)]}
+   		)
+	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
+
+    READ_SAMPLESHEET(
+			[arg_name:"samplesheet"],
+			"${params.samplesheet}"
+			)
+	versions = versions.mix(READ_SAMPLESHEET.out.versions)
+
+	META_TO_BAMS(
+			metadata ,
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+            PREPARE_ONE_REFERENCE.out.dict,
+			SAMPLESHEET_TRUTH.out.samplesheet
+			)
+	versions = versions.mix(META_TO_BAMS.out.versions)
+    
+
+    runOnComplete(workflow);
+    }
+
+
 

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<schema bame="bam2fastq">
+  <description>Bam to fastq</description>
+  <params>
+    <section name="Input">
+      <param name="samplesheet" type="path">
+      </param>
+	  <param name="fasta" type="path">
+			<description>main fasta</description>
+      </param>
+	  <param name="bed" type="path">
+			<description>main bed file</description>
+      </param>
+	
+
+    </section>
+  </params>
+
+</schema>

@@ -39,6 +39,7 @@ output:
 script:
     verify(((bams instanceof Path) && bams.name.endsWith(".list")) || (bams instanceof List),"bam input should be an array of a path with '.list' suffix")
     verify(((reference_files instanceof Path) && (reference_files.name.endsWith(".list") || reference_files.name.endsWith("a")) || (reference_files instanceof List)),"reference input should be an array of a path with '.list' suffix or a path to an indexed fasta. got '${reference_files}'" )
+    //if(bams instanceof List) verify(bams.size()>0,"bams list is empty ?")
 
     def args1 = task.ext.args1?:""
     // check sample is defined
@@ -80,12 +81,12 @@ elif ${(reference_files instanceof Path)}
 then
 
     # input is path to fasta file, give full path to get fai
-    echo '${reference_files.toRealPath()}' > TMP/references.tsv
+    echo '${reference_files instanceof Path?reference_files.toRealPath():""}' > TMP/references.tsv
 
 else 
 
 
-cat << EOF | { grep -E '\\.(fa|fasta|fna)\$' || true ; } > TMP/references.txt
+cat << EOF | { grep -E '\\.(fa|fasta|fna)\$' || true ; } > TMP/references.tsv
 ${(reference_files instanceof Path)?"":reference_files.collect{f->f.toRealPath()}.join("\n")}
 EOF
 

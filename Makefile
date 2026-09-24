@@ -11,7 +11,7 @@ test:
 lint:
 	nextflow lint \
 		modules \
-		$(addprefix workflows/,vcf.genotyping rvtests alphagenome.variant_scoring allsv af.freq.gnomad.vs.vcf concordance/concordance.vcf.bam concordance/concordance.vcf.vcf sv.genotyping delly2 manta regenie ultrarares annotation/svannot annotation/fastannot graphtyper knowledge.base  somalier/somalier.bams wgselect pihat igvreports2 dragen.directory plotcoverage truvari vcfmerge wgsim liftovervcf expansionhunter.denovo expansionhunter indexcov sashimi.encode smoove unmapped bwa gatk/haplotypecaller nfcoreatacseq2hub bam2bedgraph burden.flatten)
+		$(addprefix workflows/,vcf.genotyping rvtests alphagenome.variant_scoring allsv af.freq.gnomad.vs.vcf concordance/concordance.vcf.bam concordance/concordance.bam concordance/concordance.vcf.vcf sv.genotyping delly2 manta regenie ultrarares annotation/svannot annotation/fastannot graphtyper knowledge.base  somalier/somalier.bams wgselect pihat igvreports2 dragen.directory plotcoverage truvari vcfmerge wgsim liftovervcf expansionhunter.denovo expansionhunter indexcov sashimi.encode smoove unmapped bwa gatk/haplotypecaller nfcoreatacseq2hub bam2bedgraph burden.flatten)
 
 schema: src/xsl/metadata2json.xslt
 	find ./workflows -type f -name "nextflow_schema.xml" |\

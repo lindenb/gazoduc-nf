@@ -25,7 +25,7 @@ SOFTWARE.
 
 
 process SAMTOOLS_MERGE {
-tag "${meta.id?:""}"
+tag "${meta.id}"
 label "process_single"
 conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 afterScript "rm -rf TMP"
@@ -38,14 +38,16 @@ output:
 	path("versions.yml"),emit:versions
 script:
 	def prefix = task.ext.prefix?:"${meta.id}.merged"
+	def args1 = task.ext.args1?:""
 """
 hostname 2>&1
-mkdir TMP
+mkdir -p TMP
 
 find BAMS \\( -name "*.bam" -o -name "*.cram" \\) | sort -V > TMP/jeter.list
 
 
 samtools merge \\
+	${args1} \\
 	--reference "${fasta}" \\
 	--threads ${task.cpus} \\
 	-o TMP/${prefix}.bam \\

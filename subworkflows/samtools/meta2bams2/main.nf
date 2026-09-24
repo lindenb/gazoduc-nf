@@ -127,7 +127,6 @@ main:
         .map{t->if(isBlank(t[0])) exit(-1,"No sample name for ${t}"); return t;}
         .map{row->[file(row[1]).toRealPath().toString(),[sample:row[0]]]}
     
-
     fixed_sample_ch= ch2.no_sample
         .map{meta,bam,bai,fasta,fai,dict->[bam.toRealPath().toString(),meta,bam,bai,fasta,fai,dict]}
         .join(ch3, failOnDuplicate:true, failOnMismatch:true)

@@ -1,8 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="SAMTOOLS_MERGE">
+<description>merge BAM files</description>
 <input>
+	<tuple>
+		<val name="meta1/>
+		<path name="fasta"/>
+	</tuple>
+	<tuple>
+		<val name="meta2/>
+		<path name="fai"/>
+	</tuple>
+	<tuple>
+		<val name="meta/>
+		<path pattern="BAMS/*"/>
+	</tuple>
 </input>
 <output>
+	<tuple name="bam">
+		<val name="meta"/>
+		<path pattern="*.bam"/>
+		<path pattern="*.bai"/>
+	</tuple>
+	<path name="versions" path="versions.yml"/>
 </output>
 </process>

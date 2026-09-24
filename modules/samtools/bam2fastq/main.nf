@@ -25,24 +25,27 @@ SOFTWARE.
 
 
 process BAM_TO_FASTQ {
-tag "${meta.id?:bam.name}"
-label "process_medium"
+tag "${meta.id}"
+label "process_single"
 afterScript "rm -rf TMP"
 conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 input:
-	tuple val(meta),path(bam),path(bai),path(fasta),path(fai),path(optional_bed)
+	tuple val(meta1),path(fasta)
+	tuple val(meta2),path(fai)
+	tuple val(meta3),path(opt_bed)
+	tuple val(meta ),path(bam),path(bai)
 output:
-	tuple val(meta),
-			path("*.paired.R1.fq.gz"),
-			path("*.paired.R2.fq.gz"),
-			path("*.singleton.fq.gz"),
-			path("*.other.fq.gz"),emit:fastq
+	tuple val(meta),path("*.paired.R1.fq.gz"),emit:R1
+	tuple val(meta),path("*.paired.R2.fq.gz"),emit:R1
+	tuple val(meta),path("*.singleton.fq.gz"),emit:singleton
+	tuple val(meta),path("*.other.fq.gz"),emit:other
 	path("versions.yml"),emit:versions
 script:
 	def has_bed = optional_bed?true:false
 	def reference_arg = (fasta?"--reference \"${fasta}\"":"")
-	def fetch_pairs = task.attempt==1?" --fetch-pairs ":""
-	def prefix = task.ext.prefix?:(meta.id?:bam.baseName)
+	def args1 = task.ext.args1?:"" // e.g: --fetch-pairs
+	def args2 = task.ext.args2?:"" 
+	def prefix = task.ext.prefix?:"${meta.id}"
 """
 hostname 1>&2
 set -o pipefail
@@ -56,7 +59,7 @@ then
 	samtools view  \\
 		--fast \\
 		--threads ${task.cpus} \\
-		${fetch_pairs} \\
+		${args1} \\
 		${reference_arg} \\
 		-M \\
 		-O BAM \\
@@ -68,8 +71,9 @@ fi
 
 # collate
 samtools collate \\
+	${args2} \\
 	-f \\
-	--threads ${(task.cpus as int) -1} \\
+	--threads ${task.cpus} \\
 	-O \\
 	-u \\
 	-no-PG \\
@@ -101,4 +105,3 @@ touch ${meta.id}.other.fq.gz
 touch versions.yml
 """
 }
-
