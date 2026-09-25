@@ -150,7 +150,7 @@ main:
 
 		if(parseBoolean(metadata.with_complement)) {
 			dispatch_ch = fai.join(SCATTER_TO_BED.out.bed)
-				.multiMap{_id,meta,faidx,bed->
+				.multiMap{meta,faidx,bed->
 					fai: [meta,faidx]
 					bed:  [meta,bed]
 				}

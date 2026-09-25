@@ -58,10 +58,18 @@ cat "${moduleDir}/makefile.template" > Makefile
 touch TMP/samples.txt
 find \${PWD}/REFS/ \\( -name "*.fa" -o  -name "*.fna" -o -name "*.fasta" \\) | sort -T TMP -V >> TMP/references.list
 
+if ${bam_and_bai_files instanceof Path && bam_and_bai_files.name.endsWith(".list")}
+then
+
+cat "${bam_and_bai_files.name}" | samtools samples -f "${fasta}" -F TMP/references.list | sort -t '\t' -k1,1 > TMP/bams.tsv
+
+else
 
 cat << 'EOF' | grep am | samtools samples -f "${fasta}" -F TMP/references.list | sort -t '\t' -k1,1 > TMP/bams.tsv
-${bam_and_bai_files.findAll{F->F.name.endsWith(".cram") || F.name.endsWith(".bam")}.join("\n")}
+${bam_and_bai_files instanceof Path && bam_and_bai_files.name.endsWith(".list")?"":bam_and_bai_files.findAll{F->F.name.endsWith(".cram") || F.name.endsWith(".bam")}.join("\n")}
 EOF
+
+fi
 
 test -s TMP/bams.tsv
 

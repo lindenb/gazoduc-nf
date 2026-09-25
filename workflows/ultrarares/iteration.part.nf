@@ -59,6 +59,7 @@ take:
 main:
 	versions = channel.empty()
 
+
 	ANY_ITER_GATK_BAM2VCF_MAKE(
 		fasta,
 		fai,

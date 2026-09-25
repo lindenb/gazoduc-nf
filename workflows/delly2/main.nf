@@ -26,7 +26,7 @@ nextflow.enable.dsl=2
 //include {ANNOTATE_SV_VCF_01} from "../../subworkflows/annotation/annotation.sv.01.nf"
 include { assertKeyExistsAndNotEmpty               } from '../../modules/utils/functions.nf'
 include { parseBoolean                             } from '../../modules/utils/functions.nf'
-include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref'
+include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref2'
 include { META_TO_PED                              } from '../../subworkflows/pedigree/meta2ped'
 include { MULTIQC                                  } from '../../subworkflows/multiqc'
 include { META_TO_BAMS                             } from '../../subworkflows/samtools/meta2bams2'
@@ -62,7 +62,11 @@ workflow {
       		id: "delly2"
       		]
   		PREPARE_ONE_REFERENCE(
-			metadata,
+			metadata.plus(
+				with_scatter:true,
+				with_complement:true,
+				with_bed:true
+				),
 			channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
 			)
   		versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
@@ -92,7 +96,7 @@ workflow {
 			)
     	versions = versions.mix(META_TO_PED.out.versions)
     	
-		exclude_bed = PREPARE_ONE_REFERENCE.out.complement_bed.first()
+		exclude_bed = PREPARE_ONE_REFERENCE.out.complement_bed
 
 		DOWNLOAD_EXCLUDE(
 			PREPARE_ONE_REFERENCE.out.fasta,

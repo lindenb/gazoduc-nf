@@ -42,7 +42,7 @@ include { parseBoolean                             } from '../../modules/utils/f
 include { SAMTOOLS_STATS                           } from '../../modules/samtools/stats'
 include { MULTIQC                                  } from '../../modules/multiqc'
 include { COMPILE_VERSIONS                         } from '../../modules/versions/main.nf'
-include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref'
+include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref2'
 include { META_TO_BAMS                             } from '../../subworkflows/samtools/meta2bams2'
 include { READ_SAMPLESHEET                         } from '../../subworkflows/nf/read_samplesheet'
 include { GTF_INPUT                                } from '../../subworkflows/nf/gtf_input'
@@ -172,12 +172,17 @@ workflow {
    *
    */
 	PREPARE_ONE_REFERENCE(
-			metadata,
+			metadata.plus(
+				with_bed : true,
+				with_scatter : true,
+				with_complement : true
+				),
 			channel.of(params.fasta)
 				.map{f->file(f)}
 				.map{f->[[id:f.baseName],f]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
+
 
 
 	/* no fastq samplesheet */
@@ -252,7 +257,6 @@ workflow {
 		}
 	else
 		{
-		
 		BEDTOOLS_INTERSECT(
 			PREPARE_ONE_REFERENCE.out.fai,
 			 channel.of(params.bed)
@@ -263,9 +267,12 @@ workflow {
 			)
 		versions = versions.mix(BEDTOOLS_INTERSECT.out.versions)
 		bed = BEDTOOLS_INTERSECT.out.bed
+		
 		}
 
 	bec_concat_ch = channel.empty()
+
+
 
 	// add poly-NNN in the genome
 	bec_concat_ch = bec_concat_ch.mix(PREPARE_ONE_REFERENCE.out.complement_bed)
@@ -319,55 +326,66 @@ workflow {
 		.map{f->(f instanceof List)?f:[f]}
 		.flatMap()
 		.map{bedf->[[id:bedf.baseName],bedf]}
-	
+
 
 	bams_list10   = META_TO_BAMS.out.bams
 		.map{meta,bam,bai,_fasta,_fai,_dict->[meta,bam,bai]}
 		.collect(flat:false)
 		.flatMap{r->fractionate(r,("${params.iter_10_n_bams}" as int))}
-		.flatMap{_meta,bam,bai->[bam,bai]}
-		.collect(flat:true,sort:true)
-		.map{files->[[id:"list10"],files]}
+		.map{_meta,bam,_bai->bam}
+		.map{f->"${f.toRealPath()}"}
+		.collectFile(name: 'list10.list', newLine: true, sort:true)
+		.map{f->[[id:"list10"],f]}
+
 
 	bams_list100   = META_TO_BAMS.out.bams
 		.map{meta,bam,bai,_fasta,_fai,_dict->[meta,bam,bai]}
 		.collect(flat:false)
 		.flatMap{r->fractionate(r,100)}
-		.flatMap{_meta,bam,bai->[bam,bai]}
-		.collect(flat:true,sort:true)
-		.map{files->[[id:"list100"],files]}
+		.map{_meta,bam,_bai->bam}
+		.map{f->"${f.toRealPath()}"}
+		.collectFile(name: 'list100.list', newLine: true, sort:true)
+		.map{f->[[id:"list100"],f]}
+
 
 	bams_list250   = META_TO_BAMS.out.bams
 		.map{meta,bam,bai,_fasta,_fai,_dict->[meta,bam,bai]}
 		.collect(flat:false)
 		.flatMap{r->fractionate(r,250)}
-		.flatMap{_meta,bam,bai->[bam,bai]}
-		.collect(flat:true,sort:true)
-		.map{files->[[id:"list250"],files]}
+		.map{_meta,bam,_bai->bam}
+		.map{f->"${f.toRealPath()}"}
+		.collectFile(name: 'list250.list', newLine: true, sort:true)
+		.map{f->[[id:"list250"],f]}
+
 
 	bams_list500   = META_TO_BAMS.out.bams
 		.map{meta,bam,bai,_fasta,_fai,_dict->[meta,bam,bai]}
 		.collect(flat:false)
 		.flatMap{r->fractionate(r,500)}
-		.flatMap{_meta,bam,bai->[bam,bai]}
-		.collect(flat:true,sort:true)
-		.map{files->[[id:"list500"],files]}
+		.map{_meta,bam,_bai->bam}
+		.map{f->"${f.toRealPath()}"}
+		.collectFile(name: 'list500.list', newLine: true, sort:true)
+		.map{f->[[id:"list500"],f]}
+
 	
 	bams_list1000   = META_TO_BAMS.out.bams
 		.map{meta,bam,bai,_fasta,_fai,_dict->[meta,bam,bai]}
 		.collect(flat:false)
 		.flatMap{r->fractionate(r,1000)}
-		.flatMap{_meta,bam,bai->[bam,bai]}
-		.collect(flat:true,sort:true)
-		.map{files->[[id:"list1000"],files]}
+		.map{_meta,bam,_bai->bam}
+		.map{f->"${f.toRealPath()}"}
+		.collectFile(name: 'list1000.list', newLine: true, sort:true)
+		.map{f->[[id:"list1000"],f]}
 
 	bams_listALL   = META_TO_BAMS.out.bams
 		.map{meta,bam,bai,_fasta,_fai,_dict->[meta,bam,bai]}
 		.collect(flat:false)
 		.flatMap{r->fractionate(r,-1)}
-		.flatMap{_meta,bam,bai->[bam,bai]}
-		.collect(flat:true,sort:true)
-		.map{files->[[id:"list_all"],files]}
+		.map{_meta,bam,_bai->bam}
+		.map{f->"${f.toRealPath()}"}
+		.collectFile(name: 'list_all.list', newLine: true, sort:true)
+		.map{f->[[id:"list_all"],f]}
+
 
 	/***************************************************
 	*
@@ -650,11 +668,12 @@ workflow {
 		)
 	versions = versions.mix(IGV_REPORT.out.versions)
 	}
-
+	
 	README(
 		metadata,
 		jvarkit_filter
 		)
+	
 	runOnComplete(workflow);
 }
 
