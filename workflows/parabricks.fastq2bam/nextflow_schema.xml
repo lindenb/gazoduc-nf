@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<schema>
+  <description>parabricks mapping workflow</description>
+  <params>
+    <section name="Input">
+    
+	<param name="fasta" type="path">
+	  	<description>fasta reference</description>
+    </param>
+
+	<param name="samplesheet" type="path">
+		<description>samplesheet</description>
+	</param>
+
+	<param name="with_fastqc" type="boolean">
+		<description>call fastqc</description>
+	</param>
+	<param name="with_fastp" type="boolean">
+		<description>trim read with fastp</description>
+	</param>
+
+	<param name="bwa_index_directory" type="path">
+	<description>pre generated BWA index directory</description>
+	</param>
+	<param name="bwa_index_args" type="string">
+	<description>extra arguments for bwa index</description>
+	</param>
+	<param name="with_bqsr" type="boolean">
+		<description>call BQSR</description>
+	</param>
+	<param name="known_indels_vcf" type="path">
+	<description>known_indels_vcf for BQSR</description>
+	</param>
+
+    </section>
+  </params>
+
+</schema>

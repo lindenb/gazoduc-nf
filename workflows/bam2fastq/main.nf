@@ -319,7 +319,7 @@ workflow {
     if(parseBoolean(params.with_fastqc)) {
         FASTQC(to_fastqc.map{meta,f->[meta.plus([id:"${removeCommonSuffixes(f.name)}",main_id:"${meta.id}"]),f]})
         versions = versions.mix(FASTQC.out.versions)
-        multiqc = multiqc.mix(FASTQC.out.zip.flatMap{_meta,f->f}.map{[[id:"${f.name}"],f]})
+        multiqc = multiqc.mix(FASTQC.out.zip.flatMap{_meta,f->f}.map{f->[[id:"${f.name}"],f]})
         }
 
     MAKE_SAMPLESHEET(samplesheet_out_ch.collect().sort())

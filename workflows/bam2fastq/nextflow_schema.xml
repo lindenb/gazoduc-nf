@@ -9,7 +9,7 @@
 			<description>main fasta</description>
       </param>
 	  <param name="bed" type="path">
-			<description>main bed file</description>
+			<description>main bed file. Method MUST be samtools if defined</description>
       </param>
       <param name="method" type="string">
 			<description>method name: samtools|gatk|pb|parabricks</description>
@@ -18,8 +18,12 @@
     <param name="with_md5" type="boolean">
 			<description>calculate md5 checksum for each fastq</description>
       </param>
-
-
+    <param name="with_fastqc" type="boolean">
+			<description>make fastqc report</description>
+      </param>
+   <param name="with_multiqc" type="boolean">
+			<description>make multiqc report</description>
+      </param>
     </section>
   </params>
 
