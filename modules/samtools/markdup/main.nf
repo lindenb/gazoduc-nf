@@ -34,7 +34,7 @@ input:
 	tuple val(meta2),path(fai)
 	tuple val(meta ),path(bam)
 output:
-	tuple val(meta),path("*.bam"),path("*.bai"),emit:bam
+	tuple val(meta),path("*.bam"),emit:bam
     tuple val(meta),path("*.json"),emit:json
 	path("versions.yml"),emit:versions
 script:
@@ -55,12 +55,7 @@ samtools markdup \\
     ${bam} TMP/${prefix}.bam
 
 
-samtools index \\
-	--threads ${task.cpus} \\
-	TMP/${prefix}.bam
-
 mv -v TMP/${prefix}.bam ./
-mv -v TMP/${prefix}.bam.bai ./
 mv -v TMP/${prefix}.json ./
 
 cat << END_VERSIONS > versions.yml
@@ -71,7 +66,7 @@ END_VERSIONS
 
 stub:
 """
-touch "${meta.id}.markdup.bam" "${meta.id}.markdup.bai" "${meta.id}.json"
+touch "${meta.id}.markdup.bam"  "${meta.id}.json"
 touch versions.yml
 """
 }

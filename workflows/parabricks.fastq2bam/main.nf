@@ -30,6 +30,7 @@ include { samplesheetToList                        } from 'plugin/nf-schema'
 include { runOnComplete                            } from '../../modules/utils/functions.nf'
 include { parseBoolean                             } from '../../modules/utils/functions.nf'
 include { isBlank                                  } from '../../modules/utils/functions.nf'
+include { MD5SUM                                   } from '../../modules/utils/md5sum'
 include { FASTQC as FASTQC_RAW                     } from '../../modules/fastqc'
 include { FASTQC as FASTQC_FILTERED                } from '../../modules/fastqc'
 include { FASTP_PAIRED                             } from '../../modules/fastp/fastp_paired'
@@ -114,7 +115,7 @@ multiqc = channel.empty()
   
   paired_end_ch.count()
     .filter{c->c<1L}
-    .subscribe{f,_a->exit(-1,"stylesheet is empty")}
+    .subscribe{_f,_a->exit(-1,"stylesheet is empty")}
   
   /** 
    * GENERATE RAW FASTQC
@@ -224,13 +225,17 @@ multiqc = channel.empty()
   versions = versions.mix(PB_FQ2BAM.out.versions)
   multiqc = multiqc.mix(PB_FQ2BAM.out.duplicate_metrics)
   bams_ch =  PB_FQ2BAM.out.bam
-  
+
+  MD5SUM(bams_ch.map{meta,bam,_bai->[meta,bam]})
+  versions = versions.mix(MD5SUM.out.versions)
+
   MAKE_SAMPLESHEET(
       bams_ch
         .map{meta,bam,bai->"${meta.id}\t${meta.sample}\t${params.outdir}/${meta.sample}/${params.prefix}${bam.name}\t${params.outdir}/${meta.sample}/${params.prefix}${bai.name}"}
         .collect()
         .sort()
     )
+
 
 
 	COMPILE_VERSIONS(versions.collect().map{t->t.sort()})

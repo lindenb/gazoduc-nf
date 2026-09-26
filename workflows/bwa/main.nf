@@ -25,37 +25,37 @@ SOFTWARE.
 nextflow.enable.dsl=2
 
 
-include {dumpParams                 } from '../../modules/utils/functions.nf'
-include {testKeyExistsAndNotEmpty   } from '../../modules/utils/functions.nf'
-include {assertKeyExistsAndNotEmpty } from '../../modules/utils/functions.nf'
-include {parseBoolean               } from '../../modules/utils/functions.nf'
-include {FASTQC                     } from '../../modules/fastqc'
-include {MAP_BWA                    } from '../../subworkflows/bwa/map.fastqs'
-include {BWA_INDEX                  } from '../../modules/bwa/index'
-include {runOnComplete              } from '../../modules/utils/functions.nf'
-include {PREPARE_ONE_REFERENCE      } from '../../subworkflows/samtools/prepare.one.ref'
-include {META_TO_PED                } from '../../subworkflows/pedigree/meta2ped'
-include {MULTIQC                    } from '../../subworkflows/multiqc'
-include {BAM_QC                     } from '../../subworkflows/bamqc'
-include {IF_EMPTY                   } from '../../subworkflows/nf/if_empty'
-include {SAMPLESHEET_TO_FASTQ       } from '../../subworkflows/samplesheet2fastq'
-include {VCF_INPUT                  } from '../../subworkflows/nf/vcf_input'
 
+include { samplesheetToList                        } from 'plugin/nf-schema'
+include { runOnComplete                            } from '../../modules/utils/functions.nf'
+include { parseBoolean                             } from '../../modules/utils/functions.nf'
+include { isBlank                                  } from '../../modules/utils/functions.nf'
+include { MD5SUM                                   } from '../../modules/utils/md5sum'
+include { FASTQC as FASTQC_RAW                     } from '../../modules/fastqc'
+include { FASTQC as FASTQC_FILTERED                } from '../../modules/fastqc'
+include { FASTP_PAIRED                             } from '../../modules/fastp/fastp_paired'
+include { FASTP_SINGLE                             } from '../../modules/fastp/fastp_single'
+include { MULTIQC                                  } from '../../modules/multiqc'
+include { COMPILE_VERSIONS                         } from '../../modules/versions'
+include { BWA_INDEX                                } from '../../modules/bwa/index'
+include { BWA_MEM as BWA_MEM_PAIRED                } from '../../modules/bwa/mem'
+include { BWA_MEM as BWA_MEM_SINGLE                } from '../../modules/bwa/mem'
+include { SAMTOOLS_MERGE                           } from '../../modules/samtools/merge'
+include { SAMTOOLS_INDEX as SAMTOOLS_INDEX1        } from '../../modules/samtools/index'
+include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref2'
+include { READ_SAMPLESHEET                         } from '../../subworkflows/nf/read_samplesheet'
+include { VCF_INPUT as KNOWN_INDELS_VCF_INPUT      } from '../../subworkflows/nf/vcf_input'
+include { MARK_DUPLICATES                          } from '../../modules/gatk/markduplicates'
+include { BQSR                                     } from '../../subworkflows/gatk/bqsr'
+include { SAMBAMBA_MARKDUP                         } from '../../modules/sambamba/markdup'
+include { SAMTOOLS_MARKDUPLICATES                  } from '../../subworkflows/samtools/markdup'
+include { SAMTOOLS_STATS                           } from '../../modules/samtools/stats'
+include { BAM_TO_CRAM                              } from '../../modules/samtools/bam2cram'
+include { MOSDEPTH                                 } from '../../modules/mosdepth'
 
-
-
-def hasKey(def h, def id) {
-	return h!=null && h[id]!=null && !(h[id].trim().isEmpty() || h[id].equals("."));
-	}
 
 workflow {
 
-		if( params.help ) {
-			dumpParams(params);
-			exit 0
-		}  else {
-			dumpParams(params);
-		}
 
 	if(params.samplesheet==null) {
 		exit(-1,"undefined --samplesheet");
@@ -64,170 +64,335 @@ workflow {
 		exit(-1,"undefined --fasta");
 		}
 
-	if(parseBoolean(params.with_bqsr) && params.known_sites==null) {
-		exit(-1,"defined --with_bqsr but --known_sites==null");
-		}
+	
 
-  	def workflow_metadata = [
+  	def metadata = [
       id: "bwa",
-      name: file(params.fasta).baseName,
-      ucsc_name: (params.ucsc_name?:"undefined")
       ]
-	def fasta = [ workflow_metadata, file(params.fasta)]
 	
 	versions = channel.empty()
-	multiqc_ch = channel.empty()
+	multiqc = channel.empty()
 
 
-	/**
-	 *
-	 * LOAD SAMPLESHEET
-	 *
-	 */
 
-	ch0 =  channel.fromPath(params.samplesheet);
+  /**
+   * read samplesheet
+   */
+  READ_SAMPLESHEET(
+        metadata.plus([arg_name:"samplesheet"]),
+        params.samplesheet
+        )
+  samplesheet_ch = READ_SAMPLESHEET.out.samplesheet
+  /* check samplesheet */
+  samplesheet_ch
+    .filter{row-> isBlank(row.sample)}
+    .subscribe{row->exit(-1,"sample missing in ${row}")}
+  
 
-	if(params.samplesheet.endsWith(".json")) {
-		ch0 = ch0.splitJson()
+  samplesheet_ch = samplesheet_ch.map{row->
+    if(!isBlank(row.id)) return row;
+    return row.plus(id:"${row.sample}");
+    }.view()
+  
+  samplesheet_ch
+    .map{row->["${row.id}",1]}
+    .groupTuple()
+    .filter{_sn,a->a.size()>1}
+    .subscribe{sn,_a->exit(-1,"duplicate id ${sn}")}
+	 
+  samplesheet_dispatch_ch = samplesheet_ch.branch{row->
+	single_end : !isBlank(row.fastq_1) && isBlank(row.fastq_2)
+	paired_end:  !isBlank(row.fastq_1) && !isBlank(row.fastq_2)
+	other: true
+  	}
+
+  samplesheet_dispatch_ch.other
+		.subscribe{row->exit(-1,"bad input check fastq_1 and fastq_2 in : ${row}")}
+
+  samplesheet_dispatch_ch.paired_end
+    .filter{row-> isBlank(row.fastq_1) || !file("${row.fastq_1}").exists()}
+    .subscribe{row->exit(-1,"fastq_1 missing in ${row}")}
+  samplesheet_dispatch_ch.paired_end
+    .filter{row-> isBlank(row.fastq_2) || !file("${row.fastq_2}").exists()}
+    .subscribe{row->exit(-1,"fastq_2 missing in ${row}")}
+  samplesheet_dispatch_ch.paired_end
+    .filter{row-> "${row.fastq_1}"=="${row.fastq_2}"}
+    .subscribe{row->exit(-1,"fastq_1==fastq_2 in ${row}")}
+
+
+  samplesheet_dispatch_ch.single_end
+   	 	.filter{row-> isBlank(row.fastq_1) || !file("${row.fastq_1}").exists()}
+		.subscribe{row->exit(-1,"fastq_1 missing in ${row}")}
+
+
+
+  samplesheet_dispatch_ch.paired_end
+    .flatMap{row-> [file("${row.fastq_1}"),file("${row.fastq_2}")]}
+	.mix( samplesheet_dispatch_ch.single_end.map{row->file("${row.fastq_1}")})
+    .map{f->["${f.toRealPath()}",1]}
+    .groupTuple()
+    .filter{_f,a->a.size()>1}
+    .subscribe{f,_a->exit(-1,"duplicate fastq ${f}")}
+
+  
+
+  paired_end_ch = samplesheet_dispatch_ch.paired_end
+    .map{row->[
+      row.findAll{k,_v->!k.matches("(fastq_1|fastq_2)")},
+      file("${row.fastq_1}"),
+      file("${row.fastq_2}")
+      ]}
+  
+   single_end_ch = samplesheet_dispatch_ch.single_end
+    .map{row->[
+      row.findAll{k,_v->!k.matches("(fastq_1|fastq_2)")},
+      file("${row.fastq_1}")
+      ]}
+
+  paired_end_ch
+  	.mix(single_end_ch)
+	.count()
+    .filter{c->c<1L}
+    .subscribe{_f,_a->exit(-1,"stylesheet is empty")}
+  
+  /** 
+   * GENERATE RAW FASTQC
+   */
+  if(parseBoolean(params.with_fastqc)) {
+    FASTQC_RAW(
+        paired_end_ch.flatMap{meta,R1,R2->[
+          [meta.plus(id:"${meta.id}.R1"),R1],
+          [meta.plus(id:"${meta.id}.R2"),R2]
+          ]}
+		.mix(single_end_ch.map{meta,R0->[meta.plus(id:"${meta.id}.R0"),R0]})
+      )
+    versions = versions.mix(FASTQC_RAW.out.versions)
+    multiqc = multiqc.mix(FASTQC_RAW.out.zip)
+    }
+  /** 
+   * apply fastp
+   */
+  if(parseBoolean(params.with_fastp)) {
+    FASTP_PAIRED(paired_end_ch)
+    versions = versions.mix(FASTP_PAIRED.out.versions)
+    multiqc = multiqc.mix(FASTP_PAIRED.out.json)
+    paired_end_ch = FASTP_PAIRED.out.fastq
+
+	FASTP_SINGLE(single_end_ch)
+    versions = versions.mix(FASTP_SINGLE.out.versions)
+    multiqc = multiqc.mix(FASTP_SINGLE.out.json)
+    single_end_ch = FASTP_SINGLE.out.fastq
+
+
+    if(parseBoolean(params.with_fastqc)) {
+		FASTQC_FILTERED(
+			paired_end_ch.flatMap{meta,R1,R2->[
+			[meta.plus(id:"${meta.id}.R1"),R1],
+			[meta.plus(id:"${meta.id}.R2"),R2]
+			]}
+			.mix(single_end_ch.map{meta,R0->[meta.plus(id:"${meta.id}.R0"),R0]})
+		)
+		versions = versions.mix(FASTQC_FILTERED.out.versions)
+		multiqc = multiqc.mix(FASTQC_FILTERED.out.zip)
+		}
+  }
+
+  /***************************************************
+   *
+   *  PREPARE FASTA REFERENCE
+   *
+   */
+        PREPARE_ONE_REFERENCE(
+                metadata.plus([
+        with_bed: false,
+        with_scatter : false
+    	]),        
+	channel.fromPath("${params.fasta}")
+    		  .map{f->[[id:"${f.baseName}"],f]}
+        )
+        versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
+	
+  /***************************************************
+   *
+   *  Index FASTA For BWA
+   *
+   */
+  if(!isBlank(params.bwa_index_directory)) {
+    bwa_dir_ch = [[id:"bwaindex"],file("${params.bwa_index_directory}")];
+    }
+  else
+    {
+    BWA_INDEX(PREPARE_ONE_REFERENCE.out.fasta)
+    versions = versions.mix(BWA_INDEX.out.versions)
+    bwa_dir_ch = BWA_INDEX.out.bwa_index
+    }
+
+
+	BWA_MEM_PAIRED(
+		PREPARE_ONE_REFERENCE.out.fasta,
+		PREPARE_ONE_REFERENCE.out.fai,
+		bwa_dir_ch,
+		[[id:"nobed"],[]],
+ 	    paired_end_ch
+		)
+	versions = versions.mix(BWA_MEM_PAIRED.out.versions)
+
+	BWA_MEM_SINGLE(
+		PREPARE_ONE_REFERENCE.out.fasta,
+		PREPARE_ONE_REFERENCE.out.fai,
+		bwa_dir_ch,
+		[[id:"nobed"],[]],
+ 	    	single_end_ch.map{meta,R1->[meta,R1,[]]}
+		)
+	versions = versions.mix(BWA_MEM_SINGLE.out.versions)
+
+	bams_ch = BWA_MEM_PAIRED.out.bam
+		.mix(BWA_MEM_SINGLE.out.bam)
+		.map{meta,bam->["${meta.sample}",[meta,bam] ]}
+		.groupTuple()
+		.map{sample,array->[sample,array.sort()]}
+		.map{sample,array->[array[0][0].plus(id:"${sample}"),array.collect{A->A[1]}.sort()]}		
+		.view()
+
+
+//	bams_ch.view()
+
+
+	if(params.markdup_method.matches("(gatk|picard)")) {
+		MARK_DUPLICATES(
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+			PREPARE_ONE_REFERENCE.out.dict,
+			bams_ch
+			)
+		versions = versions.mix(MARK_DUPLICATES.out.versions)
+		bams_ch = MARK_DUPLICATES.out.bam
+		}
+	else if(params.markdup_method.matches("(none|sambamba|samtools)")) {
+		dispatch_ch= bams_ch.branch{_meta,bam_array->
+				needmerge: bam_array.size() > 1
+				one: true
+				}
+		
+		SAMTOOLS_MERGE(
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+			dispatch_ch.needmerge
+			)
+		versions = versions.mix(SAMTOOLS_MERGE.out.versions)
+            
+
+		bams_ch =  SAMTOOLS_MERGE.out.bam
+				.mix(dispatch_ch.one)
+		versions = versions.mix(SAMTOOLS_MERGE.out.versions)
+
+		if(params.markdup_method=="sambamba") {
+			SAMBAMBA_MARKDUP(bams_ch)
+			versions = versions.mix(SAMBAMBA_MARKDUP.out.versions)
+			bams_ch = SAMBAMBA_MARKDUP.out.bam
+			}
+		else if(params.markdup_method=="samtools") {
+			SAMTOOLS_MARKDUPLICATES(
+				metadata,
+				PREPARE_ONE_REFERENCE.out.fasta,
+				PREPARE_ONE_REFERENCE.out.fai,
+				bams_ch
+				)
+			versions = versions.mix(SAMTOOLS_MARKDUPLICATES.out.versions)
+			multiqc = versions.mix(SAMTOOLS_MARKDUPLICATES.out.multiqc)
+			bams_ch = SAMTOOLS_MARKDUPLICATES.out.bams
+			}
+		else if(params.markdup_method=="none") {
+			//nothing
+			}
+		else
+			{
+			exit(-1,"unexpected mardup method")
+			}
 		}
 	else
 		{
-		ch0 =  ch0.splitCsv(header:true,sep:',')
+		exit(-1,"bad mardup method")
 		}
 
-	ch0 = ch0
-		.map{t->assertKeyExistsAndNotEmpty(t,"sample")}
-        .map{h->hasKey(h,"id")?h:h.plus(id:h.sample)}
-    
-	SAMPLESHEET_TO_FASTQ(
-		workflow_metadata.plus([
-			bam2fastq_method : params.bam2fastq_method
-			]),
-		ch0
-		)
-	versions = versions.mix(SAMPLESHEET_TO_FASTQ.out.versions)
-
-    META_TO_PED(
-		workflow_metadata,
-		channel.empty(),
-		ch0
-		)
-    versions = versions.mix(META_TO_PED.out.versions)
-    
-	bed = channel.of([[id:"nobed"],[]]).first()
-	
-	PREPARE_ONE_REFERENCE(workflow_metadata,channel.of(fasta))
-	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
-	
-	
-	if(params.bwa_index_directory!=null) {
-		BWADir = [[id:"bwaindex"],file(params.bwa_index_directory)];
-		}
-	else
-		{
-		BWA_INDEX(PREPARE_ONE_REFERENCE.out.fasta)
-		versions = versions.mix(BWA_INDEX.out.versions)
-		BWADir = BWA_INDEX.out.bwa_index
-		}
-
-
-	vcf_for_bqsr= channel.empty()
-
-	if(params.known_sites!=null) {
-		VCF_INPUT([
+		
+	if(parseBoolean(params.with_bqsr)) {
+		if(isBlank(params.known_sites)) {
+			exit(-1,"defined --with_bqsr but --known_sites==null");
+			}
+		KNOWN_INDELS_VCF_INPUT([
 			path: params.known_sites,
 			args_name: "known_sites",
 			require_index : true,
 			required: true,
 			unique : true
 			])
-		versions = versions.mix(VCF_INPUT.out.versions)
-		vcf_for_bqsr = VCF_INPUT.out.vcf
-		}
-	else
-		{
-		vcf_for_bqsr = channel.of([[id:"novcf"],[] ])
-		}
+		versions = versions.mix(KNOWN_INDELS_VCF_INPUT.out.versions)
 
-
-	MAP_BWA(
-		workflow_metadata.plus(
-			with_fastp : params.with_fastp,
-			with_bqsr: (params.known_sites!=null && parseBoolean(params.with_bqsr)),
-			with_cram : params.with_cram,
-			with_markdup: params.with_markdup,
-			markdup_method : params.markdup_method,
-			with_seqkit_split : params.with_seqkit_split
-			),
-		PREPARE_ONE_REFERENCE.out.fasta,
-		PREPARE_ONE_REFERENCE.out.fai,
-		PREPARE_ONE_REFERENCE.out.dict,
-		BWADir,
-		vcf_for_bqsr.first(),
-		bed,
-		SAMPLESHEET_TO_FASTQ.out.paired_end
-			.mix(SAMPLESHEET_TO_FASTQ.out.single_end)
-		)
-
-	versions = versions.mix(MAP_BWA.out.versions)
-	multiqc_ch = multiqc_ch.mix(MAP_BWA.out.multiqc)
-
-	if(params.capture==null) {
-		bed = PREPARE_ONE_REFERENCE.out.scatter_bed.first()
-		bed4qc = bed
-	  } else {
-		bed4qc = channel.of([workflow_metadata,file(params.capture)])
-	  }
-
-	bams_out = MAP_BWA.out.bams
-	if(params.with_cram) {
-		bams_out = MAP_BWA.out.crams
-		}
-	
-	MAKE_SAMPLESHEET(
-		bams_out
-		.map{meta,bam,bai->[
-			meta.id,
-			"${params.outdir}/BAMS/${meta.id}/${params.prefix?:""}${bam.name}",
-			"${params.outdir}/BAMS/${meta.id}/${params.prefix?:""}${bai.name}",
-			meta.sex?:"",
-			meta.father?:"",
-			meta.mother?:"",
-			meta.status?:"",
-			meta.collection?:"",
-			"${params.fasta}"
-			]}
-		.map{t->t.join(",")}
-		.collect()
-		)
-	versions = versions.mix(MAKE_SAMPLESHEET.out.versions)
-
-
-	if(parseBoolean(params.with_qc)) {
-		BAM_QC(
-			workflow_metadata,
+		BQSR(
+			metadata,
 			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
 			PREPARE_ONE_REFERENCE.out.dict,
-			bed4qc,
-			IF_EMPTY(MAP_BWA.out.crams,MAP_BWA.out.bams)
+			 KNOWN_INDELS_VCF_INPUT.out.vcf,
+			bams_ch
 			)
-
-		versions = versions.mix(BAM_QC.out.versions)
-		multiqc_ch = multiqc_ch.mix(BAM_QC.out.multiqc)
+		versions = versions.mix(BQSR.out.versions)
+		multiqc = versions.mix(BQSR.out.multiqc)
 		}
 
-	if(parseBoolean(params.with_multiqc)) {
-		MULTIQC(
-			workflow_metadata.plus("id":"bwa"),
-			META_TO_PED.out.sample2collection,
-			versions,
-			[[id:"no_mqc_config"],[]],
-			multiqc_ch
-			)
+	bam_bai_ch = channel.empty()
+	if(parseBoolean(params.with_mosdepth) || parseBoolean(params.with_samtools_stats)) {
+		SAMTOOLS_INDEX1(bams_ch)
+		versions = versions.mix(SAMTOOLS_INDEX1.out.versions)
+		bam_bai_ch= SAMTOOLS_INDEX1.out.bam_bai
+			.mix(SAMTOOLS_INDEX1.out.cram_crai)
 		}
+
+	if(parseBoolean(params.with_mosdepth)) {
+		
+		MOSDEPTH(
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+			[[id:"nobed"],[]],
+			bam_bai_ch
+			)
+		versions = versions.mix(MOSDEPTH.out.versions)
+		multiqc = versions.mix(MOSDEPTH.out.global_txt)
+		multiqc = versions.mix(MOSDEPTH.out.summary_txt)
+		}
+
+	if(parseBoolean(params.with_samtools_stats)) {
+		SAMTOOLS_STATS(
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+			[[id:"nobed"],[]],
+			bam_bai_ch
+			)
+		versions = versions.mix(SAMTOOLS_STATS.out.versions)
+		multiqc = versions.mix(SAMTOOLS_STATS.out.stats)
+		}
+
+
+	BAM_TO_CRAM(
+		PREPARE_ONE_REFERENCE.out.fasta,
+		PREPARE_ONE_REFERENCE.out.fai,
+		bams_ch
+		)
+	versions = versions.mix(BAM_TO_CRAM.out.versions)
 	
+	COMPILE_VERSIONS(versions.collect().map{t->t.sort()})
+	/*
+	MULTIQC(
+		[[id:"noconfig"],[]],
+		multiqc.map{_meta,f->f}
+			.mix(COMPILE_VERSIONS.out.multiqc)
+			.collect()
+			.map{files->[metadata,files.sort()]}
+		)
+	*/
 	runOnComplete(workflow);
+
     }
 
 

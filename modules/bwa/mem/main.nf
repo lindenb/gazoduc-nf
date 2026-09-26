@@ -35,7 +35,7 @@ input:
 	tuple val(meta ),path(R1),path(R2)
 	
 output:
-	tuple val(meta),path("*.bam"), path("*.bai"),emit:bam
+	tuple val(meta),path("*.bam"),emit:bam
 	path("versions.yml"),emit:versions
 script:
 	def ID = task.ext.ID?:"${meta.id}"
@@ -89,10 +89,8 @@ fi
 samtools sort --threads ${cpus1} -o TMP/jeter2.bam -O BAM -T TMP/tmp TMP/jeter.bam
 mv TMP/jeter2.bam TMP/jeter.bam
 
-samtools index  -@ ${cpus1} TMP/jeter.bam
 
 mv "TMP/jeter.bam" "${prefix}.sorted.bam"
-mv "TMP/jeter.bam.bai" "${prefix}.sorted.bam.bai"
 
 ##################
 cat << END_VERSIONS > versions.yml

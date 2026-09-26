@@ -34,7 +34,7 @@ input:
 	tuple val(meta3),path(dict)
 	tuple val(meta ),path("BAMS/*")
 output:
-	tuple val(meta),path("*.bam"),path("*.bai"),emit:bam
+	tuple val(meta),path("*.bam"),emit:bam
 	tuple val(meta),path("*.txt"),emit:metrics
 	path("versions.yml"),emit:versions
 script:
@@ -53,10 +53,8 @@ gatk --java-options "${jvm}" MarkDuplicates \\
 	-M "${prefix}.marked_dup_metrics.txt" \\
 	-O TMP/jeter.bam
 
-samtools index -@ ${task.cpus} TMP/jeter.bam
 	
 mv TMP/jeter.bam "${prefix}.bam" 
-mv TMP/jeter.bam.bai "${prefix}.bam.bai"
  
 cat << EOF > versions.yml
 ${task.process}:
@@ -67,7 +65,6 @@ EOF
 stub:
 """
 touch "${meta.id}.markdup.bam"
-touch "${meta.id}.markdup.bam.bai"
 touch "${meta.id}.marked_dup_metrics.txt"
 touch versions.yml
 """

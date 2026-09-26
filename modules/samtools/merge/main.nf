@@ -34,7 +34,7 @@ input:
 	tuple val(meta2),path(fai)
 	tuple val(meta ),path("BAMS/*")
 output:
-	tuple val(meta),path("*.bam"),path("*.bai"),emit:bam
+	tuple val(meta),path("*.bam"),emit:bam
 	path("versions.yml"),emit:versions
 script:
 	def prefix = task.ext.prefix?:"${meta.id}.merged"
@@ -54,12 +54,7 @@ samtools merge \\
 	-b TMP/jeter.list
 
 
-samtools index \\
-	--threads ${task.cpus} \\
-	TMP/${prefix}.bam
-
 mv TMP/${prefix}.bam ./
-mv TMP/${prefix}.bam.bai ./
 
 cat << END_VERSIONS > versions.yml
 "${task.process}":
@@ -68,7 +63,7 @@ END_VERSIONS
 """
 stub:
 """
-touch "${meta.id}.merged.bam" "${meta.id}.merged.bam.bai"
+touch "${meta.id}.merged.bam"
 touch versions.yml
 """
 }

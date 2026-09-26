@@ -46,7 +46,6 @@ process PB_FQ2BAM {
       tuple val(meta), path("*.duplicate.metrics.txt"), emit:duplicate_metrics, optional:true
       tuple val(meta), path("*.bqsr.report.txt"), emit:bqsr_report, optional:true
       tuple val(meta), path("*.qc_metrics"),optional:true, emit:qc_metrics
-      tuple val(meta), path("*.md5"),optional:true, emit:md5
       path("*.log")
       path("versions.yml"),emit:versions
   script:
@@ -64,34 +63,23 @@ process PB_FQ2BAM {
 	mkdir -p TMP/TMP
 	# mkdir -p TMP/REF
   	mkdir -p TMP/OUT
-set -x  
+  	mkdir -p TMP/BWA
 
-
-	# pb doesn't like the symlinks ?
-
-  find ${bwa_index_dir}/  1>&2
-  # cp -v  ${bwa_index_dir}/*.ann TMP/REF/${fasta.name}.ann
-  # cp -v  ${bwa_index_dir}/*.pac TMP/REF/${fasta.name}.pac
-  # cp -v  ${bwa_index_dir}/*.sa  TMP/REF/${fasta.name}.sa
-  # cp -v  ${bwa_index_dir}/*.amb TMP/REF/${fasta.name}.amb
-  # cp -v  ${bwa_index_dir}/*.alt TMP/REF/${fasta.name}.alt || true
-  # cp -v  ${bwa_index_dir}/*.bwt TMP/REF/${fasta.name}.bwt
-  # cp -v  "${fasta}"  TMP/REF/${fasta.name}
-  # cp -v  "${fai}"  TMP/REF/${fasta.name}.fai
+	set -x
+	# parabricks doesn't like symlinks
+        cp -vr "${bwa_index_dir}" "TMP/BWA/${bwa_index_dir.name}"
 
    # check bwa internal files have the correct prefix. Must be the very same
    # as the fasta name , my module use the basename
    for SUFFIX in ann pac sa amb alt bwt
    do
-	   if test -f "${bwa_index_dir}/${fasta.baseName}.\${SUFFIX}"
+	   if test -f "TMP/BWA/${bwa_index_dir.name}/${fasta.baseName}.\${SUFFIX}"
 	   then
-		      mv -v "${bwa_index_dir}/${fasta.baseName}.\${SUFFIX}" "${bwa_index_dir}/${fasta.name}.\${SUFFIX}"
+		      mv -v "TMP/BWA/${bwa_index_dir.name}/${fasta.baseName}.\${SUFFIX}" "TMP/BWA/${bwa_index_dir.name}/${fasta.name}.\${SUFFIX}"
 	   fi
    done
-
-
-    mv -v ${fasta} "${bwa_index_dir}"
-    mv -v ${fai} "${bwa_index_dir}"
+   cp -v ${fasta} "TMP/BWA/${bwa_index_dir.name}/"
+   cp -v ${fai} "TMP/BWA/${bwa_index_dir.name}/"
 
 
 	ls -lah 1>&2
@@ -108,7 +96,7 @@ set -x
       --bwa-cpu-thread-pool ${cpu_per_gpu} \\
       --num-cpu-threads-per-stage ${cpu_per_gpu} \\
       --memory-limit ${task.memory.giga} \\
-      --ref "${bwa_index_dir}/${fasta.name}" \\
+      --ref "TMP/BWA/${bwa_index_dir.name}/${fasta.name}" \\
       --in-fq ${fq_R1} ${fq_R2?"${fq_R2}":""} \\
       --out-bam "TMP/OUT/${sample}.cram" \\
       --read-group-sm "${sample}" \\
@@ -125,13 +113,11 @@ set -x
 
 find .  1>&2
 
-md5sum < "TMP/OUT/${sample}.cram" > "TMP/OUT/${sample}.cram.md5"
 
 mv "TMP/OUT/${sample}.duplicate.metrics.txt" ./ || true
 mv "TMP/OUT/${sample}.qc_metrics" ./ || true
 mv "TMP/OUT/${sample}.cram" ./
 mv "TMP/OUT/${sample}.cram.crai" ./
-mv "TMP/OUT/${sample}.cram.md5" ./
 
 cat << END_VERSIONS > versions.yml
 "${task.process}":
@@ -144,7 +130,6 @@ stub:
     def sample = meta.id
     """
     touch ${sample}.cram
-    touch ${sample}.cram.md5
     touch ${sample}.cram.crai
     touch ${sample}.duplicate.metrics.txt
     touch versions.yml
