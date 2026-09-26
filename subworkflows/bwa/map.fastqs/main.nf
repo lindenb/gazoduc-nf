@@ -25,7 +25,8 @@ SOFTWARE.
 
 include {BWA_MEM                         } from '../../../modules/bwa/mem'
 include {SEQKIT_SPLIT                    } from '../../../subworkflows/seqkit/split'
-include {FASTP                           } from '../../../modules/fastp'
+include {FASTP_PAIRED                    } from '../../../modules/fastp/fastp_paired'
+include {FASTP_SINGLE                    } from '../../../modules/fastp/fastp_single'
 include {BQSR                            } from '../../gatk/bqsr'
 include {MARK_DUPLICATES                 } from '../../markdup'
 include {BAM_TO_CRAM                     } from '../../../modules/samtools/bam2cram'
@@ -64,22 +65,15 @@ workflow MAP_BWA {
 			}
 
 		if(metadata.with_fastp==null || metadata.with_fastp==true) {
-			FASTP(
-				fastqs.map{met,R1,R2->
-					if(R2) return [met,[R1,R2]];
-					return [met,[R1]]
-					}
-				)
-			versions = versions.mix(FASTP.out.versions)
+			FASTP_PAIRED(fastqs.filter{row->row[2]!=null})
+			versions = versions.mix(FASTP_PAIRED.out.versions)
+			FASTP_SINGLE(fastqs.filter{row->row[2]==null}.map{row->[row[0],row[1]]})
+			versions = versions.mix(FASTP_SINGLE.out.versions)
 			
 
-			fastqs = FASTP.out.fastqs.map{meta2,fqs->
-					if(fqs.size()==1) return [meta2,fqs[0],[]];
-					if(fqs.size()!=2) throw new IllegalArgumentException("Boum after FASTP ${meta2} ${fqs}"); 
-					def L1 = fqs.sort();
-					return [meta2,L1[0],L1[1] ];
-					
-				}
+			fastqs = FASTP_PAIRED.out.fastq.mix(
+				FASTP_SINGLE.out.fastq.map{meta,fq->[meta,fq,null]}
+				)
 			}
 		
 		

@@ -15,10 +15,13 @@
             <param name="delly_genotype_cpus" type="int">
                  <description>number of CPUS for delly genotype</description>
             </param>
+	
 
-            <param name="with_gnomadsv" type="boolean">
+            <param name="genotype_vcf" type="path">
+                <description>do not perform SV discovery and genotype the variant in the VCF</description>
             </param>
             
+
         </section>
     </params>
 </schema>

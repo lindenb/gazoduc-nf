@@ -24,26 +24,18 @@ SOFTWARE.
 */
 nextflow.enable.dsl=2
 //include {ANNOTATE_SV_VCF_01} from "../../subworkflows/annotation/annotation.sv.01.nf"
-include { assertKeyExistsAndNotEmpty               } from '../../modules/utils/functions.nf'
 include { parseBoolean                             } from '../../modules/utils/functions.nf'
+include { isBlank                                  } from '../../modules/utils/functions.nf'
 include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref2'
 include { META_TO_PED                              } from '../../subworkflows/pedigree/meta2ped'
-include { MULTIQC                                  } from '../../subworkflows/multiqc'
+include { MULTIQC                                  } from '../../modules/multiqc'
+include { COMPILE_VERSIONS                         } from '../../modules/versions'
 include { META_TO_BAMS                             } from '../../subworkflows/samtools/meta2bams2'
 include { DELLY                                    } from '../../subworkflows/delly2'
 include { runOnComplete                            } from '../../modules/utils/functions.nf'
 include { READ_SAMPLESHEET                         } from '../../subworkflows/nf/read_samplesheet'
-include { JVARKIT_VCFFILTERJDK                     } from '../../modules/jvarkit/vcffilterjdk'
-include { JVARKIT_VCF_TO_TABLE as VCF_TO_HTML      } from '../../modules/jvarkit/vcf2table'
-include { JVARKIT_VCF_TO_TABLE as VCF_TO_TXT       } from '../../modules/jvarkit/vcf2table'
-include { ANNOTSV                                  } from '../../subworkflows/annotsv'
-include { BCFTOOLS_QUERY                           } from '../../modules/bcftools/query'
-include { BCFTOOLS_VIEW                            } from '../../modules/bcftools/view'
-include { PLOT_COVERAGE_01                         } from '../../subworkflows/plotdepth'
-include { GTF_INPUT                                } from '../../subworkflows/nf/gtf_input'
-include { DOWNLOAD_GNOMAD_SV                       } from '../../modules/gnomad_sv/download.vcf'
-include { JVARKIT_VCFGNOMADSV                      } from '../../modules/jvarkit/vcfgnomadsv'
 include { JVARKIT_SVLEN                            } from '../../modules/jvarkit/svlen'
+include { DELLY_GENOTYPE as DELLY_GENOTYPE_VCF     } from '../../subworkflows/delly2/genotype'
 
 
 workflow {
@@ -106,125 +98,58 @@ workflow {
 			)
 		versions = versions.mix(DOWNLOAD_EXCLUDE.out.versions)
 
-    	DELLY(
-			metadata,
-			PREPARE_ONE_REFERENCE.out.fasta,
-			PREPARE_ONE_REFERENCE.out.fai,
-			PREPARE_ONE_REFERENCE.out.dict,
-			DOWNLOAD_EXCLUDE.out.bed,
-			bams_ch
-			)
-		versions = versions.mix(DELLY.out.versions)
-    	
-		filter_code = [[id:"no_code"],[]]
-		
 
-		vcf4annotsv_ch = DELLY.out.vcf.map{meta,vcf,_idx->[meta,vcf]}
-
-	        JVARKIT_SVLEN(vcf4annotsv_ch)
-        	versions = versions.mix(JVARKIT_SVLEN.out.versions)
-	        vcf4annotsv_ch = JVARKIT_SVLEN.out.vcf
-
-
-
-		if(parseBoolean(params.with_gnomadsv)) {
-			DOWNLOAD_GNOMAD_SV( PREPARE_ONE_REFERENCE.out.dict )
-			versions = versions.mix(DOWNLOAD_GNOMAD_SV.out.versions)
-			
-			JVARKIT_VCFGNOMADSV(
-				DOWNLOAD_GNOMAD_SV.out.vcf,
-				vcf4annotsv_ch
-				)
-			versions = versions.mix(JVARKIT_VCFGNOMADSV.out.versions)
-			vcf4annotsv_ch = JVARKIT_VCFGNOMADSV.out.vcf
-			}
-
-
-		if(params.jvarkit_vcffilter_script!=null) {
-			filter_code = channel.of(params.jvarkit_vcffilter_script).map{f->[[id:f.baseName],f]}
-			JVARKIT_VCFFILTERJDK(
-				filter_code,
-				META_TO_PED.out.pedigree,
-				vcf4annotsv_ch
-				)
-			versions = versions.mix(JVARKIT_VCFFILTERJDK.out.versions)
-
-
-			vcf4annotsv_ch = JVARKIT_VCFFILTERJDK.out.vcf
-
-			VCF_TO_HTML(
-				META_TO_PED.out.pedigree,
-				JVARKIT_VCFFILTERJDK.out.vcf
-				)
-			versions = versions.mix(VCF_TO_HTML.out.versions)
-			VCF_TO_TXT(
-				META_TO_PED.out.pedigree,
-				JVARKIT_VCFFILTERJDK.out.vcf
-				)
-			versions = versions.mix(VCF_TO_TXT.out.versions)
-
-
-			BCFTOOLS_QUERY( JVARKIT_VCFFILTERJDK.out.vcf )
-			versions = versions.mix(BCFTOOLS_QUERY.out.versions)
-
-			GTF_INPUT(
-				metadata.plus([
-					arg_name: "gtf",
-					require_index: true,
-					download: true,
-					path: params.gtf
-					]),
-				PREPARE_ONE_REFERENCE.out.dict
-				)
-			versions = versions.mix(GTF_INPUT.out.versions)
-
-			PLOT_COVERAGE_01(
+		if(isBlank(params.genotype_vcf)) {
+			DELLY(
 				metadata,
 				PREPARE_ONE_REFERENCE.out.fasta,
 				PREPARE_ONE_REFERENCE.out.fai,
 				PREPARE_ONE_REFERENCE.out.dict,
-				GTF_INPUT.out.gtf,
-				BCFTOOLS_QUERY.out.output,
+				DOWNLOAD_EXCLUDE.out.bed,
 				bams_ch
 				)
-			versions = versions.mix(PLOT_COVERAGE_01.out.versions)
-			multiqc = versions.mix(PLOT_COVERAGE_01.out.multiqc)
+			versions = versions.mix(DELLY.out.versions)
+			vcf4annotsv_ch = DELLY.out.vcf.map{meta,vcf,_idx->[meta,vcf]}
 			}
+		else
+			{
+			genotype_vcf = channel.of([
+					[id:"genotype"],
+					file("${params.genotype_vcf}"),
+					file("${params.genotype_vcf}${params.genotype_vcf.endsWith("bcf")?".csi":".tbi"}")
+					])
 
-		/**
-		 *
-		 * ANNOTSV
-		 *
-		 */
-		if(parseBoolean(params.with_annotsv)) {
-			/* convert bcf to vcf */
-			BCFTOOLS_VIEW(
-				[[id:"nobed"],[]],
-				[[id:"nosamples"],[]],
-				vcf4annotsv_ch.map{meta,vcf->[meta,vcf,[]]}
-				)
-			versions = versions.mix(BCFTOOLS_VIEW.out.versions)
-
-			ANNOTSV(
-				metadata,
+			DELLY_GENOTYPE_VCF(
+				metadata.plus([
+					with_merge:true
+					]),
 				PREPARE_ONE_REFERENCE.out.fasta,
 				PREPARE_ONE_REFERENCE.out.fai,
 				PREPARE_ONE_REFERENCE.out.dict,
-				BCFTOOLS_VIEW.out.vcf
+				genotype_vcf,
+				DOWNLOAD_EXCLUDE.out.bed,
+				bams_ch
 				)
-			versions = versions.mix(ANNOTSV.out.versions)
-			multiqc = versions.mix(ANNOTSV.out.multiqc)
+			vcf4annotsv_ch = DELLY_GENOTYPE_VCF.out.vcf.map{meta,vcf,_idx->[meta,vcf]}
 			}
 
-		README(metadata,filter_code)
 
-    	MULTIQC(
-            metadata.plus("id":"delly2"),
-            META_TO_PED.out.sample2collection,
-            versions,
-			[[id:"no_mqc_config"],[]],
-            multiqc
-            )
+		JVARKIT_SVLEN(vcf4annotsv_ch)
+		versions = versions.mix(JVARKIT_SVLEN.out.versions)
+		vcf4annotsv_ch = JVARKIT_SVLEN.out.vcf
+
+
+
+
+	COMPILE_VERSIONS(versions.collect().map{t->t.sort()})
+
+	MULTIQC(
+		[[id:"noconfig"],[]],
+		multiqc.map{_meta,f->f}
+			.mix(COMPILE_VERSIONS.out.multiqc)
+			.collect()
+			.map{files->[metadata,files.sort()]}
+		)
 	
 	runOnComplete(workflow)
 	}

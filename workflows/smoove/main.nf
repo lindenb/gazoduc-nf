@@ -31,7 +31,7 @@ include {runOnComplete                 } from '../../modules/utils/functions.nf'
 include {isBlank                       } from '../../modules/utils/functions.nf'
 include {parseBoolean                  } from '../../modules/utils/functions.nf'
 include {META_TO_BAMS                  } from '../../subworkflows/samtools/meta2bams1'
-include {PREPARE_ONE_REFERENCE         } from '../../subworkflows/samtools/prepare.one.ref'
+include {PREPARE_ONE_REFERENCE         } from '../../subworkflows/samtools/prepare.one.ref2'
 include {GFF3_INPUT                    } from '../../subworkflows/nf/gff3_input'
 include {READ_SAMPLESHEET              } from '../../subworkflows/nf/read_samplesheet'
 include {COMPILE_VERSIONS              } from '../../modules/versions'
@@ -54,7 +54,11 @@ workflow {
 
 
 	PREPARE_ONE_REFERENCE(
-		metadata, 
+		metadata.plus([
+			with_bed:true,
+			with_scatter:true,
+			with_complement:true
+			]), 
 		channel.fromPath(params.fasta).map{t->[[id:t.simpleName],t]}
 		)
     versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)

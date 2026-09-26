@@ -36,7 +36,7 @@ include { COMPILE_VERSIONS           } from '../../modules/versions'
 include { READ_SAMPLESHEET           } from '../../subworkflows/nf/read_samplesheet'
 include { META_TO_BAMS               } from '../../subworkflows/samtools/meta2bams2'
 include { META_TO_PED                } from '../../subworkflows/pedigree/meta2ped'
-include {PREPARE_ONE_REFERENCE       } from '../../subworkflows/samtools/prepare.one.ref'
+include { PREPARE_ONE_REFERENCE      } from '../../subworkflows/samtools/prepare.one.ref2'
 
 
 workflow {
@@ -67,7 +67,11 @@ workflow {
 	
 
 	PREPARE_ONE_REFERENCE(
-		metadata,
+		metadata.plus(
+			with_scatter : true,
+			with_bed : true,
+			with_complement : true
+			),
 		channel.fromPath(params.fasta).map{t->[[id:t.baseName],t]}
 		)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
