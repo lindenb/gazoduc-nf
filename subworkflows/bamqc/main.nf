@@ -205,6 +205,17 @@ main:
     SAMTOOLS_STATS(fasta,fai,bed,bams)
 	versions_ch = versions_ch.mix(SAMTOOLS_STATS.out.versions)
 	reports_ch = reports_ch.mix(SAMTOOLS_STATS.out.stats)
+
+	MAPQ_DIST(
+		SAMTOOLS_STATS.out.stats
+			.splitCsv(sep:'\t',header:false)
+			.filter{_meta,row->row[0]=="MAPQ"}
+			.map{meta,row->"${meta.id}\t${row[1]}\t${row[2]}"}
+			.collectFile(name:"mapq.tsv",newLine:true,sort:true)
+			.map{f->[[id:"${metadata.id}"],f]}
+		)
+	reports_ch = reports_ch.mix(MAPQ_DIST.out.multiqc)
+		
 	}
 
 
@@ -293,6 +304,49 @@ emit:
 	mosdepth_regions
 	sample_sex_ch
 }
+
+process MAPQ_DIST {
+label "process_single"
+tag "${meta.id?:""}"
+afterScript "rm -rf TMP"
+conda "${moduleDir}/../../conda/bioinfo.01.yml"
+input:
+	tuple val(meta),path(f)
+output:
+	tuple val(meta),path("*_mqc.txt"),emit:multiqc
+script:
+	def args1=task.ext.args1?:""
+	def prefix=task.ext.prefix?:"${meta.id}.mapq"
+"""
+mkdir -p TMP
+
+cut -f1 "${f}" | sort -V | uniq > TMP/samples.tsv
+cut -f2 "${f}" | sort -n | uniq > TMP/qc.tsv
+
+cat << EOF > TMP/jeter.tsv
+# plot_type: "violin"
+# section_name: "MAPQ distribution"
+# description: "Fraction of reads having a given MAPQ for each samples"
+EOF
+
+echo -ne "Sample\t" >> TMP/jeter.tsv
+paste -s -d '\t' TMP/qc.tsv   >> TMP/jeter.tsv
+
+cat TMP/samples.tsv | while read S
+do
+	T=\$(awk -F '\t' -vS="\${S}" 'BEGIN{N=0;} (\$1==S) {N+=int(\$3);} END {print N;}' "${f}")
+	echo -n "\${S}" >> TMP/jeter.tsv
+	cat TMP/qc.tsv | while read Q
+	do
+		awk -F '\t' -vS="\${S}" -vQ="\${Q}" -vT="\${T}" '(\$1==S && \$2==Q) {printf("\t%f",int(\$3)/(T*1.0));} ' "${f}" >> TMP/jeter.tsv
+	done
+	echo >> TMP/jeter.tsv
+
+done
+mv TMP/jeter.tsv "${prefix}_mqc.txt"
+"""
+}
+
 
 
 process PLOT_CHR_XY {

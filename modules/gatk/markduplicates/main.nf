@@ -40,6 +40,7 @@ output:
 script:
 	def prefix = task.ext.prefix?:"${meta.id}.markdup"
 	def args1 =  task.ext.args1?:""
+	def max_records_in_ram = task.ext.max_records_in_ram?:"1000000"
 	def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g  -XX:-UsePerfData -Djava.io.tmpdir=TMP" 
 """
 hostname 1>&2
@@ -50,10 +51,11 @@ gatk --java-options "${jvm}" MarkDuplicates \\
 	${fasta?"--REFERENCE_SEQUENCE \"${fasta}\"":""} \\
 	`find BAMS/ -name "*.bam"  -printf " -I %p " ` \\
 	--VALIDATION_STRINGENCY LENIENT \\
+	--MAX_RECORDS_IN_RAM ${max_records_in_ram} \\
 	-M "${prefix}.marked_dup_metrics.txt" \\
 	-O TMP/jeter.bam
 
-	
+
 mv TMP/jeter.bam "${prefix}.bam" 
  
 cat << EOF > versions.yml

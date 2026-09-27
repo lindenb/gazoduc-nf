@@ -36,10 +36,9 @@ main:
 		.map{t->t[0]}
 		.min()
 
-	fc = fa.mix(fb)
+emit:
+	 fa.mix(fb)
 		.combine(m)
 		.filter{idx,_row,min_v->idx==min_v}
 		.map{_idx,row,_min_v->row}
-emit:
-	output = fc
 }

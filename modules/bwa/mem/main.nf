@@ -87,11 +87,16 @@ if ${fix_mate && (R2?true:false)} ; then
 fi
 
 
-samtools sort --threads ${cpus1} -o TMP/jeter2.bam -O BAM -T TMP/tmp TMP/jeter.bam
-mv TMP/jeter2.bam TMP/jeter.bam
+samtools sort \\
+	-m '${task.memory.giga}G' \\
+	--threads ${cpus1} \\
+	-o TMP/jeter2.bam \\
+	-O BAM \\
+	-T TMP/tmp \\
+	TMP/jeter.bam
 
-
-mv "TMP/jeter.bam" "${prefix}.sorted.bam"
+mv TMP/jeter2.bam "${prefix}.sorted.bam"
+rm TMP/jeter.bam
 
 ##################
 cat << END_VERSIONS > versions.yml
