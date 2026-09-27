@@ -210,10 +210,14 @@ workflow {
 	multiqc = multiqc.mix(SEQKIT_SPLIT.out.multiqc)
 	paired_end_ch = SEQKIT_SPLIT.out.paired_end
 	single_end_ch = SEQKIT_SPLIT.out.single_end
-  }
+	
+	paired_end_ch.mix(single_end_ch)
+		.count()
+		.filter{c->c<1}
+		.subscribe{_c->exit(-1,"no read to map after seqkit/split.")}
+  	}
 
   
-
   /***************************************************
    *
    *  PREPARE FASTA REFERENCE
@@ -258,7 +262,6 @@ workflow {
 		bed_for_qc = roi_bed
 	}
 
-
   /***************************************************
    *
    *  MAP PAIRS AND SINGLE
@@ -269,17 +272,24 @@ workflow {
 		.combine(roi_bed)
 		.multiMap{meta1,R1,R2,meta2,bed->
 			bed:[meta2,bed]
-			bam : [meta1,R1,R2]
+			fastq : [meta1,R1,R2]
 		}
+	
+
+/*	dispatch_ch.fastq.count()
+		.filter{c->c<1L}
+		.subscribe{c->exit(-1,"no fastq to map ?! N=${c}")}
+*/
 
 	BWA_MEM(
 		PREPARE_ONE_REFERENCE.out.fasta,
 		PREPARE_ONE_REFERENCE.out.fai,
 		bwa_dir_ch,
 		dispatch_ch.bed,
- 	    dispatch_ch.bam
+ 	    	dispatch_ch.fastq
 		)
 	versions = versions.mix(BWA_MEM.out.versions)
+
 
    bams_ch = BWA_MEM.out.bam
 		.map{meta,bam->["${meta.sample}",[meta,bam] ]}
@@ -352,6 +362,7 @@ workflow {
 		exit(-1,"bad mardup method")
 		}
 
+
   /***************************************************
    *
    *  BQSR
@@ -409,7 +420,8 @@ workflow {
 				with_samtools_idxstats: parseBoolean(params.with_samtools_idxstats),
 				with_samtools_flagstats: parseBoolean(params.with_samtools_flagstats),
 				with_collect_metrics: parseBoolean(params.with_collect_metrics),
-				with_depth_outliers: parseBoolean(params.with_depth_outliers)
+				with_depth_outliers: parseBoolean(params.with_depth_outliers),
+				with_wgs_coverage_plotter : parseBoolean(params.with_wgs_coverage_plotter)
 				),
 			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
@@ -429,10 +441,11 @@ workflow {
 		)
 	versions = versions.mix(BAM_TO_CRAM.out.versions)
 	bam_bai_ch = BAM_TO_CRAM.out.cram
+
 	
 	  MAKE_SAMPLESHEET(
 		bam_bai_ch
-			.map{meta,bam,bai->"${meta.id}\t${meta.sample}\t${params.outdir}/${meta.sample}/${params.prefix}${bam.name}\t${params.outdir}/${meta.sample}/${params.prefix}${bai.name}"}
+			.map{meta,bam,bai->"${meta.id},${meta.sample},${params.outdir}/${meta.sample}/${params.prefix}${bam.name},${params.outdir}/${meta.sample}/${params.prefix}${bai.name},${meta.sex?:""},${meta.father_id?:""},${meta.mother_id?:""}"}
 			.collect()
 			.sort()
 		)
@@ -470,7 +483,7 @@ output:
 script:
 """
 
-echo 'id,sample,bam,bai' > jeter.csv
+echo 'id,sample,bam,bai,sex,father_id,mother_id' > jeter.csv
 cat << EOF >> jeter.csv
 ${L.join("\n")}
 EOF

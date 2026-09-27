@@ -45,9 +45,9 @@ afterScript "rm -rf TMP"
 input:
 	tuple val(meta),path(R1),path(R2)//optional R2
 output:
-	tuple val(meta),path("*_R1_part_[0-9]*.fq.gz",arity: '0..*'),emit:R1
-	tuple val(meta),path("*_R2_part_[0-9]*.fq.gz",arity: '0..*'),emit:R2
-	tuple val(meta),path("*_R0_part_[0-9]*.fq.gz",arity: '0..*'),emit:R0
+	tuple val(meta),path("*_R1_part_[0-9]*.fastq.gz",arity: '0..*'),emit:R1
+	tuple val(meta),path("*_R2_part_[0-9]*.fastq.gz",arity: '0..*'),emit:R2
+	tuple val(meta),path("*_R0_part_[0-9]*.fastq.gz",arity: '0..*'),emit:R0
 	path("versions.yml"),emit:versions
 script:
 	def args1 = (task.ext.args1?:"")
@@ -81,8 +81,17 @@ seqkit split2 \\
     --read1 "${R1}" \\
     ${R2?"--read2 \"${R2}\"":""}
 
-mv -v TMP/*.fq.gz ./ || true
-find . -type f -name "*.fq.gz" 1>&2
+#
+# change suffix if needed fq.gz -> fastq.gz as seqkit uses the suffix of the input fastq
+#
+find TMP -type f -name "*.fq.gz" | while read F
+do
+	mv -v "\${F}" "\${F/%.fq.gz/.fastq.gz}"
+done
+
+
+mv -v TMP/*.fastq.gz ./ || true
+find . -type f -name "*.fastq.gz" 1>&2
 
 
 cat <<-END_VERSIONS > versions.yml

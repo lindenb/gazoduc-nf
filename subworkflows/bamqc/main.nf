@@ -22,14 +22,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include {MOSDEPTH                   } from '../../modules/mosdepth'
-include {BEDTOOLS_SUBTRACT          } from '../../modules/bedtools/subtract'
-include {SAMTOOLS_STATS             } from '../../modules/samtools/stats'
-include {SAMTOOLS_FLAGSTATS         } from '../../modules/samtools/flagstats'
-include {SAMTOOLS_IDXSTATS          } from '../../modules/samtools/bamidxstats'
-include {BED_TO_INTERVAL_LIST       } from '../../modules/gatk/bed2intervallist'
-include {COLLECT_MULTIPLE_METRICS   } from '../../modules/gatk/collectmultiplemetrics'
-include { parseBoolean              } from '../../modules/utils/functions.nf'
+include { MOSDEPTH                   } from '../../modules/mosdepth'
+include { BEDTOOLS_SUBTRACT          } from '../../modules/bedtools/subtract'
+include { SAMTOOLS_STATS             } from '../../modules/samtools/stats'
+include { SAMTOOLS_FLAGSTATS         } from '../../modules/samtools/flagstats'
+include { SAMTOOLS_IDXSTATS          } from '../../modules/samtools/bamidxstats'
+include { BED_TO_INTERVAL_LIST       } from '../../modules/gatk/bed2intervallist'
+include { COLLECT_MULTIPLE_METRICS   } from '../../modules/gatk/collectmultiplemetrics'
+include { WGS_COVERAGE_PLOTTER       } from '../../modules/jvarkit/wgscoverageplotter'
+include { parseBoolean               } from '../../modules/utils/functions.nf'
 
 
 workflow BAM_QC {
@@ -65,6 +66,9 @@ main:
 		}		
 	if(metadata.with_depth_outliers==null) {
 		exit(-1,"BAM_QC: undefined meta.with_depth_outliers");
+		}		
+	if(metadata.with_wgs_coverage_plotter ==null) {
+		exit(-1,"BAM_QC: undefined meta.with_wgs_coverage_plotter");
 		}		
 
 
@@ -264,6 +268,22 @@ main:
 		.mix(COLLECT_MULTIPLE_METRICS.out.quality_by_cycle_metrics)
 		.mix(COLLECT_MULTIPLE_METRICS.out.quality_distribution_metrics)
    	}
+
+  /***************************************************
+   *
+   *  WGS_COVERAGE_PLOTTER
+   *
+   */
+   if(parseBoolean(metadata.with_wgs_coverage_plotter)) {
+	WGS_COVERAGE_PLOTTER(
+		fasta,
+                fai,
+                dict,
+		bams
+		)
+	versions_ch = versions_ch.mix(WGS_COVERAGE_PLOTTER.out.versions)
+	}
+
 
 emit:
 	versions = versions_ch

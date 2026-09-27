@@ -39,6 +39,7 @@ output:
 	path("versions.yml"),emit:versions
 script:
 	def ID = task.ext.ID?:"${meta.id}"
+	def SM = task.ext.SM?:"${meta.id}"
 	def CN = task.ext.CN?:(meta.CN?:"Nantes")
 	def PL = task.ext.PL?:(meta.PL?:"ILLUMINA")
 	def LB = task.ext.LB?:(meta.LB?:ID)
@@ -56,7 +57,7 @@ set -x
 bwa mem \\
 	${args1} \\
 	${cpus2>0?"-t ${cpus2}":""} \\
-	-R '@RG\\tID:${ID}\\tSM:${ID}\\tLB:${LB}.R0\\tCN:${CN}\\tPL:${PL}' \\
+	-R '@RG\\tID:${ID}\\tSM:${SM}\\tLB:${LB}.R0\\tCN:${CN}\\tPL:${PL}' \\
 	`find ${BWADir}/ -name "*.amb" | sed 's/\\.amb\$//'` \\
 	"${R1}" ${R2?:""} |\\
 	samtools view -O BAM ${args2} ${optional_bed?"-L ${optional_bed}":""} -o TMP/jeter.bam

@@ -29,6 +29,5 @@
 </output>
 <tools>
     <tool name="jvarkit"/>
-    <tool name="bcftools"/>
 </tools>
 </process>

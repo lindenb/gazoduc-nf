@@ -27,10 +27,13 @@ include { flatMapByIndex  } from '../../../modules/utils/functions.nf'
 
 def getPairId(def fastq,def subpart) {
 	def f= "${fastq.toRealPath()}"
+	if(!f.endsWith("q.gz")) {
+		exit(-1,"SEQKIT_SPLIT: expected *q.gz suffix in ${f}")
+		}
 	def i = f.indexOf(subpart);
 	if(i<=0) exit(-1,"SEQKIT_SPLIT: cannot find ${subpart} in ${f}")
 	return f.substring(0,i)+"."+f.substring(i+subpart.length());
-}
+	}
 
 /** split FASTQ using seqtk split2 */
 workflow SEQKIT_SPLIT {
@@ -49,6 +52,7 @@ workflow SEQKIT_SPLIT {
 
 		r1_ch = SEQKIT_SPLIT2.out.R1.flatMap{row->flatMapByIndex(row,1)}
 			.map{meta,R1->[getPairId(R1,".split_R1_part_"),[meta,R1]]}
+
 		r2_ch = SEQKIT_SPLIT2.out.R2.flatMap{row->flatMapByIndex(row,1)}
 			.map{meta,R2->[getPairId(R2,".split_R2_part_"),[meta,R2]]}
 
@@ -61,7 +65,7 @@ workflow SEQKIT_SPLIT {
 	
 	emit:
 		versions
-		paired_end  = channel.empty()
+		paired_end
 		single_end
 		multiqc = channel.empty()
 	}
