@@ -23,105 +23,45 @@ SOFTWARE.
 
 */
 include { SEQKIT_SPLIT2   } from '../../../modules/seqkit/split2'
-def restorePairs(def meta, def fastqs) {
+include { flatMapByIndex  } from '../../../modules/utils/functions.nf'
 
-	def L=[];
-	//System.err.println("restorePairs "+fastqs);
-
-	def R1 = fastqs.findAll{F->F.name.contains("_R1_part_")}.sort();
-	def R2 = fastqs.findAll{F->F.name.contains("_R2_part_")}.sort();
-
-	if(R1.size()!=R2.size()) throw new IllegalArgumentException("restorePairs : R1.size != R2.size");
-
-	if(R1.size()+R2.size()!=fastqs.size()) throw new IllegalArgumentException("restorePairs : R1.size+R2.size!=fastqs.size()");
-
-	if(R1.isEmpty() && !fastqs.isEmpty()) throw new IllegalArgumentException("restore R1.size==0");
-
-	(0..<R1.size()).each{i->
-		def hash = meta.plus([splid_id:"split_"+(i+1)])
-		def f1 = R1[i];
-		def f2 = R2[i];
-		if(!f2.name.replaceAll("_R2_part_","_R1_part_").equals(f1.name)) throw new IllegalArgumentException("restorePairs faild: "+f1.name+" vs "+f2.name);
-		L.add([hash, f1, f2]);
-		}
-	
-	return L;
-	}
-
-def addSplitIndexForSingleEnd(def meta,def fastqs) {
-	def L=[];
-	def R0 = fastqs.findAll{F->F.name.contains("_R0_part_")}.sort();
-	if(R0.size() != fastqs.size()) throw new IllegalArgumentException("restore R0.size!=fastqs.size()");
-	(0..< R0.size()) {i->
-		def hash = meta.plus([splid_id:"split_"+(i+1)])
-		L.add([hash, R0[i]]);
-		}
-	return L;
-	}
+def getPairId(def fastq,def subpart) {
+	def f= "${fastq.toRealPath()}"
+	def i = f.indexOf(subpart);
+	if(i<=0) exit(-1,"SEQKIT_SPLIT: cannot find ${subpart} in ${f}")
+	return f.substring(0,i)+"."+f.substring(i+subpart.length());
+}
 
 /** split FASTQ using seqtk split2 */
 workflow SEQKIT_SPLIT {
 	take:
-		metadata
-        fastqs // [meta, [R1,R2]] or [meta,R0] or [meta,R1,R2] or [meta,[R0]]
+		_metadata
+        paired_end // [meta, R1,R2]
+		single_end // [meta, R1]
 	main:		
 		versions = channel.empty()
 
-		
-  		fastqs = fastqs
-                .map{t->
-                    if(t.size()==2 && (t[1] instanceof Path)) {
-                        return [t[0],t[1],[]];
-                        }
-					 if(t.size()==2 && (t[1] instanceof List) && t[1].size()==1) {
-                        return [t[0],t[1][0],[]];
-                        }
-					if(t.size()==2 && (t[1] instanceof List) && t[1].size()==2) {
-                        return [t[0],t[1][0], t[1][1]];
-                        }
-                    return t;
-                    }
-                .map {t->
-                    if(t.size()!=3 || !(t[1] instanceof Path)) {
-                        exit(-1,"workflow:SEQKIT_SPLIT: Bad input ${t}.");
-                        }
-                    return t;
-                    }
+		paired_end = paired_end.map{meta,R1,R2->[meta.plus([id_before_seqkit:"${meta.id}"]),R1,R2]}
+		single_end = single_end.map{meta,R1   ->[meta.plus([id_before_seqkit:"${meta.id}"]),R1,[]]}
 
-        fastqs_out = fastqs
+		SEQKIT_SPLIT2(paired_end.mix(single_end))
+		versions = versions.mix(SEQKIT_SPLIT2.out.versions)
 
-		if(metadata.disable_split==null || metadata.disable_split==false) {
-			
-			 
+		r1_ch = SEQKIT_SPLIT2.out.R1.flatMap{row->flatMapByIndex(row,1)}
+			.map{meta,R1->[getPairId(R1,".split_R1_part_"),[meta,R1]]}
+		r2_ch = SEQKIT_SPLIT2.out.R2.flatMap{row->flatMapByIndex(row,1)}
+			.map{meta,R2->[getPairId(R2,".split_R2_part_"),[meta,R2]]}
 
-			SEQKIT_SPLIT2(fastqs)
-			versions = versions.mix(SEQKIT_SPLIT2.out.versions)
-			
-			ch1 = SEQKIT_SPLIT2.out.fastqs
-				.branch{_meta,fqs->
-					paired: fqs.size()>1 &&  
-							fqs.findAll{F->F.name.contains("_R0_part_")}.size() ==0 && 
-							fqs.findAll{F->F.name.contains("_R1_part_")}.size() ==  fqs.findAll{F->F.name.contains("_R2_part_")}.size()
-					single: fqs.findAll{F->F.name.contains("_R1_part_")}.size() == 0 && 
-							fqs.findAll{F->F.name.contains("_R2_part_")}.size() == 0 && 
-							fqs.findAll{F->F.name.contains("_R0_part_")}.size() ==  fqs.size()
-					others : true
-				}
+		paired_end = r1_ch.join(r2_ch,failOnDuplicate:true,failOnMismatch:true)
+			.map{key,array1,array2->[array1[0].plus(id:"${key.md5()}"),array1[1],array2[1]]}
 
-			ch1.others.map{t->exit(-1,"SEQTK SPLIT: boum ${t}.")};
-
-			fastqs_out = channel.empty()
-			fastqs_out = fastqs_out.mix(
-					ch1.single.flatMap{t->addSplitIndexForSingleEnd(t)}
-					)
-
-			fastqs_out = fastqs_out.mix(
-					ch1.paired.flatMap{meta,fqs->restorePairs(meta,fqs)}
-				)
-		}
-
+		single_end = SEQKIT_SPLIT2.out.R0
+			.flatMap{row->flatMapByIndex(row,1)}
+			.map{meta,R1->[meta.plus(id:"${R1.toRealPath().toString().md5()}"),R1]}
+	
 	emit:
 		versions
-		fastqs = fastqs_out
+		paired_end  = channel.empty()
+		single_end
 		multiqc = channel.empty()
 	}

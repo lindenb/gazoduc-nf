@@ -38,8 +38,7 @@ include { FASTP_SINGLE                             } from '../../modules/fastp/f
 include { MULTIQC                                  } from '../../modules/multiqc'
 include { COMPILE_VERSIONS                         } from '../../modules/versions'
 include { BWA_INDEX                                } from '../../modules/bwa/index'
-include { BWA_MEM as BWA_MEM_PAIRED                } from '../../modules/bwa/mem'
-include { BWA_MEM as BWA_MEM_SINGLE                } from '../../modules/bwa/mem'
+include { BWA_MEM                                  } from '../../modules/bwa/mem'
 include { SAMTOOLS_MERGE                           } from '../../modules/samtools/merge'
 include { SAMTOOLS_INDEX as SAMTOOLS_INDEX1        } from '../../modules/samtools/index'
 include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref2'
@@ -49,10 +48,9 @@ include { MARK_DUPLICATES                          } from '../../modules/gatk/ma
 include { BQSR                                     } from '../../subworkflows/gatk/bqsr'
 include { SAMBAMBA_MARKDUP                         } from '../../modules/sambamba/markdup'
 include { SAMTOOLS_MARKDUPLICATES                  } from '../../subworkflows/samtools/markdup'
-include { SAMTOOLS_STATS                           } from '../../modules/samtools/stats'
 include { BAM_TO_CRAM                              } from '../../modules/samtools/bam2cram'
-include { MOSDEPTH                                 } from '../../modules/mosdepth'
-
+include { BAM_QC                                   } from '../../subworkflows/bamqc'
+include { SEQKIT_SPLIT                             } from '../../subworkflows/seqkit/split'
 
 workflow {
 
@@ -91,8 +89,8 @@ workflow {
 
   samplesheet_ch = samplesheet_ch.map{row->
     if(!isBlank(row.id)) return row;
-    return row.plus(id:"${row.sample}");
-    }.view()
+    return row.plus(id: "${row.sample}."+"${row.fastq_1?:""}.${row.fastq_2?:""}".md5());
+    }
   
   samplesheet_ch
     .map{row->["${row.id}",1]}
@@ -199,17 +197,37 @@ workflow {
 
   /***************************************************
    *
+   *  SPLIT_FASTQ using seqkkit ?
+   *
+   */
+  if(!isBlank(params.seqkit_split_args)) {
+	SEQKIT_SPLIT(
+		metadata,
+		paired_end_ch,
+		single_end_ch
+		)
+	versions = versions.mix(SEQKIT_SPLIT.out.versions)
+	multiqc = multiqc.mix(SEQKIT_SPLIT.out.multiqc)
+	paired_end_ch = SEQKIT_SPLIT.out.paired_end
+	single_end_ch = SEQKIT_SPLIT.out.single_end
+  }
+
+  
+
+  /***************************************************
+   *
    *  PREPARE FASTA REFERENCE
    *
    */
         PREPARE_ONE_REFERENCE(
                 metadata.plus([
-        with_bed: false,
-        with_scatter : false
-    	]),        
-	channel.fromPath("${params.fasta}")
-    		  .map{f->[[id:"${f.baseName}"],f]}
-        )
+				with_bed: false,
+				with_scatter : true,
+				with_complement: false
+				]),        
+			channel.fromPath("${params.fasta}")
+					.map{f->[[id:"${f.baseName}"],f]}
+        	)
         versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 	
   /***************************************************
@@ -227,37 +245,56 @@ workflow {
     bwa_dir_ch = BWA_INDEX.out.bwa_index
     }
 
+  /***************************************************
+   *
+   *  BED OF INTEREST
+   *
+   */
+	if(isBlank(params.roi_bed)) {
+		roi_bed = channel.of([[id:"nobed"],[]])
+		bed_for_qc= PREPARE_ONE_REFERENCE.out.scatter_bed
+	} else {
+		roi_bed =  channel.of([[id:"roi_bed"],file("${params.roi_bed}",checkIfExists:true)])
+		bed_for_qc = roi_bed
+	}
 
-	BWA_MEM_PAIRED(
+
+  /***************************************************
+   *
+   *  MAP PAIRS AND SINGLE
+   *
+   */
+	dispatch_ch = paired_end_ch
+		.mix(single_end_ch.map{meta,R1->[meta,R1,[]]})
+		.combine(roi_bed)
+		.multiMap{meta1,R1,R2,meta2,bed->
+			bed:[meta2,bed]
+			bam : [meta1,R1,R2]
+		}
+
+	BWA_MEM(
 		PREPARE_ONE_REFERENCE.out.fasta,
 		PREPARE_ONE_REFERENCE.out.fai,
 		bwa_dir_ch,
-		[[id:"nobed"],[]],
- 	    paired_end_ch
+		dispatch_ch.bed,
+ 	    dispatch_ch.bam
 		)
-	versions = versions.mix(BWA_MEM_PAIRED.out.versions)
+	versions = versions.mix(BWA_MEM.out.versions)
 
-	BWA_MEM_SINGLE(
-		PREPARE_ONE_REFERENCE.out.fasta,
-		PREPARE_ONE_REFERENCE.out.fai,
-		bwa_dir_ch,
-		[[id:"nobed"],[]],
- 	    	single_end_ch.map{meta,R1->[meta,R1,[]]}
-		)
-	versions = versions.mix(BWA_MEM_SINGLE.out.versions)
-
-	bams_ch = BWA_MEM_PAIRED.out.bam
-		.mix(BWA_MEM_SINGLE.out.bam)
+   bams_ch = BWA_MEM.out.bam
 		.map{meta,bam->["${meta.sample}",[meta,bam] ]}
 		.groupTuple()
 		.map{sample,array->[sample,array.sort()]}
-		.map{sample,array->[array[0][0].plus(id:"${sample}"),array.collect{A->A[1]}.sort()]}		
-		.view()
+		.map{sample,array->[array[0][0].plus(id:"${sample}"),array.collect{A->A[1]}.sort()]}            
 
 
-//	bams_ch.view()
 
 
+  /***************************************************
+   *
+   * MARK DUPLICATES
+   *
+   */
 	if(params.markdup_method.matches("(gatk|picard)")) {
 		MARK_DUPLICATES(
 			PREPARE_ONE_REFERENCE.out.fasta,
@@ -299,7 +336,7 @@ workflow {
 				bams_ch
 				)
 			versions = versions.mix(SAMTOOLS_MARKDUPLICATES.out.versions)
-			multiqc = versions.mix(SAMTOOLS_MARKDUPLICATES.out.multiqc)
+			multiqc = multiqc.mix(SAMTOOLS_MARKDUPLICATES.out.multiqc)
 			bams_ch = SAMTOOLS_MARKDUPLICATES.out.bams
 			}
 		else if(params.markdup_method=="none") {
@@ -315,7 +352,11 @@ workflow {
 		exit(-1,"bad mardup method")
 		}
 
-		
+  /***************************************************
+   *
+   *  BQSR
+   *
+   */	
 	if(parseBoolean(params.with_bqsr)) {
 		if(isBlank(params.known_sites)) {
 			exit(-1,"defined --with_bqsr but --known_sites==null");
@@ -334,43 +375,50 @@ workflow {
 			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
 			PREPARE_ONE_REFERENCE.out.dict,
-			 KNOWN_INDELS_VCF_INPUT.out.vcf,
+			KNOWN_INDELS_VCF_INPUT.out.vcf,
 			bams_ch
 			)
 		versions = versions.mix(BQSR.out.versions)
-		multiqc = versions.mix(BQSR.out.multiqc)
+		multiqc = multiqc.mix(BQSR.out.multiqc)
 		}
-
+  /***************************************************
+   *
+   * QC
+   *
+   */
 	bam_bai_ch = channel.empty()
-	if(parseBoolean(params.with_mosdepth) || parseBoolean(params.with_samtools_stats)) {
+	def any_qc = (
+			parseBoolean(params.with_mosdepth) || 
+			parseBoolean(params.with_samtools_stats) || 
+			parseBoolean(params.with_samtools_idxstats) ||
+			parseBoolean(params.with_samtools_flagstats) ||
+			parseBoolean(params.with_collect_metrics) ||
+			parseBoolean(params.with_depth_outliers)
+			);
+	if(any_qc) {
 		SAMTOOLS_INDEX1(bams_ch)
 		versions = versions.mix(SAMTOOLS_INDEX1.out.versions)
-		bam_bai_ch= SAMTOOLS_INDEX1.out.bam_bai
-			.mix(SAMTOOLS_INDEX1.out.cram_crai)
+		bam_bai_ch= SAMTOOLS_INDEX1.out.bam
 		}
 
-	if(parseBoolean(params.with_mosdepth)) {
-		
-		MOSDEPTH(
+	if(any_qc) {
+		BAM_QC(
+			metadata.plus(
+				with_mosdepth: parseBoolean(params.with_mosdepth),
+				with_samtools_stats: parseBoolean(params.with_samtools_stats),
+				with_samtools_idxstats: parseBoolean(params.with_samtools_idxstats),
+				with_samtools_flagstats: parseBoolean(params.with_samtools_flagstats),
+				with_collect_metrics: parseBoolean(params.with_collect_metrics),
+				with_depth_outliers: parseBoolean(params.with_depth_outliers)
+				),
 			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
-			[[id:"nobed"],[]],
+			PREPARE_ONE_REFERENCE.out.dict,
+			bed_for_qc,
 			bam_bai_ch
 			)
-		versions = versions.mix(MOSDEPTH.out.versions)
-		multiqc = versions.mix(MOSDEPTH.out.global_txt)
-		multiqc = versions.mix(MOSDEPTH.out.summary_txt)
-		}
-
-	if(parseBoolean(params.with_samtools_stats)) {
-		SAMTOOLS_STATS(
-			PREPARE_ONE_REFERENCE.out.fasta,
-			PREPARE_ONE_REFERENCE.out.fai,
-			[[id:"nobed"],[]],
-			bam_bai_ch
-			)
-		versions = versions.mix(SAMTOOLS_STATS.out.versions)
-		multiqc = versions.mix(SAMTOOLS_STATS.out.stats)
+		versions = versions.mix(BAM_QC.out.versions)
+		multiqc = multiqc.mix(BAM_QC.out.multiqc)
 		}
 
 
@@ -380,17 +428,28 @@ workflow {
 		bams_ch
 		)
 	versions = versions.mix(BAM_TO_CRAM.out.versions)
+	bam_bai_ch = BAM_TO_CRAM.out.cram
 	
+	  MAKE_SAMPLESHEET(
+		bam_bai_ch
+			.map{meta,bam,bai->"${meta.id}\t${meta.sample}\t${params.outdir}/${meta.sample}/${params.prefix}${bam.name}\t${params.outdir}/${meta.sample}/${params.prefix}${bai.name}"}
+			.collect()
+			.sort()
+		)
+
+
+
 	COMPILE_VERSIONS(versions.collect().map{t->t.sort()})
-	/*
+	
 	MULTIQC(
 		[[id:"noconfig"],[]],
-		multiqc.map{_meta,f->f}
+		multiqc
+			.map{_meta,f->f}
 			.mix(COMPILE_VERSIONS.out.multiqc)
 			.collect()
 			.map{files->[metadata,files.sort()]}
 		)
-	*/
+	
 	runOnComplete(workflow);
 
     }
@@ -411,7 +470,7 @@ output:
 script:
 """
 
-echo 'sample,bam,bai,sex,father,mother,status,collection,fasta' > jeter.csv
+echo 'id,sample,bam,bai' > jeter.csv
 cat << EOF >> jeter.csv
 ${L.join("\n")}
 EOF

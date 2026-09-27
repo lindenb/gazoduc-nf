@@ -31,8 +31,7 @@ conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 input:
 	tuple val(meta ),path(bam)
 output:
-	tuple val(meta),path(bam),path("*.bai"),optional:true,emit:bam_bai
-	tuple val(meta),path(bam),path("*.crai"),optional:true,emit:cram_crai
+	tuple val(meta),path(bam),path("*.{bai,crai}"),optional:true,emit:bam
 	path("versions.yml"),emit:versions
 script:
 	def args = task.ext.args?:""

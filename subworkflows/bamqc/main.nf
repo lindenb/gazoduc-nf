@@ -49,26 +49,26 @@ main:
 	mosdepth_regions = channel.empty()
 
 	if(metadata.with_mosdepth==null) {
-		log.warn("BAM_QC: undefined meta.with_mosdepth");
+		exit(-1,"BAM_QC: undefined meta.with_mosdepth");
 		}
 	if(metadata.with_samtools_stats==null) {
-		log.warn("BAM_QC: undefined meta.with_samtools_stats");
+		exit(-1,"BAM_QC: undefined meta.with_samtools_stats");
 		}
 	if(metadata.with_samtools_idxstats==null) {
-		log.warn("BAM_QC: undefined meta.with_samtools_idxstats");
+		exit(-1,"BAM_QC: undefined meta.with_samtools_idxstats");
 		}
 	if(metadata.with_samtools_flagstats==null) {
-		log.warn("BAM_QC: undefined meta.with_samtools_flagstats");
+		exit(-1,"BAM_QC: undefined meta.with_samtools_flagstats");
 		}
 	if(metadata.with_collect_metrics==null) {
-		log.warn("BAM_QC: undefined meta.with_collect_metrics");
+		exit(-1,"BAM_QC: undefined meta.with_collect_metrics");
 		}		
 	if(metadata.with_depth_outliers==null) {
-		log.warn("BAM_QC: undefined meta.with_depth_outliers");
+		exit(-1,"BAM_QC: undefined meta.with_depth_outliers");
 		}		
 
 
-	if(metadata.with_mosdepth==null || parseBoolean(metadata.with_mosdepth)) {
+	if(parseBoolean(metadata.with_mosdepth)) {
 
 		dispatch1_ch = bams.combine(bed)
 			.multiMap{meta1,bam,bai,meta2,bedf->
@@ -151,7 +151,7 @@ main:
 					]]}
 
 
-		if(metadata.with_depth_outliers==null || parseBoolean(metadata.with_depth_outliers)) {
+		if(parseBoolean(metadata.with_depth_outliers)) {
 			/** outliers of DEPTH */
 			treshold_ch = channel.of(100,1000);
 
@@ -197,14 +197,14 @@ main:
    *  SAMTOOLS STATS
    *
    */
-   if(metadata.with_samtools_stats==null || parseBoolean(metadata.with_samtools_stats)) {
+   if(parseBoolean(metadata.with_samtools_stats)) {
     SAMTOOLS_STATS(fasta,fai,bed,bams)
 	versions_ch = versions_ch.mix(SAMTOOLS_STATS.out.versions)
 	reports_ch = reports_ch.mix(SAMTOOLS_STATS.out.stats)
 	}
 
 
-   if(metadata.with_samtools_idxstats==null || parseBoolean(metadata.with_samtools_idxstats)) {
+   if(parseBoolean(metadata.with_samtools_idxstats)) {
 	/***************************************************
 	*
 	*  SAMTOOLS IDXSTATS
@@ -216,7 +216,7 @@ main:
 	}
 
 
-	if(metadata.with_samtools_flagstats==null || parseBoolean(metadata.with_samtools_flagstats)) {
+	if(parseBoolean(metadata.with_samtools_flagstats)) {
 	/***************************************************
 	*
 	*  SAMTOOLS FLAGSTATS
@@ -239,7 +239,7 @@ main:
    *  GATK QC
    *
    */
-   if(metadata.with_collect_metrics==null || parseBoolean(metadata.with_collect_metrics)) {
+   if(parseBoolean(metadata.with_collect_metrics)) {
 	BED_TO_INTERVAL_LIST(
 		dict,
 		bed

@@ -22,30 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include { removeCommonSuffixes } from '../../utils/functions.nf'
+//include { removeCommonSuffixes } from '../../utils/functions.nf'
 
-def makeName(def id,def s1,def s2) {
-	s1 =removeCommonSuffixes(s1);
-	def s="";
-	if(s2==null) {
-		s= s1;
-		}
-	else
-		{
-		s2 =removeCommonSuffixes(s2);
-		def len = java.lang.Math.min( s1.length() , s2.length() );
-		(0..<len).each{i->
-			if(s1.charAt(i)==s2.charAt(i)) {
-				s+= s1.charAt(i);
-				}
-			}
-		s = s.replaceAll("[_]+","_");
-		}
-	if(!(s.startsWith(id+".") ||  s.startsWith(id+"_"))) {
-		s = id + "." + s;
-		}
-	return s;
-	}
 
 /*
 Example output:
@@ -67,12 +45,14 @@ afterScript "rm -rf TMP"
 input:
 	tuple val(meta),path(R1),path(R2)//optional R2
 output:
-	tuple val(meta),path("OUT/*.gz",arity: '1..*'),emit:fastqs
+	tuple val(meta),path("*_R1_part_[0-9]*.fq.gz",arity: '0..*'),emit:R1
+	tuple val(meta),path("*_R2_part_[0-9]*.fq.gz",arity: '0..*'),emit:R2
+	tuple val(meta),path("*_R0_part_[0-9]*.fq.gz",arity: '0..*'),emit:R0
 	path("versions.yml"),emit:versions
 script:
 	def args1 = (task.ext.args1?:"")
 
-	if(args1.toString().isEmpty()) throw new IllegalArgumentException("${task.process} undefined task.args1 e.g. --by-length 3G  ");
+	if(args1.toString().isEmpty()) exit(-1,"${task.process} undefined task.args1 e.g. --by-length 3G  ");
 	
 	if(		!args1.contains("--by-length") && 
 			!args1.contains("--by-part") &&
@@ -83,7 +63,7 @@ script:
 			!args1.contains("--by-part-prefix") &&
 			!args1.contains("--by-size-prefix")
 	*/
-	def prefix = task.ext.prefix?:makeName("${meta.id}",R1.name,(R2?R2.name:null))
+	def prefix = task.ext.prefix?:"${meta.id}.split"
 	def prefix2 = (R2?"${prefix}_R{read}_part_":"${prefix}_R0_part_")
 """
 mkdir -p TMP
@@ -101,9 +81,8 @@ seqkit split2 \\
     --read1 "${R1}" \\
     ${R2?"--read2 \"${R2}\"":""}
 
-mv -v TMP OUT
-
-find OUT -type f 1>&2
+mv -v TMP/*.fq.gz ./ || true
+find . -type f -name "*.fq.gz" 1>&2
 
 
 cat <<-END_VERSIONS > versions.yml
