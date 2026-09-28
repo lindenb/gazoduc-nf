@@ -38,7 +38,7 @@
 
 
             <param name="make_batch_size" type="int">
-                <description>when using 'make' strategy, it's the number of bam files called with gatk via <code>make -j $(make_batch_size)</code></description>
+                <description>when using 'make' strategy, it's the number of bam files called with gatk via <code>make -j $(make_batch_size)</code>. This number also specifies the number of CPUs for the job.</description>
             </param>
 
             <param name="with_genomicdb" type="boolean">

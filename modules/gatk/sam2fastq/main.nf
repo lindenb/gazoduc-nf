@@ -32,7 +32,7 @@ input:
     tuple val(meta1),path(fasta)
     tuple val(meta2),path(fai)
     tuple val(meta3),path(dict)
-	tuple val(meta ),path(bam),path(bai)
+    tuple val(meta ),path(bam),path(bai)//seems that bai is required ?
 output:
 	tuple val(meta),path("*.R1.fq.gz"),optional:true,emit:R1
 	tuple val(meta),path("*.R2.fq.gz"),optional:true,emit:R2
@@ -78,13 +78,13 @@ else
         --INPUT "${bam}" \\
         --FASTQ "TMP/${prefix}.SE.fq.gz" \\
         ${fasta?"--REFERENCE_SEQUENCE \"${fasta}\"":""} \\
-        --VALIDATION_STRINGENCY LENIENT &> ${prefix.log}
+        --VALIDATION_STRINGENCY LENIENT &> ${prefix}.log
 
 fi
 
 
 
-mv TMP/*.fq.gz ./ 
+mv -v TMP/*.fq.gz ./ 
 
  
 cat << EOF > versions.yml

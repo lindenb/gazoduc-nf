@@ -24,7 +24,13 @@
    <param name="with_multiqc" type="boolean">
 			<description>make multiqc report</description>
       </param>
-    </section>
+  
+    <param name="with_repair_singletons" type="boolean">
+			<description>repair singleton files to paired fastqs</description>
+      </param>
+
+  </section>
+
   </params>
 
 </schema>

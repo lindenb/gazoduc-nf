@@ -205,7 +205,7 @@ main:
     SAMTOOLS_STATS(fasta,fai,bed,bams)
 	versions_ch = versions_ch.mix(SAMTOOLS_STATS.out.versions)
 	reports_ch = reports_ch.mix(SAMTOOLS_STATS.out.stats)
-
+	/*
 	MAPQ_DIST(
 		SAMTOOLS_STATS.out.stats
 			.splitCsv(sep:'\t',header:false)
@@ -215,7 +215,7 @@ main:
 			.map{f->[[id:"${metadata.id}"],f]}
 		)
 	reports_ch = reports_ch.mix(MAPQ_DIST.out.multiqc)
-		
+	*/	
 	}
 
 

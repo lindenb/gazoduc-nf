@@ -22,13 +22,42 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+/*
+Usage: samtools collate [options...] <in.bam> [<prefix>]
 
+Options:
+      -O       Output to stdout
+      -o       Output file name (use prefix if not set)
+      -u       Uncompressed BAM output
+      -f       Fast (only primary alignments)
+      -r       Working reads stored (with -f) [10000]
+      -l INT   Compression level [1]
+      -n INT   Number of temporary files [64]
+      -T PREFIX
+               Write temporary files to PREFIX.nnnn.bam
+      --no-PG  do not add a PG line
+      --input-fmt-option OPT[=VAL]
+               Specify a single input file format option in the form
+               of OPTION or OPTION=VALUE
+      --output-fmt FORMAT[,OPT[=VAL]]...
+               Specify output format (SAM, BAM, CRAM)
+      --output-fmt-option OPT[=VAL]
+               Specify a single output file format option in the form
+               of OPTION or OPTION=VALUE
+      --reference FILE
+               Reference sequence FASTA FILE [null]
+  -@, --threads INT
+               Number of additional threads to use [0]
+      --verbosity INT
+               Set level of verbosity
+
+*/
 
 process BAM_TO_FASTQ {
 tag "${meta.id}"
 label "process_single"
 afterScript "rm -rf TMP"
-conda "${moduleDir}/../../../conda/bioinfo.01.yml"
+conda "${moduleDir}/../../../conda/samtools.yml"
 input:
 	tuple val(meta1),path(fasta)
 	tuple val(meta2),path(fai)
@@ -36,7 +65,7 @@ input:
 	tuple val(meta ),path(bam),path(bai)
 output:
 	tuple val(meta),path("*.paired.R1.fq.gz"),emit:R1
-	tuple val(meta),path("*.paired.R2.fq.gz"),emit:R1
+	tuple val(meta),path("*.paired.R2.fq.gz"),emit:R2
 	tuple val(meta),path("*.singleton.fq.gz"),emit:singleton
 	tuple val(meta),path("*.other.fq.gz"),emit:other
 	path("versions.yml"),emit:versions
@@ -76,7 +105,7 @@ samtools collate \\
 	--threads ${task.cpus} \\
 	-O \\
 	-u \\
-	-no-PG \\
+	--no-PG \\
 	${reference_arg} \\
 	"${has_bed ? "TMP/jeter.bam":"${bam}"}" TMP/tmp.collate |\\
 	samtools fastq \\

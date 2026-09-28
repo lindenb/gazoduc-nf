@@ -493,6 +493,14 @@ def isSameFai(def fai1, def fai2) {
 	return _extractDict(fai1).equals(_extractDict(fai2));
 	}
 
+/** take a path or string, return a dict string */
+def fasta2dict(def filename) {
+	def fa = (filename instanceof Path?"${filename.toRealPath()}":"${filename}")
+	def dict =  "${fa.replaceAll("\\.(fasta|fa|fna)\$",".dict")}";
+	if(!dict.endsWith(".dict")) exit(-1,"cannot convert extension of fasta filename to dict : ${filename}. fasta must have suffix fasta/fa/fna");
+	return dict;
+	}
+
 
 def runOnComplete(def wf) {
 wf.onComplete {

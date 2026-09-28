@@ -89,17 +89,22 @@ cat -n Makefile 1>&2
 # just check it works
 make -n 1>&2
 
-# run , if it fails , swith to ONE job in parallel
+# run , if it fails  switch to 20 jobs, swith to ONE job in parallel
 make -j ${task.cpus} --keep-going \\
     MEMORY_PER_TASK=${memory_giga_per_genotypegvcf}G \\
     DBSNP=${dbsnp?"${dbsnp}":""} \\
     BATCH_SIZE=${batchSize<0?100:batchSize} \\
     ARGS2="--max-alternate-alleles ${max_alternate_alleles} ${args2}" 1>&2 ||\\
-	make -j 1 --stop \\
-	    MEMORY_PER_TASK=${task.memory.giga}G \\
-	    DBSNP=${dbsnp?"${dbsnp}":""} \\
-        BATCH_SIZE=1 \\
-        ARGS2="--max-alternate-alleles ${max_alternate_alleles} ${args2}"  1>&2
+	make -j 1 \\
+		MEMORY_PER_TASK=${task.memory.giga}G \\
+		DBSNP=${dbsnp?"${dbsnp}":""} \\
+		BATCH_SIZE=${batchSize<0?100:batchSize} \\
+		ARGS2="--max-alternate-alleles ${max_alternate_alleles} ${args2}"  1>&2 ||\\
+		make -j 1 --stop \\
+		    	MEMORY_PER_TASK=${task.memory.giga}G \\
+		    	DBSNP=${dbsnp?"${dbsnp}":""} \\
+        		BATCH_SIZE=1 \\
+		        ARGS2="--max-alternate-alleles ${max_alternate_alleles} ${args2}"  1>&2
 
 
 

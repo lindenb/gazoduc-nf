@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="SAM_TO_FASTQ">
+<description>convert BAM to fastq using GATK</description>
 <input>
 </input>
 <output>

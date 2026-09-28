@@ -45,7 +45,7 @@ include {HAPLOTYPECALLER                     } from '../../../subworkflows/gatk/
 include {HAPLOTYPECALLER_DIRECT              } from '../../../subworkflows/gatk/haplotypecaller.direct'
 include {SAMTOOLS_SAMPLES                    } from '../../../modules/samtools/samples'
 include {META_TO_PED                         } from '../../../subworkflows/pedigree/meta2ped'
-include {PREPARE_ONE_REFERENCE               } from '../../../subworkflows/samtools/prepare.one.ref'
+include {PREPARE_ONE_REFERENCE               } from '../../../subworkflows/samtools/prepare.one.ref2'
 include {MULTIQC                             } from '../../../subworkflows/multiqc'
 include {PREPARE_USER_BED                    } from '../../../subworkflows/bedtools/prepare.user.bed'
 include {VCF_INPUT                           } from '../../../subworkflows/nf/vcf_input'
@@ -103,7 +103,11 @@ workflow {
 
 
     PREPARE_ONE_REFERENCE(
-        workflow_metadata,
+        workflow_metadata.plus(
+		with_bed:true,
+		with_scatter:true,
+		with_complement:true
+		),
         channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
         )
     versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
