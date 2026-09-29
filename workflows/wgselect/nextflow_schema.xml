@@ -102,6 +102,9 @@
          <param name="with_multiqc" type="boolean">
             <description>fat the end, run multiqc</description>
         </param>
+         <param name="gnomadAF" type="double">
+            <description>MAX AF in gnomad in the given population.</description>
+        </param>
 
 
     </section>

@@ -31,7 +31,7 @@ include { parseBoolean                                            } from '../../
 include { flatMapByIndex                                          } from '../../modules/utils/functions.nf'
 include { makeKey                                                 } from '../../modules/utils/functions.nf'
 include { runOnComplete                                           } from '../../modules/utils/functions.nf'
-include { PREPARE_ONE_REFERENCE                                   } from '../../subworkflows/samtools/prepare.one.ref'
+include { PREPARE_ONE_REFERENCE                                   } from '../../subworkflows/samtools/prepare.one.ref2'
 include { BEDTOOLS_INTERSECT as BEDTOOLS_INTERSECT1               } from '../../modules/bedtools/intersect' 
 include { BEDTOOLS_INTERSECT as BEDTOOLS_INTERSECT2               } from '../../modules/bedtools/intersect' 
 include { PREPARE_USER_BED                                        } from '../../subworkflows/bedtools/prepare.user.bed'
@@ -92,7 +92,11 @@ workflow {
    *
    */
 	PREPARE_ONE_REFERENCE(
-			metadata,
+			metadata.plus([
+				with_bed:true,
+				with_scatter:true,
+				with_complement:true
+				]),
 			channel.of(params.fasta)
 				.map{f->file(f)}
 				.map{f->[[id:f.baseName],f]}
@@ -129,16 +133,16 @@ workflow {
 		{
 		BEDTOOLS_INTERSECT1(
 			PREPARE_ONE_REFERENCE.out.fai,
-			 channel.of(params.bed)
+			 channel.of("${params.bed}")
 			 	.map{bed->file(bed)}
-				.map{bed->[[id:bed.baseName],bed]}
+				.map{bed->[[id:"${bed.baseName}"],bed]}
 				.combine(PREPARE_ONE_REFERENCE.out.scatter_bed)
 				.map{meta1,bed1,_meta2,bed2->[meta1,bed1,bed2]}
 			)
 		versions = versions.mix(BEDTOOLS_INTERSECT1.out.versions)
 		bed_input_ch = BEDTOOLS_INTERSECT1.out.bed
 		}
-	bed_input0_ch = bed_input_ch.first()
+	bed_input0_ch = bed_input_ch.toSortedList().map{array->array[0]}
 	bed_input_ch = bed_input0_ch
 	
 	black_list_bed_ch = [[id:"noblacklist"],[]]
