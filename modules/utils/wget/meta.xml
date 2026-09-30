@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="WGET">
+<description>download file from the web</description>
+<input>
+</input>
+<output>
+</output>
+<tools>
+	<tool name="wget"/>
+</tools>
+</process>

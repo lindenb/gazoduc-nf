@@ -35,7 +35,7 @@ output:
 script:
 	def prefix = task.ext.prefix?:"${meta.id}"
 	def compression_level = task.ext.level?:"5"
-	def has_image = L.collect{t->t.name.toLowerCase()}.any{t->t.matches(".*\.(pdf|png|git|jpg|jpeg)") }
+	def has_image = L.collect{t->t.name.toLowerCase()}.any{t->t.matches(".*\\.(pdf|png|git|jpg|jpeg)") }
 	def has_index = L.any{t->t.name=="index.html" }
 """
 
@@ -52,8 +52,8 @@ then
 
 cat << 'EOF' >> "./${prefix}.archive/index.html"
 <html><head><title>${prefix}</title></head><body><div><ol>
-${L.sort().findAll{t->t.name.toLowerCase().matches(".*\.(png|git|jpg|jpeg)")}.collect{t->"<li><b>${t.name}</b>:<br/><a target=\"_blank\" title=\"${t.name}\" href=\"${t.name}\"><img width=\"200px\" src=\"${t.name}\" alt=\"${t.name}\"/></a></li>"}.join("\n")}
-${L.sort().findAll{t->t.name.toLowerCase().matches(".*\.(pdf)")}.collect{t->"<li><a title=\"${t.name}\" href=\"${t.name}\">${t.name}</a></li>"}.join("\n")}
+${L.sort().findAll{t->t.name.toLowerCase().matches(".*\\.(png|git|jpg|jpeg)")}.collect{t->"<li><b>${t.name}</b>:<br/><a target=\"_blank\" title=\"${t.name}\" href=\"${t.name}\"><img width=\"200px\" src=\"${t.name}\" alt=\"${t.name}\"/></a></li>"}.join("\n")}
+${L.sort().findAll{t->t.name.toLowerCase().matches(".*\\.(pdf)")}.collect{t->"<li><a title=\"${t.name}\" href=\"${t.name}\">${t.name}</a></li>"}.join("\n")}
 </ol></div></body></html>
 EOF
 

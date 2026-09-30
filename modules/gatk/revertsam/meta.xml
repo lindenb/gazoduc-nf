@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="REVERT_SAM">
+<description>removes alignment information while retaining recalibrated base qualities and original alignment tags</description>
+<input>
+</input>
+<output>
+</output>
+</process>

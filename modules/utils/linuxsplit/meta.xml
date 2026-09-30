@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="LINUX_SPLIT">
+<description>split input file into part using split</description>
 <input>
 </input>
 <output>

@@ -44,7 +44,7 @@ script:
 	def PL = task.ext.PL?:(meta.PL?:"ILLUMINA")
 	def LB = task.ext.LB?:(meta.LB?:ID)
 	def args1 = task.ext.args1?:""
-	def args2 = task.ext.args1?:""
+	def args2 = task.ext.args2?:""
 	def cpus1 = ((task.cpus?:2) as int)
 	def cpus2 = cpus1 -1
 	def fix_mate = task.ext.fix_mate?:false

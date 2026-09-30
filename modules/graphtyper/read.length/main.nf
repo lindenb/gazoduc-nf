@@ -26,7 +26,7 @@ process READ_LENGTH {
 tag "${meta.id}"
 label "process_single"
 afterScript "rm -rf TMP"
-conda "${moduleDir}/../../../conda/bioinfo.01.yml"
+conda "${moduleDir}/../../../conda/samtools.yml"
 input:
 	tuple val(meta1),path(fasta)
         tuple val(meta2),path(fai)
@@ -38,6 +38,7 @@ script:
 	def n_reads = task.ext.n_reads?:1000
         def prefix = task.ext.prefix?:"${meta.id}"
 """
+set +o pipefail
 samtools view -F 3844 -T "${fasta}" "${bam}" |\\
 	cut -f 10 |\\
 	head -n "${n_reads}" |\\
