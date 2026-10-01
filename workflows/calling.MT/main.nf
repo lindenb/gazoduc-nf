@@ -48,6 +48,7 @@ include { SAMTOOLS_DICT  as SAMTOOLS_DICT_SHIFT    } from '../../modules/samtool
 include { BCFTOOLS_STATS                           } from '../../modules/bcftools/stats'
 include { BCFTOOLS_NORM                            } from '../../modules/bcftools/norm'
 include { BCFTOOLS_CONTRAST                        } from '../../modules/bcftools/contrast'
+include { BCFTOOLS_ANNOTATE                        } from '../../modules/bcftools/annotate'
 include { BWA_INDEX                                } from '../../modules/bwa/index'
 include { BWA_MEM                                  } from '../../modules/bwa/mem'
 include { MARK_DUPLICATES                          } from '../../modules/gatk/markduplicates'
@@ -510,23 +511,29 @@ workflow {
         .collectFile(name: 'control.list', newLine: true, sort:true)
         .map{f->[[id:"controls"],f]}
 
+    /**
+     * Constrast will NOT work because many genotypes are not diallelic
+     */
+    if(parseBoolean(params.with_contrast)) {
+        BCFTOOLS_ANNOTATE(
+            BCFTOOLS_MERGE.out.vcf.map{meta,vcf,_tbi->[meta,vcf]}
+            )
+        versions = versions.mix(BCFTOOLS_ANNOTATE.out.versions)
 
+        BCFTOOLS_NORM(
+            fasta_ch,
+            SAMTOOLS_FAIDX_FA2.out.fai,
+            BCFTOOLS_ANNOTATE.out.vcf
+            )
+        versions = versions.mix(BCFTOOLS_NORM.out.versions)
 
-
-    BCFTOOLS_NORM(
-        fasta_ch,
-        SAMTOOLS_FAIDX_FA2.out.fai,
-        BCFTOOLS_MERGE.out.vcf.map{meta,vcf,_tbi->[meta,vcf]}
-        )
-    versions = versions.mix(BCFTOOLS_NORM.out.versions)
-
-    BCFTOOLS_CONTRAST(
-        cases_ch,
-        controls_ch,
-        BCFTOOLS_NORM.out.vcf
-        )
-    versions = versions.mix(BCFTOOLS_CONTRAST.out.versions)
-
+        BCFTOOLS_CONTRAST(
+            cases_ch,
+            controls_ch,
+            BCFTOOLS_NORM.out.vcf
+            )
+        versions = versions.mix(BCFTOOLS_CONTRAST.out.versions)
+        }
 
     /**
      * Run QC on VCF

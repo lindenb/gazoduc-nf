@@ -13,6 +13,12 @@
       <param name="with_bcftools_stats" type="boolean">
         <description>run with_bcftools_stats on VCF</description>
       </param>
+
+     <param name="with_contrast" type="boolean">
+        <description>apply bcftools contrast. Only work with  ploidy&lt;3</description>
+      </param>
+
+      
             <param name="with_multiqc" type="boolean">
         <description>run multiqc</description>
       </param>

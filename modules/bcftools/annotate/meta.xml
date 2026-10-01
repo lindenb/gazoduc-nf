@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="BCFTOOLS_ANNOTATE">
+<description>bcftools annotate </description>
+<input>
+	<tuple>
+		<val name="meta"/>
+		<path name="vcf"/>
+	</tuple>
+</input>
+<output>
+		<tuple name="vcf"> 
+                <val name="meta"/>
+                <path pattern="*.vcf.gz"/>
+        </tuple>
+        <path name="versions" pattern="versions.yml"/>
+</output>
+<tools>
+	<tool name="bcftools"/>
+</tools>
+</process>
