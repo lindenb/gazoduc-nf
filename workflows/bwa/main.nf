@@ -404,7 +404,8 @@ workflow {
 			parseBoolean(params.with_samtools_idxstats) ||
 			parseBoolean(params.with_samtools_flagstats) ||
 			parseBoolean(params.with_collect_metrics) ||
-			parseBoolean(params.with_depth_outliers)
+			parseBoolean(params.with_depth_outliers) ||
+			parseBoolean(params.with_wgs_coverage_plotter)
 			);
 	if(any_qc) {
 		SAMTOOLS_INDEX1(bams_ch)

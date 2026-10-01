@@ -45,6 +45,9 @@ include { SAMTOOLS_FAIDX as SAMTOOLS_FAIDX_FA2     } from '../../modules/samtool
 include { SAMTOOLS_DICT  as SAMTOOLS_DICT_FA       } from '../../modules/samtools/dict'
 include { SAMTOOLS_FAIDX as SAMTOOLS_FAIDX_SHIFT   } from '../../modules/samtools/faidx'
 include { SAMTOOLS_DICT  as SAMTOOLS_DICT_SHIFT    } from '../../modules/samtools/dict'
+include { BCFTOOLS_STATS                           } from '../../modules/bcftools/stats'
+include { BCFTOOLS_NORM                            } from '../../modules/bcftools/norm'
+include { BCFTOOLS_CONTRAST                        } from '../../modules/bcftools/contrast'
 include { BWA_INDEX                                } from '../../modules/bwa/index'
 include { BWA_MEM                                  } from '../../modules/bwa/mem'
 include { MARK_DUPLICATES                          } from '../../modules/gatk/markduplicates'
@@ -52,24 +55,20 @@ include { SAMTOOLS_INDEX                           } from '../../modules/samtool
 include { MUTECT2                                  } from '../../modules/gatk/mutect2'
 include { COLLECT_WGS_METRICS                      } from '../../modules/gatk/collectwgsmetrics'
 include { LIFTOVER_VCF                             } from '../../modules/gatk/liftovervcf'
-include { MERGE_VCFS                               } from '../../modules/gatk/mergevcfs'
+include { MERGE_VCFS as MERGE_VCFS1                } from '../../modules/gatk/mergevcfs'
+include { BCFTOOLS_MERGE                           } from '../../modules/bcftools/merge3'
 include { FILTER_MUTECT_CALLS                      } from '../../modules/gatk/filtermutectcalls'
 include { MERGE_MUTECT_STATS                       } from '../../modules/gatk/mergemutectstats'
 include { VARIANT_FILTRATION                       } from '../../modules/gatk/variantfiltration'
 include { TABIX_BED  as TABIX_MASK_BED             } from '../../modules/tabix/bed'
+include { LEFT_AND_TRIM_VARIANTS                   } from '../../modules/gatk/leftalignandtrimvariants'
+include { HAPLOCHECK                               } from '../../modules/haplocheck'
+include { READ_SAMPLESHEET                         } from '../../subworkflows/nf/read_samplesheet'
 
-include { MD5SUM                                   } from '../../modules/utils/md5sum'
+
 include { MULTIQC                                  } from '../../modules/multiqc'
 include { COMPILE_VERSIONS                         } from '../../modules/versions'
-include { SAMTOOLS_MERGE                           } from '../../modules/samtools/merge'
-include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref2'
-include { READ_SAMPLESHEET                         } from '../../subworkflows/nf/read_samplesheet'
-include { VCF_INPUT as KNOWN_INDELS_VCF_INPUT      } from '../../subworkflows/nf/vcf_input'
-include { SAMBAMBA_MARKDUP                         } from '../../modules/sambamba/markdup'
-include { SAMTOOLS_MARKDUPLICATES                  } from '../../subworkflows/samtools/markdup'
-include { BAM_TO_CRAM                              } from '../../modules/samtools/bam2cram'
-include { SEQKIT_SPLIT                             } from '../../subworkflows/seqkit/split'
-include { READ_LENGTH                              } from '../../modules/graphtyper/read.length'
+
 workflow {
 
 
@@ -80,7 +79,7 @@ workflow {
 	
 
   	def metadata = [
-      id: "bwa",
+      id: "mitochrondrial",
       ]
 	
 	versions = channel.empty()
@@ -216,9 +215,6 @@ workflow {
         )
     versions= versions.mix(WGET_GITHUB.out.versions)
 
-    WGET_GITHUB.out.output.filter{meta,_f->meta.id=="liftover_chain"}.toSortedList().map{array->array[0]}
-
-
 
     fasta_ch = WGET_GITHUB.out.output
         .filter{meta,_f->meta.id=="hg38"}
@@ -236,7 +232,7 @@ workflow {
         .splitCsv(header:false,sep:'\t',limit:1)
         .map{meta,row->[meta,row[0],(row[1] as int)]}
         .combine(fasta_ch)
-        .map{meta1,name,len,meta2,fasta ->[ meta2.plus(mito_name:name,mito_len:len),fasta]}
+        .map{_meta1,name,len,meta2,fasta ->[ meta2.plus(mito_name:name,mito_len:len),fasta]}
         .toSortedList()
         .map{array->array[0]}
     
@@ -331,22 +327,23 @@ workflow {
     versions= versions.mix(SAMTOOLS_INDEX.out.versions)
 
 
+
     // call in chrM:576-16024
     bams1_ch = SAMTOOLS_INDEX.out.bam
         .filter{meta,_bam,_bai->meta.shifted==false}
-        .combine(WGET_GITHUB.out.output.filter{meta,fn->fn.name.equals("non_control_region.chrM.interval_list")}.map{_meta,f->f})
+        .combine(WGET_GITHUB.out.output.filter{_meta,fn->fn.name.equals("non_control_region.chrM.interval_list")}.map{_meta,f->f})
 
     // call in chrM	8025	9144	+	.
     bams2_ch = SAMTOOLS_INDEX.out.bam
         .filter{meta,_bam,_bai->meta.shifted==true}
-        .combine(WGET_GITHUB.out.output.filter{meta,fn->fn.name.equals("control_region_shifted.chrM.interval_list")}.map{_meta,f->f})
+        .combine(WGET_GITHUB.out.output.filter{_meta,fn->fn.name.equals("control_region_shifted.chrM.interval_list")}.map{_meta,f->f})
 
 
     dispatch_ch = all_fasta_ch
             .join( all_fai_ch )
             .join(all_dict_ch)
             .combine(bams1_ch.mix(bams2_ch))
-            .filter{meta1,fasta,fai,dict,meta2,bam,bai,_interval_list->meta1.id == meta2.fasta_id}
+            .filter{meta1,_fasta,_fai,_dict,meta2,_bam,_bai,_interval_list->meta1.id == meta2.fasta_id}
             .multiMap{meta1,fasta,fai,dict,meta2,bam,bai,interval_list->
                 fasta: [meta1,fasta]
                 fai:   [meta1,fai]
@@ -362,16 +359,33 @@ workflow {
             .map{meta,bam,bai,len->[meta.plus(),bam,bai]}
 */
 
+
+    /**
+    why ? see https://gnomad.broadinstitute.org/news/2020-11-gnomad-v3-1-mitochondrial-dna-variants/
+
+    > Samples with an estimated mtDNA copy number less than 50 were removed (N=6,505 samples) since 
+    > they are prone to contamination and NUMT-derived false positive calls.
+    > Mitochondrial copy number was calculated as 2*mean mitochondrial coverage/median genomic autosomal coverage (https://academic.oup.com/nargab/article/4/2/lqac034/6586827?login=true). 
+    > Samples with a mitochondrial copy number greater than 500 were also removed (N=5,633 samples) 
+    > because we observed that these samples are more likely to originate from cell lines, 
+    > which contain higher numbers of cell culture related heteroplasmies likely due to somatic mutations 
+    > and selection. DNA source information (i.e. blood, saliva, cell line) is not routinely available for samples in gnomAD.
+    */
     COLLECT_WGS_METRICS(
         dispatch_ch.fasta,
         dispatch_ch.fai,
         dispatch_ch.dict,
         dispatch_ch.interval_list,
-        dispatch_ch.bam        
+        dispatch_ch.bam     
         )
       versions= versions.mix(COLLECT_WGS_METRICS.out.versions)
       multiqc= multiqc.mix(COLLECT_WGS_METRICS.out.metrics)
 
+    /*
+    need whole genome coverage ..
+    COLLECT_WGS_METRICS.out.metrics_table
+        .filter{meta,_table->meta.shifted==false}
+       .view()*/
 
 
     MUTECT2(
@@ -402,7 +416,7 @@ workflow {
         )
     versions= versions.mix(MERGE_MUTECT_STATS.out.versions)
 
-	MERGE_VCFS(
+	MERGE_VCFS1(
 		LIFTOVER_VCF.out.vcf.map{meta,vcf,tbi->[meta.findAll{k,_v->!k.matches("(fasta_id|shifted)")},vcf,tbi]}
 			.join( MUTECT2.out.vcf
 				.filter{meta,_v,_t->meta.shifted==false}
@@ -410,14 +424,15 @@ workflow {
 			)
 		.map{meta,vcf1,tbi1,vcf2,tbi2->[meta,[vcf1,tbi1,vcf2,tbi2]]}
 		)
-	versions= versions.mix(MERGE_VCFS.out.versions)	
+	versions= versions.mix(MERGE_VCFS1.out.versions)	
 
-    distpatch_ch = MERGE_VCFS.out.vcf
+    distpatch_ch = MERGE_VCFS1.out.vcf
         .join(MERGE_MUTECT_STATS.out.stats)
         .multiMap{meta,vcf,tbi,stats->
             stats: [meta,stats]
             vcf: [meta,vcf,tbi]
         }
+
 
 
     FILTER_MUTECT_CALLS(
@@ -432,99 +447,145 @@ workflow {
     TABIX_MASK_BED(WGET_GITHUB.out.output.filter{meta,_f->meta.id=="blacklist"}.toSortedList().map{array->array[0]})
     versions= versions.mix(TABIX_MASK_BED.out.versions)
 
+    LEFT_AND_TRIM_VARIANTS(
+        fasta_ch,
+        SAMTOOLS_FAIDX_FA2.out.fai,
+        SAMTOOLS_DICT_FA.out.dict,
+        [[id:"nointerval"],[]],
+	FILTER_MUTECT_CALLS.out.vcf
+	)
+    versions = versions.mix(LEFT_AND_TRIM_VARIANTS.out.versions)
+
     VARIANT_FILTRATION(
         fasta_ch,
         SAMTOOLS_FAIDX_FA2.out.fai,
         SAMTOOLS_DICT_FA.out.dict,
         [[id:"nointerval"],[]],
         TABIX_MASK_BED.out.bed,
-        FILTER_MUTECT_CALLS.out.vcf
+        LEFT_AND_TRIM_VARIANTS.out.vcf
         )
-    versions= versions.mix(VARIANT_FILTRATION.out.versions)	
+    versions= versions.mix(VARIANT_FILTRATION.out.versions)
+
+    /**
+     * Run HAPLOCHECK
+     */ 
+    HAPLOCHECK(VARIANT_FILTRATION.out.vcf.map{meta,vcf,_tbi->[meta,vcf]})
+    versions= versions.mix(HAPLOCHECK.out.versions)
+    
+    MERGE_HAPLOCHECK(
+        HAPLOCHECK.out.txt
+            .map{m,f->f}
+            .collect()
+	    	.map{a->[[id:"haplocheck"],a.sort()]}
+            )
+    versions = versions.mix(MERGE_HAPLOCHECK.out.versions)
 
 
-}
+    /**
+     * Merge ALL VCFs
+     */ 
+	BCFTOOLS_MERGE(
+		VARIANT_FILTRATION.out.vcf
+            .flatMap{meta,vcf,tbi->[vcf,tbi]}
+            .collect()
+	    	.map{a->[[id:"mitochondria"],a.sort()]}
+    	)
+	versions= versions.mix(BCFTOOLS_MERGE.out.versions)	
+    
 
 
-process SHIFT_COORDINATES {
+    
+    /**
+     * Build a case/control file
+     */ 
+    cases_ch = VARIANT_FILTRATION.out.vcf
+        .filter{meta,_vcf,_tbi->meta.status=="case"}
+        .map{meta,_vcf,_tbi->meta.sample}
+        .collectFile(name: 'cases.list', newLine: true, sort:true)
+        .map{f->[[id:"cases"],f]}
+
+    controls_ch = VARIANT_FILTRATION.out.vcf
+        .filter{meta,_vcf,_tbi->meta.status=="control"}
+        .map{meta,_vcf,_tbi->meta.sample}
+        .collectFile(name: 'control.list', newLine: true, sort:true)
+        .map{f->[[id:"controls"],f]}
+
+
+
+
+    BCFTOOLS_NORM(
+        fasta_ch,
+        SAMTOOLS_FAIDX_FA2.out.fai,
+        BCFTOOLS_MERGE.out.vcf.map{meta,vcf,_tbi->[meta,vcf]}
+        )
+    versions = versions.mix(BCFTOOLS_NORM.out.versions)
+
+    BCFTOOLS_CONTRAST(
+        cases_ch,
+        controls_ch,
+        BCFTOOLS_NORM.out.vcf
+        )
+    versions = versions.mix(BCFTOOLS_CONTRAST.out.versions)
+
+
+    /**
+     * Run QC on VCF
+     */
+	if(parseBoolean(params.with_bcftools_stats)) {
+		BCFTOOLS_STATS(
+            fasta_ch,
+            SAMTOOLS_FAIDX_FA2.out.fai,
+            [[id:"nobed"],[]],
+            [[id:"nogtf"],[]],
+            [[id:"nosamples"],[]],
+            VARIANT_FILTRATION.out.vcf.map{meta,vcf,tbi->[meta,[vcf,tbi]]}
+            )
+		versions = versions.mix(BCFTOOLS_STATS.out.versions)
+		multiqc = multiqc.mix(BCFTOOLS_STATS.out.stats)
+		}
+
+    /**
+     * MULTIQC
+     */
+    if(parseBoolean(params.with_multiqc)) {
+        COMPILE_VERSIONS(versions.collect().map{t->t.sort()})
+        MULTIQC(
+            [[id:"noconfig"],[]],
+            multiqc
+                .map{_meta,f->f}
+                .mix(COMPILE_VERSIONS.out.multiqc)
+                .collect()
+                .map{files->[metadata,files.sort()]}
+            )
+        }
+	runOnComplete(workflow);
+    }
+
+
+
+process MERGE_HAPLOCHECK {
 tag "${meta.id}"
 label "process_single"
-conda "${moduleDir}/../../conda/samtools.yml"
 input:
-    tuple val(meta1),path(fasta)
-    tuple val(meta2),path(fai)
-	tuple val(meta ),path(vcf),path(gz)
+        tuple val(meta),val(L)
 output:
-    tuple val(meta ),path("*.bcf"),path("*.csi"),emit:vcf
-    path("versions.yml"),emit:versions
+        tuple val(meta),path("*.tsv"),emit:output
+        path("versions.yml"),emit:versions
 script:
-    def mito_len= meta.mito_len
-    def shift = (mito_len/2) as int
-    def prefix = task.ext.prefix?:"${meta.id}.${meta.shifted?"native":"shifted"}"
+    def prefix=task.ext.prefix?:"${meta.id}"
 """
-mkdir -p TMP
+hostname 1>&2
 
-if ${meta.shifted}
-then
-
-cat << 'EOF' > TMP/jeter.awk
-BEGIN {
-    SHIFT=${shift};
-    LN=${mito_len};
-    OFS="\t";
-    }
-/^#CHROM/ {
-    print("##INFO=<ID=PPOS,Number=1,Type=Integer,Description=\\"POS in fasta ref BEFORE SHIFT\\">\\n");
-    print;
-    next;
-    }
-/^#/ {
-    print;
-    next;
-    }
-
-    {
-    \$8=sprintf("%s;PPOS=%s",\$8,\$2);
-    P=int(\$2) - (SHIFT+1); 
-    if(P<1) {P=LN+P;} ;
-    \$2=P;
-    print;
-    }
+cat << EOF > jeter.list
+${L.join("\n")}
 EOF
 
+xargs -a jeter.list cat | tr -d '"' |\\
+    sed 's/^Sample/#Sample/' |\\
+    LC_ALL=C sort -t '\t' -k1,1 -T . |\\
+    uniq > ${prefix?:""}.tsv
 
-
-else
-
-
-cat << 'EOF' > TMP/jeter.awk
-
-/^#CHROM/ {
-    print("##INFO=<ID=PPOS,Number=1,Type=Integer,Description=\\"POS in fasta ref BEFORE SHIFT\\">\\n");
-    print;
-    next;
-    }
-
-    {
-    print;
-    }
-EOF
-
-
-fi
-
-
-bcftools view ${vcf} |\\
-    awk -F '\t'  -f TMP/jeter.awk |\\
-    bcftools sort -T TMP/sort -O b -o TMP/jeter.bcf
-
-bcftools norm --check-ref e --fasta-ref "${fasta}" TMP/jeter.bcf > /dev/null 
-bcftools index -f  TMP/jeter.bcf
-
-
-mv TMP/jeter.bcf ${prefix}.bcf
-mv TMP/jeter.bcf.csi ${prefix}.bcf.csi
-
+rm jeter.list
 touch versions.yml
 """
 }
