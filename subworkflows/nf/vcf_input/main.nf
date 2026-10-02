@@ -158,7 +158,7 @@ main:
         }
 
     if(metadata.unique!=null &&  parseBoolean(metadata.unique?:false)) {
-        ch1  = ch1.first()
+        ch1  = ch1.toSortedList().map{array->array[0]}
         }
 
 emit:

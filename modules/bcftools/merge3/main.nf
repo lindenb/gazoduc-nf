@@ -44,7 +44,7 @@ script:
         def args1  = task.ext.args1?:""
         def args2  = task.ext.args2?:""
         def args3  = task.ext.args3?:""
-        def prefix = task.ext.prefix?:"${meta.id}"
+        def prefix = task.ext.prefix?:"${meta.id}.merge"
 		def cmd = task.ext.cmd?:"view"
 		def tags = task.ext.tags?:"AN,AC,AF,AC_Hom,AC_Het,AC_Hemi,NS"
 		def limit = (task.ext.limit?:100) as int

@@ -103,7 +103,7 @@ workflow SIMPLE_CALLING {
 			vcf_out = HAPLOTYPECALLER_DIRECT.out.vcf
             }
         else {
-            throw new IllegalArgumentException("In CALLING: unknown method ${metadata.method}");
+            exit(-1,"In CALLING: unknown method ${metadata.method}");
             }
 
 		/* group data by BATCH */

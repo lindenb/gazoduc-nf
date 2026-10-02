@@ -76,7 +76,7 @@ main:
 	pedigree = MAKE_PED.out.ped.ifEmpty([[id:"nojvarkitped"],[]])
 	sample2collection = MAKE_PED.out.sample2col.ifEmpty( [[id:"nosn2col"],[]])
 	sample2group = MAKE_PED.out.sample2group.ifEmpty( [[id:"nosn2group"],[]])
-	pedigree_gatk  = MAKE_PED.out.gatk.ifEmpty( [[id:"nogatkped"],[]])
+	pedigree_gatk  = MAKE_PED.out.gatk.ifEmpty( [[id:"nogatkped"],[]]).toSortedList().map{array->array[0]}
 	sample2status = MAKE_PED.out.sample2status.ifEmpty( [[id:"nosample2status"],[]])
 	males = MAKE_PED.out.males.ifEmpty([[id:"no.males"],[]])
 	females = MAKE_PED.out.females.ifEmpty([[id:"no.females"],[]])

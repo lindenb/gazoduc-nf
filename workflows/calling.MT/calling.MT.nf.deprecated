@@ -34,86 +34,6 @@ inspiration:
 
 */
 
-/** path to indexed fasta reference */
-params.reference = ""
-params.references = "NO_FILE"
-params.prefix = ""
-params.publishDir = ""
-params.bams = "NO_FILE"
-params.mt_accession = "NC_012920.1"
-params.help=false
-
-include {VERSION_TO_HTML} from '../../modules/version/version2html.nf'
-include {getVersionCmd;moduleLoad;runOnComplete} from '../../modules/utils/functions.nf'
-include {SAMTOOLS_SAMPLES_01} from '../../subworkflows/samtools/samtools.samples.01.nf'
-include {MERGE_VERSION} from '../../modules/version/version.merge.nf'
-
-def helpMessage() {
-  log.info"""
-## About
-
-call MT genome
-
-## Author
-
-Pierre Lindenbaum
-
-## Options
-
-  * --reference (fasta) The full path to the indexed fasta reference genome. It must be indexed with samtools faidx and with picard CreateSequenceDictionary or samtools dict. [REQUIRED]
-  * --bams (file) path to multiple bams files [REQUIRED]
-  * --publishDir (dir) Save output in this directory
-  * --prefix (string) files prefix. default: ""
-
-## Usage
-
-```
-nextflow -C ../../confs/cluster.cfg  run -resume workflow.nf \\
-	--publishDir output \\
-	--prefix "analysis." \\
-	--reference /path/to/reference.fasta \\
-	--bams /path/to/bams
-```
-
-## Workflow
-
-![workflow](./workflow.svg)
-  
-## See also
-
-
-"""
-}
-
-
-if( params.help ) {
-    helpMessage()
-    exit 0
-}
-
-
-workflow {
-	
-	ch1 = MT_CALLING(params, params.reference, file(params.references), file(params.bams))
-	html = VERSION_TO_HTML(params,ch1.version)
-	ch2 =  Channel.empty().mix(ch1.version).mix(html.html).mix(ch1.pdf).mix(ch1.zip).mix(ch1.haplocheck)
-	PUBLISH(params,ch2.collect())
-	}
-
-
-process PUBLISH {
-executor "local"
-publishDir "${meta.publishDir}" , mode: 'copy', overwrite: true
-input:
-	val(meta)
-	val(L)
-when:
-	meta.containsKey("publishDir")
-script:
-"""
-cp -v ${L.join(" ")} "${meta.publishDir}"
-"""
-}
 
 workflow MT_CALLING {
 	take:
@@ -160,19 +80,7 @@ workflow MT_CALLING {
 		version_ch = version_ch.mix(merged_bcf.version)
 
 		version_ch = MERGE_VERSION(meta, "Mitochondrial Calling", "Mitrochondrial Call", version_ch.collect())
-	emit:
-		/* version */
-		version= version_ch
-		/* zip containing vcf and indexes */
-		zip = merge_ch.zip
-		/* path to each vcf */
-		list = merge_ch.list
-		/* pdf depth of coverage */
-		pdf = pdf_ch.pdf
-		/* haplocheck */
-		haplocheck = hc_ch.output
-		/* merged vcf */
-		vcf = merged_bcf.vcf
+
 	}
 
 process DOWNLOAD_HAPLOCHECK {

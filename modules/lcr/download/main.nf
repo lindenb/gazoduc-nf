@@ -40,11 +40,12 @@ output:
 script:
     def url =task.ext.url?:""
     if(isBlank(url)) {
+		def base="https://github.com/lh3/varcmp/raw/refs/heads/master/scripts"
 		if(meta.ucsc_name=="hg19") {
-			url = "https://github.com/lh3/varcmp/blob/master/scripts/LCR-hs37d5.bed.gz?raw=true"
+			url = "${base}/LCR-hs37d5.bed.gz?raw=true"
 			}
 		else if(meta.ucsc_name=="hg38") {
-			url = "https://github.com/lh3/varcmp/blob/master/scripts/LCR-hs38.bed.gz?raw=true"
+			url = "${base}/LCR-hs38.bed.gz?raw=true"
 			}
 		}
     def TAG = task.ext.tag?:"LCR"

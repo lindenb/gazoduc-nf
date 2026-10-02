@@ -309,7 +309,7 @@ workflow {
 
 	BEDTOOLS_SUBTRACT(bed.combine(BEDTOOLS_CONCAT.out.bed).map{meta1,bed1,_meta2,bed2->[meta1,bed1,bed2]})
     versions = versions.mix(BEDTOOLS_SUBTRACT.out.versions)
-    bed = BEDTOOLS_SUBTRACT.out.bed.first()
+    bed = BEDTOOLS_SUBTRACT.out.bed.toSortedList().map{array->array[0]}
 
 
 	BEDTOOLS_MAKEWINDOWS( bed )
@@ -411,7 +411,8 @@ workflow {
 		jvarkit_filter = channel.of(params.jvarkit_filter)
 			.map{f->file(f)}
 			.map{f->[[id:f.baseName],f]}
-			.first()
+			.toSortedList()
+			.map{array->array[0]}
 		}
 	else
 		{
@@ -440,7 +441,9 @@ workflow {
 		with_bed: true
 		]
 	
-	pedigree_ch = META_TO_PED.out.pedigree_gatk.first()
+	pedigree_ch = META_TO_PED.out.pedigree_gatk
+			.toSortedList()
+			.map{array->array[0]}
 
 
 	if(other_params.with_alphamissense==true) {
@@ -468,10 +471,10 @@ workflow {
 			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
 			PREPARE_ONE_REFERENCE.out.dict,
-			all_references.first(),
+			all_references.toSortedList().map{array->array[0]},
 			SNPEFF_DOWNLOAD.out.database,
 			pedigree_ch,
-			GNOMAD_INPUT.out.vcf.first(),
+			GNOMAD_INPUT.out.vcf.toSortedList().map{array->array[0]},
 			jvarkit_filter,
 			alpha_missense,
 			phylop_ch,
@@ -492,7 +495,7 @@ workflow {
 			all_references,
 			SNPEFF_DOWNLOAD.out.database,
 			pedigree_ch,
-			GNOMAD_INPUT.out.vcf.first(),
+			GNOMAD_INPUT.out.vcf.toSortedList().map{array->array[0]},
 			jvarkit_filter,
 			alpha_missense,
 			phylop_ch,
@@ -513,7 +516,7 @@ workflow {
 			all_references,
 			SNPEFF_DOWNLOAD.out.database,
 			pedigree_ch,
-			GNOMAD_INPUT.out.vcf.first(),
+			GNOMAD_INPUT.out.vcf.toSortedList().map{array->array[0]},
 			jvarkit_filter,
 			alpha_missense,
 			phylop_ch,
@@ -534,7 +537,7 @@ workflow {
 			all_references,
 			SNPEFF_DOWNLOAD.out.database,
 			pedigree_ch,
-			GNOMAD_INPUT.out.vcf.first(),
+			GNOMAD_INPUT.out.vcf.toSortedList().map{array->array[0]},
 			jvarkit_filter,
 			alpha_missense,
 			phylop_ch,
@@ -555,7 +558,7 @@ workflow {
 			all_references,
 			SNPEFF_DOWNLOAD.out.database,
 			pedigree_ch,
-			GNOMAD_INPUT.out.vcf.first(),
+			GNOMAD_INPUT.out.vcf.toSortedList().map{array->array[0]},
 			jvarkit_filter,
 			alpha_missense,
 			phylop_ch,
@@ -575,7 +578,7 @@ workflow {
 		all_references,
 		SNPEFF_DOWNLOAD.out.database,
 		pedigree_ch,
-		GNOMAD_INPUT.out.vcf.first(),
+		GNOMAD_INPUT.out.vcf.toSortedList().map{array->array[0]},
 		jvarkit_filter,
 		alpha_missense,
 		phylop_ch,

@@ -28,7 +28,7 @@ include { paramsHelp                               } from 'plugin/nf-schema'
 include { paramsSummaryLog                         } from 'plugin/nf-schema'
 include { samplesheetToList                        } from 'plugin/nf-schema'
 include { VCF_INPUT                                } from '../../subworkflows/nf/vcf_input'
-include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref'
+include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref2'
 include { runOnComplete                            } from '../../modules/utils/functions.nf'
 include { LIFTOVER_VCF                             } from '../../subworkflows/liftovervcf'
 
@@ -42,7 +42,8 @@ workflow {
 	if( params.help ) {
 		log.info(paramsHelp())
 		exit 0
-		}  else {
+		} 
+	else {
 		// Print summary of supplied parameters
 		log.info paramsSummaryLog(workflow)
 		}
@@ -68,8 +69,14 @@ workflow {
    *
    */
 	PREPARE_ONE_REFERENCE(
-			metadata.plus(skip_scatter:true),
-			channel.of(params.fasta).map{t->file(t)}.map{t->[[id:t.baseName],t]}
+			metadata.plus(
+				with_bed: false,
+				with_scatter:false,
+				with_complement:false
+				),
+			channel.of("${params.fasta}")
+				.map{t->file(t)}
+				.map{t->[[id:"${t.baseName}"],t]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
