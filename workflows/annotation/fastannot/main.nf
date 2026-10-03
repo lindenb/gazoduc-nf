@@ -34,7 +34,7 @@ include {makeKey                                   } from '../../../modules/util
 include { isBlank                                  } from '../../../modules/utils/functions.nf'
 include { flatMapByIndex                           } from '../../../modules/utils/functions.nf'
 include { parseBoolean                             } from '../../../modules/utils/functions.nf'
-include { PREPARE_ONE_REFERENCE                    } from '../../../subworkflows/samtools/prepare.one.ref'
+include { PREPARE_ONE_REFERENCE                    } from '../../../subworkflows/samtools/prepare.one.ref2'
 include { VCF_INPUT                                } from '../../../subworkflows/nf/vcf_input'
 include { VCF_TO_CONTIGS                           } from '../../../subworkflows/bcftools/vcf2contigs'
 include { SPLIT_N_VARIANTS                         } from '../../../modules/jvarkit/splitnvariants'
@@ -88,9 +88,20 @@ workflow  {
 		multiqc = channel.empty()
 		def metadata = [id:"annot"]
 
+		if(isBlank(params.fasta)) {
+			exit(-1,"undefined --fasta")
+			}
+		if(isBlank(params.vcf)) {
+			exit(-1,"undefined --vcf")
+			}
+
 		PREPARE_ONE_REFERENCE(
-			metadata.plus(skip_scatter:true),
-			channel.fromPath(params.fasta).map{t->[[id:t.baseName],t]}
+			metadata.plus(
+				with_bed:true,
+				with_scatter:false,
+				with_complement:false
+				),
+			channel.fromPath("${params.fasta}").map{t->[[id:t.baseName],t]}
 			)
 		versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 		

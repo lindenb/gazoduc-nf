@@ -59,12 +59,13 @@ output:
 script:
 	def url = task.ext.url?:"${chainURL(meta1,meta2)}"
 	def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
+	def curl = (task.attempt==1?"wget --no-check-certificate -O - ":"curl -L")
 """
 hostname 1>&2
 set -o pipefail
 mkdir -p TMP
 
-curl -L "${url}" |\\
+${curl} "${url}" |\\
 	gunzip -c |\\
 	jvarkit ${jvm} convertliftoverchain \\
 	-R1 "${dict1}" \\
