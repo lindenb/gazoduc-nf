@@ -26,7 +26,7 @@ SOFTWARE.
 process APPLY_INDEXCOV {
 tag "${meta.id}"
 afterScript "rm -rf TMP"
-label "process_high"
+label "process_single"
 conda "${moduleDir}/../../../conda/goleft.yml"
 input:
     tuple val(meta1),path(fasta)

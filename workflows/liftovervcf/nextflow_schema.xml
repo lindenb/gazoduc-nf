@@ -1,0 +1,13 @@
+<schema name="liftovervcf">
+  <description>lifover a VCF</description>
+  <params>
+    <section>
+      <param name="fasta" type="path">
+        <description>path to fasta reference</description>
+      </param>
+      <param name="vcf" type="path">
+        <description>path to vcf</description>
+      </param>
+    </section>
+  </params>
+</schema>

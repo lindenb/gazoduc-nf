@@ -35,7 +35,7 @@ process FILTER_DELLY {
         path("*.md5"),emit:md5
         path("versions.yml"),emit:versions
     script:
-        def prefix = task.ext.prefix?:"${meta.id}.sv"
+        def prefix = task.ext.prefix?:"${meta.id}.filter.sv"
 	def args = task.ext.args?:""
 	def type = task.ext.type?:"germline"
 	def tag = task.ext.tag?:"--tag"

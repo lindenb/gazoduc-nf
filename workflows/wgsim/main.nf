@@ -27,6 +27,7 @@ nextflow.enable.dsl=2
 
 include {dumpParams                 } from '../../modules/utils/functions.nf'
 include {runOnComplete              } from '../../modules/utils/functions.nf'
+include {isBlank                    } from '../../modules/utils/functions.nf'
 include {WGSIM                      } from '../../subworkflows/samtools/wgsim'
 include {MULTIQC                    } from '../../modules/multiqc'
 include {COMPILE_VERSIONS           } from '../../modules/versions'
@@ -50,12 +51,20 @@ workflow {
 	}
 
 
+       if(isBlank(params.fasta)) {
+		exit(-1,"undefined --fasta")
+	}
+       if(isBlank("${params.n_samples?:""}") || (params.n_samples as int)<1) {
+		exit(-1,"undefined --n_samples or <1")
+	}
+
+
    def metadata = [
       id: "wgsim",
       name: file(params.fasta).baseName,
       ucsc_name: (params.ucsc_name?:"undefined")
       ]
-	def fasta = [ metadata, file(params.fasta)]
+	def fasta = [ metadata, file("${params.fasta}")]
 	versions = channel.empty()
 	multiqc_ch = channel.empty()
 

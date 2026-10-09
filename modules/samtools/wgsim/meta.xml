@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="WGSIM">
+<description>generate fastq from fasta with wgsim</description>
 <input>
 </input>
 <output>

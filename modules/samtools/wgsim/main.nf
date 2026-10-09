@@ -30,19 +30,23 @@ conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 input:
     tuple val(meta1),path(fasta)
     val(meta)
+
 output:
     tuple val(meta),path("*.R1.fq.gz"),path("*.R2.fq.gz"),emit:fastq
     tuple val(meta),path("*.tsv"),emit:variants
     path("versions.yml"),emit:versions
+
 script:
+    def prefix = task.ext.prefix?:"${meta.id}"
     def args1 = task.ext.args1?:""
+    def args2 = task.ext.args2?:""
 """
 mkdir -p TMP
 
-wgsim ${args1} ${fasta} TMP/${meta.id}.R1.fq TMP/${meta.id}.R2.fq > TMP/{meta.id}.variants.tsv
+wgsim ${args1} ${fasta} TMP/${meta.id}.R1.fq TMP/${prefix}.R2.fq > TMP/${prefix}.variants.tsv
 
-gzip  TMP/${meta.id}.R1.fq
-gzip  TMP/${meta.id}.R2.fq
+gzip ${args2} TMP/${prefix}.R1.fq
+gzip ${args2} TMP/${prefix}.R2.fq
 
 mv -v TMP/*.gz ./
 mv -v TMP/*.tsv ./
@@ -55,10 +59,11 @@ END_VERSIONS
 
 
 stub:
+    def prefix = task.ext.prefix?:"${meta.id}"
 """
-touch ${meta.id}.R1.fq.gz
-touch ${meta.id}.R2.fq.gz
-touch ${meta.id}.variants.tsv
+touch ${prefix}.R1.fq.gz
+touch ${prefix}.R2.fq.gz
+touch ${prefix}.variants.tsv
 touch versions.yml
 """
 }

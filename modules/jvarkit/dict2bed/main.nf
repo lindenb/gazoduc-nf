@@ -46,9 +46,9 @@ process DICT_TO_BED {
 	
     ${jvarkit} dict2bed  \\
             ${args1} \\
-            ${dict}  ${cmd} > TMP/jeter.dict
+            ${dict}  ${cmd} > TMP/jeter.bed
 
-    mv TMP/jeter.dict ${prefix}.bed
+    mv TMP/jeter.bed ${prefix}.bed
 
 cat << EOF > versions.yml
 ${task.process}:

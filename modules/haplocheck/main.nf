@@ -60,6 +60,7 @@ script:
 mkdir -p TMP
 
 haplocheck \\
+	${args1} \\
 	--raw \\
 	--out "${prefix}" \\
 	${vcf}

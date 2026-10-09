@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<schema bame="bwa">
+  <description>map fastqs with BWA</description>
+  <params>
+    <section name="Input">
+      <param name="samplesheet" type="path">
+      </param>
+	  <param name="fasta" type="path">
+			<description>main fasta</description>
+      </param>
+
+    <param name="with_fastp" type="boolean">
+			<description>trim reads with fastp</description>
+      </param>
+
+    <param name="with_md5" type="boolean">
+			<description>calculate md5 checksum for each fastq</description>
+      </param>
+    <param name="with_fastqc" type="boolean">
+			<description>make fastqc report</description>
+      </param>
+   <param name="with_multiqc" type="boolean">
+			<description>make multiqc report</description>
+      </param>
+<param name="with_samtools_idxstats" type="boolean">
+			<description>make samtools idxstats report</description>
+      </param>
+
+<param name="with_samtools_flagstats" type="boolean">
+			<description>make samtools flagstats report</description>
+      </param>
+<param name="with_collect_metrics" type="boolean">
+			<description>make gatk report</description>
+      </param>
+	<param name="with_depth_outliers" type="boolean">
+			<description>make depth outloers report</description>
+      </param>
+	<param name="with_wgs_coverage_plotter" type="boolean">
+			<description>plot coverage as SVG using jvarkit</description>
+      </param>
+
+
+
+<param name="known_sites" type="path">
+			<description>known_sites</description>
+      </param>
+
+<param name="roi_bed" type="path">
+			<description>just retain bed in that area by piping <code>samtools view -L the.bed</code>. If not used, non-N regions of fasta will be used for stats.</description>
+      </param>
+
+<param name="seqkit_split_args" type="string">
+  <description>arguments for <code>seqkit split</code></description>
+</param>
+<param name=">bwa_mem_args" type="string">
+  <description>arguments for <code>bwa mem</code></description>
+</param>
+
+    </section>
+  </params>
+
+</schema>

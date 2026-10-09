@@ -188,7 +188,7 @@ process BCFTOOLS_MERGE_FOR_TRUVARI {
 tag "${meta.id?:""}"
 label "process_single"
 conda "${moduleDir}/../../conda/bioinfo.01.yml"
-afterScript 'rm -rf  TMP'
+afterScript 'rm -rf TMP Makefile'
 input:
         tuple val(meta1),path(fasta)
 		tuple val(meta2),path(fai)
@@ -209,12 +209,33 @@ script:
 hostname 1>&2
 mkdir -p TMP
 set -x
-find VCFS/ -type l \\( -name "*.vcf.gz" -o -name "*.bcf" \\) |\\
-		while read F
-		do
-				bcftools query -l "\${F}" | head -n 1 | tr "\\n" "\t" >> TMP/jeter.txt
-				echo "\${F}" >> TMP/jeter.txt
-		done
+ulimit -s unlimited || true
+
+cat << 'EOF' > TMP/jeter.awk
+BEGIN	{
+	printf("all:TMP/jeter.txt\\n");
+	}
+	{
+	vcfs[NR]=\$0;
+	}
+END	{
+	for(i=1;i<=NR;i++) {
+		printf("TMP/sample.%d.txt : %s\\n",i,vcfs[i]);
+		printf("\tbcftools query -l \$< | awk \\"(NR==1)\\" | tr \\"\\\\n\\" \\"\\t\\"  > \$@ && echo \$< >> \$@\\n");
+		}
+	printf("TMP/jeter.txt:");
+	for(i=1;i<=NR;i++) {
+		printf(" TMP/sample.%d.txt",i);
+		}
+	printf("\\n\trm -f \\"\$@\\"\\n");
+	for(i=1;i<=NR;i++) {
+		printf("\tcat TMP/sample.%d.txt >> \$@\\n",i);
+		}
+	}
+EOF
+
+find VCFS/ -type l \\( -name "*.vcf.gz" -o -name "*.bcf" \\) | sort | awk -f TMP/jeter.awk > Makefile
+make -j ${task.cpus} 1>&2
 
 sort -T TMP -t '\t' -k1,1 TMP/jeter.txt | cut -f 2 > TMP/jeter.list
 

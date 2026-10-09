@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include { PREPARE_ONE_REFERENCE                   } from '../../subworkflows/samtools/prepare.one.ref'
+include { PREPARE_ONE_REFERENCE                   } from '../../subworkflows/samtools/prepare.one.ref2'
 include { JENA_DOWNLOAD                           } from '../../modules/jena/download'
 include { JENA_ARQ as JENA_ARQ_SO                 } from '../../modules/jena/arq'
 include { TDB_LOADER                              } from '../../modules/jena/tdbloader'
@@ -70,7 +70,11 @@ workflow {
 		}
 	
 	PREPARE_ONE_REFERENCE(
-			metadata.plus( skip_scatter : true ),
+			metadata.plus([
+				with_scatter : true,
+				with_complement:false,
+				with_bed:false
+				]),
 			channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
 			)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)

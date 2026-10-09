@@ -141,9 +141,9 @@ workflow {
 		[[id:"no_mqc_config"],[]],
 		multiqc.collect().map{[[id:"bcftools"],it]})
 	*/
+runOnComplete(workflow)
 	}
 
-runOnComplete(workflow)
 
 
 

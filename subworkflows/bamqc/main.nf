@@ -315,7 +315,7 @@ input:
 output:
 	tuple val(meta),path("*_mqc.txt"),emit:multiqc
 script:
-	def args1=task.ext.args1?:""
+	def _args1=task.ext.args1?:""
 	def prefix=task.ext.prefix?:"${meta.id}.mapq"
 """
 mkdir -p TMP

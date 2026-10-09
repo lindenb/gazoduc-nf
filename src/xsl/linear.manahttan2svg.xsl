@@ -15,6 +15,7 @@
 <xsl:param name="ylab">values</xsl:param>
 <xsl:param name="min_y"></xsl:param>
 <xsl:param name="max_y"></xsl:param>
+<xsl:param name="shape">rect</xsl:param>
 
 <xsl:variable name="miny">
   <xsl:choose>
@@ -22,10 +23,10 @@
   			<xsl:value-of select="number($min_y)"/>
   		</xsl:when>
   		<xsl:otherwise>
-			  <xsl:for-each select="/bed/body/rec">
-				<xsl:sort select="score" data-type="number" order="ascending" />
+			  <xsl:for-each select="/bed/body/rec|/bed/body/contig/row/rec">
+				<xsl:sort select="@y" data-type="number" order="ascending" />
 				<xsl:if test="position() = 1">
-				  <xsl:value-of select="number(score)" />
+				  <xsl:value-of select="number(@y)" />
 				</xsl:if>
 			  </xsl:for-each>
 		</xsl:otherwise>
@@ -38,10 +39,10 @@
   			<xsl:value-of select="number($max_y)"/>
   		</xsl:when>
   		<xsl:otherwise>
-			  <xsl:for-each select="/bed/body/rec">
-				<xsl:sort select="score" data-type="number" order="descending" />
+			  <xsl:for-each select="/bed/body/rec|/bed/body/contig/row/rec">
+				<xsl:sort select="@y" data-type="number" order="descending" />
 				<xsl:if test="position() = 1">
-				  <xsl:value-of select="number(score)" />
+				  <xsl:value-of select="number(@y)" />
 				</xsl:if>
 			  </xsl:for-each>
 		</xsl:otherwise>
@@ -64,6 +65,8 @@
        </rdf:Description>
    </rdf:RDF>
 </metadata>
+<xsl:comment>MINY <xsl:value-of select="$miny"/></xsl:comment>
+<xsl:comment>MAXY <xsl:value-of select="$maxy"/></xsl:comment>
  <defs>
     <linearGradient id="grad0" x1="0%" x2="0%" y1="0%" y2="100%">
       <stop offset="0%" stop-color="floralwhite" />
@@ -102,7 +105,7 @@ text.subtitle {
 	font-size:12px;
 	text-anchor:middle;
 	}
-circle.pt {
+.pt {
 	fill:green;
 	stroke:orange;
 	opacity:0.5;
@@ -205,7 +208,9 @@ text.ylab {
 
 </g>
 
-<xsl:apply-templates select="body/rec"/>
+<xsl:comment>BEGIN RECORDS</xsl:comment>
+<xsl:apply-templates select="body/rec|body/contig/row/rec"/>
+<xsl:comment>END RECORDS</xsl:comment>
 
 <text class="subtitle">
 	<xsl:attribute name="x">
@@ -264,8 +269,8 @@ text.ylab {
 
 
 <xsl:template match="rec" >
-<xsl:variable name="score" select="number(score/text())"/>
-<xsl:if test="number($score) &gt;= number($miny) and number($score) &lt;= number($maxy)">
+<xsl:variable name="y" select="number(@y)"/>
+<xsl:if test="number(@y) &gt;= number($miny) and number(@y) &lt;= number($maxy)">
 	<xsl:choose>
 		<xsl:when test="/bed/header/dictionary/@build = 'GRCh38' or /bed/header/dictionary/@build = 'hg38'">
 			<a target="_blank">
@@ -277,7 +282,7 @@ text.ylab {
 					<xsl:text>-</xsl:text>
 					<xsl:value-of select="number(@end)"/>
 				</xsl:attribute>
-				<xsl:apply-templates select="." mode="circle"/>
+				<xsl:apply-templates select="." mode="shape"/>
 			</a>
 		</xsl:when>
 		<xsl:when test="/bed/header/dictionary/@build = 'GRCh37' or /bed/header/dictionary/@build = 'hg19'">
@@ -290,14 +295,47 @@ text.ylab {
 					<xsl:text>-</xsl:text>
 					<xsl:value-of select="number(@end)"/>
 				</xsl:attribute>
-				<xsl:apply-templates select="." mode="circle"/>
+				<xsl:apply-templates select="." mode="shape"/>
 			</a>
 		</xsl:when>
 		<xsl:otherwise>
-			<xsl:apply-templates select="." mode="circle"/>
+			<xsl:apply-templates select="." mode="shape"/>
 		</xsl:otherwise>
 	</xsl:choose>
 </xsl:if>
+</xsl:template>
+
+<xsl:template match="rec" mode="shape">
+<xsl:choose>
+	<xsl:when test="$shape = 'rect'">
+		<xsl:apply-templates select="." mode="rect"/>
+	</xsl:when>
+	<xsl:otherwise>
+		<xsl:apply-templates select="." mode="circle"/>
+	</xsl:otherwise>
+</xsl:choose>
+</xsl:template>
+
+
+<xsl:template match="rec" mode="rect">
+
+<rect class="pt" height="5">
+	<xsl:attribute name="x">
+		<xsl:value-of select="number(@f1)*number($width)"/>
+	</xsl:attribute>
+	<xsl:attribute name="y">
+                <xsl:call-template name="Ypix">
+                        <xsl:with-param name="y">
+                                <xsl:value-of select="number(@y)"/>
+                        </xsl:with-param>
+                </xsl:call-template>
+	</xsl:attribute>
+	<xsl:attribute name="width">
+		<xsl:value-of select="(number(@f2)*number($width)) - (number(@f1)*number($width))"/>
+	</xsl:attribute>
+	<xsl:apply-templates select="." mode="title"/>
+</rect>
+
 </xsl:template>
 
 <xsl:template match="rec" mode="circle">
@@ -306,26 +344,14 @@ text.ylab {
 	<xsl:attribute name="cx">
 		<xsl:value-of select="((number(@f2) + number(@f1)) div 2.0)*number($width)"/>
 	</xsl:attribute>
-	
 	<xsl:attribute name="cy">
 		<xsl:call-template name="Ypix">
 			<xsl:with-param name="y">
-				<xsl:value-of select="number(score/text())"/>
+				<xsl:value-of select="number(@y)"/>
 			</xsl:with-param>
 		</xsl:call-template>
 	</xsl:attribute>
-	
-	<title>
-		<xsl:value-of select="@contig"/>
-		<xsl:text>:</xsl:text>
-		<xsl:value-of select="number(@start)+1"/>
-		<xsl:if test="number(@start)+1 != number(@end)">
-			<xsl:text>-</xsl:text>
-			<xsl:value-of select="@end"/>
-		</xsl:if>
-		<xsl:text> </xsl:text>
-		<xsl:value-of select="score"/>
-	</title>
+	<xsl:apply-templates select="." mode="title"/>
 </circle>
 <xsl:if test="string-length(label) &gt; 0">
 <text class="label">
@@ -334,10 +360,9 @@ text.ylab {
         </xsl:attribute>
 	<xsl:attribute name="y">
 
-
                 <xsl:call-template name="Ypix">
                         <xsl:with-param name="y">
-                                <xsl:value-of select="number(score/text())"/>
+                                <xsl:value-of select="number(@y)"/>
                         </xsl:with-param>
                 </xsl:call-template>
 
@@ -349,9 +374,26 @@ text.ylab {
 </g>
 </xsl:template>
 
+<xsl:template match="rec" mode="title">
+	<title>
+		<xsl:value-of select="@contig"/>
+		<xsl:text>:</xsl:text>
+		<xsl:value-of select="number(@start)+1"/>
+		<xsl:if test="number(@start)+1 != number(@end)">
+			<xsl:text>-</xsl:text>
+			<xsl:value-of select="@end"/>
+		</xsl:if>
+		<xsl:text> </xsl:text>
+		<xsl:value-of select="@y"/>
+	</title>
+</xsl:template>
+
 <xsl:template name="Ypix">
+
 <xsl:param name="y"/>
 <xsl:value-of select="(1.0 - 0.9*((number($y) - $miny ) div (number($maxy) - number($miny)))) * number($height)"/>
+
+
 </xsl:template>
 
 

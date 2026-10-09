@@ -86,6 +86,3 @@ workflow WGSIM {
 		versions
 		fastq = APPLY_WGSIM.out.fastq
 	}
-
-
-
