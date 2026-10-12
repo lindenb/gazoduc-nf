@@ -24,6 +24,7 @@ SOFTWARE.
 */
 
 include { jvarkitJar  } from '../../../modules/utils/functions.nf'
+include { isBlank     } from '../../../modules/utils/functions.nf'
 
 process SPLIT_N_VARIANTS {
 label "process_single"
@@ -40,10 +41,10 @@ output:
 	path("versions.yml"),emit:versions
 script:
 	def method = task.ext.method?:""
-	if(method.trim().isEmpty()) throw new IllegalArgumentException("method undefined for ${task.process}");
+	if( isBlank(method)) exit(-1,"ext.method undefined for ${task.process}");
 	def has_bed = optional_bed?true:false
 	def args1 = task.ext.args1?:""
-	def prefix = task.ext.prefix?:"${meta.id}.split${optional_bed?".${meta1.id}":""}"
+	def prefix = task.ext.prefix?:"${meta.id}.split${optional_bed?".${meta1.id}":""}" // can leave blank as jvarkit add the "split00000x" token
 	def jvm = task.ext.jvm?:"-Xmx${task.memory.giga}g  -XX:-UsePerfData  -Djava.io.tmpdir=TMP"
 	def awk_expr = task.ext.awk_expr?:"(1==1)"
 	def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()}"

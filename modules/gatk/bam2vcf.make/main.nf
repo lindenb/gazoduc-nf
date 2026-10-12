@@ -61,7 +61,7 @@ find \${PWD}/REFS/ \\( -name "*.fa" -o  -name "*.fna" -o -name "*.fasta" \\) | s
 if ${bam_and_bai_files instanceof Path && bam_and_bai_files.name.endsWith(".list")}
 then
 
-cat "${bam_and_bai_files.name}" | samtools samples -f "${fasta}" -F TMP/references.list | sort -t '\t' -k1,1 > TMP/bams.tsv
+cat "${bam_and_bai_files.name}" | grep 'am\$' | samtools samples -f "${fasta}" -F TMP/references.list | sort -t '\t' -k1,1 > TMP/bams.tsv
 
 else
 

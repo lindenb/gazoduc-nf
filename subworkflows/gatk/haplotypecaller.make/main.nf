@@ -180,17 +180,22 @@ main:
 		}
 
 
+	if( metadata.with_concat == null || parseBoolean(metadata.with_concat)) {
     BCFTOOLS_CONCAT(
         vcf_out.map{_meta,vcf,tbi,_bed->[vcf,tbi]}//gvcf,tbi
 			.flatMap()
             .collect()
             .map{files->[ [id:"gatkhapcaller"], files.sort() ]}
         )
-    versions = versions.mix(BCFTOOLS_CONCAT.out.versions)
+	 versions = versions.mix(BCFTOOLS_CONCAT.out.versions)
+	vcf_ch = BCFTOOLS_CONCAT.out.vcf
+	} else {
+	vcf_ch = channel.empty()
+	}
 
 emit:
     versions
 	multiqc
     vcf_bed_ch = vcf_out
-    vcf = BCFTOOLS_CONCAT.out.vcf
+    vcf =vcf_ch
 }
