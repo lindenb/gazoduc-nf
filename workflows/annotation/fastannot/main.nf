@@ -291,7 +291,7 @@ workflow  {
 		 */
 		if(parseBoolean(params.with_hmc))  {
 			HMC_DOWNLOAD(PREPARE_ONE_REFERENCE.out.dict)
-			versions = versions.mix(REVEL_DOWNLOAD.out.versions)
+			versions = versions.mix(HMC_DOWNLOAD.out.versions)
 
 			HMC_ANNOT(
 				HMC_DOWNLOAD.out.tabix,

@@ -174,6 +174,12 @@
 </u:Monarch>
 
 
+<u:Monarch>
+	<u:gene_name>KLF12</u:gene_name>
+	<u:gene_disease_relation rdf:resource="https://umr1087.univ-nantes.fr/rdf/rel/personnal_communication"/>
+	<u:disease rdf:resource="http://purl.obolibrary.org/obo/MONDO_0004994"/>
+</u:Monarch>
+
 <!-- from https://chdgene.victorchang.edu.au/ Yang A, Alankarage D, Cuny H, Ip EKK, Almog M, Lu J, Das D, Enriquez A, Szot JO, Humphreys DT, Blue GM, Ho JWK,Winlaw DS, Dunwoodie SL, Giannoulatou E, CHDgene: a curated database for congenital heart disease genes, Circulation: Genomic and Precision Medicine 2022 -->
 
 <u:Monarch><u:gene_name>ADAMTS10</u:gene_name><u:gene_disease_relation rdf:resource="https://umr1087.univ-nantes.fr/rdf/rel/litterature"/><u:disease rdf:resource="http://purl.obolibrary.org/obo/MONDO_0005453"/><u:pubmed rdf:resource="https://pubmed.ncbi.nlm.nih.gov/35522174"/></u:Monarch>

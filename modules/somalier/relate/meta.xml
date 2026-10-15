@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process name="RELATE">
+<process name="AB_PLOT">
 <description>'Somalier: relatedness among samples from extracted, genotype-like information</description>
 <input>
 </input>

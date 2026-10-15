@@ -42,6 +42,9 @@ output:
 script:
 	def max_rows_html = task.ext.max_rows?:50
 	def prefix=task.ext.prefix?:""
+	/* Note that for large cohorts, by default, somalier relate will subset to interesting sample-pairs so as not to balloon the size of the output. By default, pairs that are expected to be unrelated and have a relatedness <= 0.05. If you wish to force all samples to be reported, then set the environment variable SOMALIER_REPORT_ALL_PAIRS to any non-empty value, e.g. export SOMALIER_REPORT_ALL_PAIRS=1 */
+	if(task.ext==null || task.ext.report_all_pairs==null) exit(-1,"${task.process} undefined ext.report_all_pairs.")
+	def report_all_pairs = task.ext.report_all_pairs
 	def args1 = task.ext.args1?:""
 """
 hostname 1>&2
@@ -49,6 +52,8 @@ set -x
 
 mkdir -p TMP
 mkdir -p "${prefix}somalier.bams"
+
+${(report_all_pairs as boolean)?"export SOMALIER_REPORT_ALL_PAIRS=1":""}
 
 cat << EOF | grep -v '^\$'  | sort -T TMP -V > TMP/extract.list
 ${extracts.join("\n")}
@@ -118,7 +123,7 @@ mv -v  TMP/jeter.html "${prefix}somalier_mqc.html"
 
 cat << EOF > versions.yml
 ${task.process}:
-    somalier: todo
+    somalier: \$(somalier 2>&1 | awk -F ':' '(NR==1){print \$2;}')
 EOF
 """
 stub:

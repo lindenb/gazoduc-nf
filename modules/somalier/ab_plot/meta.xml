@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="AB_PLOT">
+<description>plot allele balance and depth from one or more .somalier files</description>
+<input>
+</input>
+<output>
+</output>
+<tools>
+	<tool name="somalier"/>
+</tools>
+</process>

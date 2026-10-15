@@ -97,8 +97,8 @@ workflow {
 	SMOOVE(
 		metadata,
 		PREPARE_ONE_REFERENCE.out.fasta,
-        PREPARE_ONE_REFERENCE.out.fai,
-        PREPARE_ONE_REFERENCE.out.dict,
+	        PREPARE_ONE_REFERENCE.out.fai,
+        	PREPARE_ONE_REFERENCE.out.dict,
 		exclude,
 		bams
 		)

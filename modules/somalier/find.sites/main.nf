@@ -49,7 +49,7 @@ fi
 
 cat << EOF > versions.yml
 ${task.process}
-	somalier: todo
+    somalier: \$(somalier 2>&1 | awk -F ':' '(NR==1){print \$2;}')
 EOF
 """
 }

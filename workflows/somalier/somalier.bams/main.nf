@@ -32,18 +32,19 @@ nextflow.enable.dsl=2
 
 
 
-include {SOMALIER_BAMS              } from  '../../../subworkflows/somalier/bams'
-include {MULTIQC                    } from '../../../subworkflows/multiqc'
-include {PREPARE_REFERENCE          } from '../../../subworkflows/samtools/prepare.ref'
-include {assertKeyExistsAndNotEmpty } from '../../../modules/utils/functions.nf'
-include {runOnComplete              } from '../../../modules/utils/functions.nf'
-include {parseBoolean               } from '../../../modules/utils/functions.nf'
-include {META_TO_PED                } from '../../../subworkflows/pedigree/meta2ped'
-include {SOMALIER_FIND_SITES        } from '../../../modules/somalier/find.sites'
+include { SOMALIER_BAMS                 } from  '../../../subworkflows/somalier/bams'
+include { MULTIQC                       } from '../../../subworkflows/multiqc'
+include { PREPARE_ONE_REFERENCE         } from '../../../subworkflows/samtools/prepare.one.ref2'
+include { assertKeyExistsAndNotEmpty    } from '../../../modules/utils/functions.nf'
+include { runOnComplete                 } from '../../../modules/utils/functions.nf'
+include { isBlank                       } from '../../../modules/utils/functions.nf'
+include { parseBoolean                  } from '../../../modules/utils/functions.nf'
+include { META_TO_PED                   } from '../../../subworkflows/pedigree/meta2ped'
+include { SOMALIER_FIND_SITES           } from '../../../modules/somalier/find.sites'
+include { READ_SAMPLESHEET              } from '../../../subworkflows/nf/read_samplesheet'
+include { META_TO_BAMS                  } from '../../../subworkflows/samtools/meta2bams2'
 
-def hasKey(def h, def id) {
-	return h!=null && h[id]!=null && !(h[id].trim().isEmpty() || h[id] == ".");
-	}
+
 
 
 workflow {
@@ -57,40 +58,56 @@ if (params.help) {
 
 // Print summary of supplied parameters
 //log.info paramsSummaryLog(workflow)
-
+	if(isBlank(params.fasta)) {
+		exit(-1,"undefined fasta")
+		}
+	if(isBlank(params.samplesheet)) {
+		exit(-1,"undefined samplesheet")
+		}
 
 	def versions = channel.empty()
 	def multiqc = channel.empty()
-	def hash_ref= [
-		id: file(params.fasta).baseName,
-		name: file(params.fasta).baseName,
-		ucsc_name : "${params.ucsc_name?:"undefined"}"
+	def metadata= [
+		id: "somalier"
 		]
 	
 	
-	def fasta = [ hash_ref, file(params.fasta)]
-	
-	PREPARE_REFERENCE(
-		hash_ref.plus(skip_scatter:true), 
-		channel.of(fasta)
+	PREPARE_ONE_REFERENCE(
+		metadata.plus([
+			with_scatter:false,
+			with_complement:false,
+			with_bed: false
+			]), 
+		channel.of(params.fasta)
+			.map{f->file(f)}
+			.map{f->[[id:f.baseName],f]}
 		)
-	fasta= PREPARE_REFERENCE.out.fasta.first()
-    versions = versions.mix(PREPARE_REFERENCE.out.versions)
+    versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
-	
-	ch0 = channel.fromPath(params.samplesheet)
-		.splitCsv(header:true,sep:',')
-		.map{t->assertKeyExistsAndNotEmpty(t,"sample")}
-		.map{t->assertKeyExistsAndNotEmpty(t,"bam")}
-		.map{t->
-			if(hasKey(t,"bai")) return t;
-			return t;
-			}
-		.map{t->t.bai?t: (t.bam.endsWith(".bam") ? t.plus(["bai":t.bam+".bai"]):  t.plus(["bai":t.bam+".crai"]))}
-		.map{t->t.id?t:t.plus(id:t.sample)}
-		
-	
-	META_TO_PED(hash_ref, channel.empty(), ch0)
+	READ_SAMPLESHEET(
+        [arg_name:"samplesheet"],
+        params.samplesheet
+        ).samplesheet
+    versions = versions.mix(READ_SAMPLESHEET.out.versions)
+
+
+    META_TO_BAMS(
+        metadata ,
+        PREPARE_ONE_REFERENCE.out.fasta,
+        PREPARE_ONE_REFERENCE.out.fai,
+        PREPARE_ONE_REFERENCE.out.dict,
+        READ_SAMPLESHEET.out.samplesheet
+        )
+    versions = versions.mix(META_TO_BAMS.out.versions)
+
+	/**
+	 * PEDIGREE
+	 */
+	META_TO_PED(
+		metadata,
+		channel.empty(),
+		META_TO_BAMS.out.bams.map{meta,_bam,_bai,_fa,_fai,_dict->meta}
+		)
     versions = versions.mix(META_TO_PED.out.versions)
 		
 	if(params.pedigree==null) {
@@ -98,53 +115,60 @@ if (params.help) {
 		}
 	else
 		{
-		pedigree = channel.of([hash_ref,file(params.pedigree)] )
+		pedigree = channel.of([[id:"pedigree"],file("${params.pedigree}")] )
 		}
-		
+	
+	/**
+	 * SITES
+	 */
 	if(params.population_vcf!=null) {
-		SOMALIER_FIND_SITES([hash_ref,file(params.population_vcf),file(params.population_vcf+".tbi")] )
+		SOMALIER_FIND_SITES([
+			metadata,
+			file("${params.population_vcf}"),
+			file("${params.population_vcf}.tbi")
+			])
 		versions = versions.mix(SOMALIER_FIND_SITES.out.versions)
 		sites = SOMALIER_FIND_SITES.out.vcf
 		}	
 	else if(params.user_sites!=null) {
-		sites = channel.of([hash_ref,file(params.user_sites)])
+		sites = channel.of([metadata,file("${params.user_sites}")])
 		}
 	else
 		{
-		sites = channel.of([ hash_ref, []] )
+		sites = channel.empty()
 		}
 
-
-
+	/**
+	 * APPLY SOMALIER
+	 */
 	SOMALIER_BAMS(
-		hash_ref,
-		fasta,
-		PREPARE_REFERENCE.out.fai.first(),
-		PREPARE_REFERENCE.out.dict.first(),
-		ch0.map{t->
-			def key=  [id:t.id];
-			if(hasKey(t,"fasta")) {
-				def fasta2 = t.fasta
-				def fai2 = (hasKey(t,"fai")? t.fai : fasta2 +".fai")
-				return [key,file(t.bam),file(t.bai),file(fasta2),file(fai2)]
-				}
-			return [key,file(t.bam),file(t.bai)]
-			},
+		metadata.plus([
+			with_ab_plot:true
+			]),
+		PREPARE_ONE_REFERENCE.out.fasta,
+		PREPARE_ONE_REFERENCE.out.fai,
+		PREPARE_ONE_REFERENCE.out.dict,
+		META_TO_BAMS.out.bams,
 		pedigree,
 		sites
 		)
+	versions = versions.mix(SOMALIER_BAMS.out.versions)
+	multiqc = multiqc.mix(SOMALIER_BAMS.out.multiqc)
 
+	/**
+	 * MULTIQC
+	 */
 	if(parseBoolean(params.with_multiqc)) {
-		multiqc = multiqc.mix(SOMALIER_BAMS.out.multiqc)
 	
 		MULTIQC(
-			hash_ref.plus("id":"somalier"),
+			metadata.plus("id":"somalier"),
 			META_TO_PED.out.sample2collection,
 			versions,
 			[[id:"no_mqc_config"],[]],
 			multiqc
 			)
 		}
+
 	runOnComplete(workflow)
 	}
 

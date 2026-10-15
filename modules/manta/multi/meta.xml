@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<process>
-<description>No description available</description>
+<process name="MANTA_MULTI">
+<description>process multiple BAM files with manta</description>
 <input>
 </input>
 <output>
 </output>
+<tools>
+	<tool name="manta"/>
+	<tool name="bcftools"/>
+</tools>
 </process>

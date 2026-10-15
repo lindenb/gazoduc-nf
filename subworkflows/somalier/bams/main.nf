@@ -23,25 +23,24 @@ SOFTWARE.
 
 */
 
-include {SOMALIER_DOWNLOAD_SITES} from '../../../modules/somalier/download.sites'
-include {EXTRACT_BAM            } from '../../../modules/somalier/extract'
-include {RELATE                 } from '../../../modules/somalier/relate'
-
+include { SOMALIER_DOWNLOAD_SITES } from '../../../modules/somalier/download.sites'
+include { EXTRACT_BAM             } from '../../../modules/somalier/extract'
+include { RELATE                  } from '../../../modules/somalier/relate'
+include { AB_PLOT                 } from '../../../modules/somalier/ab_plot'
+include { parseBoolean            } from '../../../modules/utils/functions.nf'
 
 workflow SOMALIER_BAMS {
 	take:
-		_metadata
-		fasta//MUST BE PROVIDED AS channel.of() [meta,fasta]
+		metadata
+		fasta
 		fai
 		dict
-		bams_ch // sample,bam,bai
+		bams_ch // sample,bam,bai or meta,bam,bai,fasta,fai,dict
 		pedigree // pedigree for somalier
-		user_sites0 //file or no file   [meta,vcf,vcf_idx]
+		sites_vcf_ch //file or channel.empty()   [meta,vcf,vcf_idx]
 	main:
 		version_ch = channel.empty()
-		user_sites = user_sites0
-			.filter{t->t!=null && t.size()>2 && (t[1] instanceof Path) && (t[2] instanceof Path)}
-			
+		
 		bams_ch
 				.count()
 				.filter{c->c<=1}
@@ -56,14 +55,14 @@ workflow SOMALIER_BAMS {
 				.map{_count,meta,fa->[meta,fa]}
 
 		/* sites PROVIDED */
-		sites_vcf =  bams_ch
+		sites_vcf_ch =  bams_ch
 			.count()
 			.filter{c->c>1} /* at least 2 bams */
-			.combine(user_sites)
+			.combine(sites_vcf_ch)
 			.map{_count,meta,vcf,idx->[meta,vcf,idx]}
 
 
-		fasta3 = user_sites
+		fasta3 = sites_vcf_ch
 			.ifEmpty("GUARD")
 			.filter{v->v=="GUARD"}
 			.combine(fasta2)
@@ -72,13 +71,22 @@ workflow SOMALIER_BAMS {
 
 		SOMALIER_DOWNLOAD_SITES(fasta3,fai,dict)
 		version_ch = version_ch.mix(SOMALIER_DOWNLOAD_SITES.out.versions)
-		sites_vcf= sites_vcf.mix(SOMALIER_DOWNLOAD_SITES.out.vcf)
+		sites_vcf_ch= sites_vcf_ch.mix(SOMALIER_DOWNLOAD_SITES.out.vcf)
 
-		sites_vcf = sites_vcf.first()
+
+		/** check only one VCF site */
+		sites_vcf_ch
+			.count()
+			.filter{c->c!=1}
+			.subscribe{c->exit(-1,"SOMALIER_BAMS:expected 1 user site but got ${c}.")}
+
+		sites_vcf_ch = sites_vcf_ch
+			.toSortedList()
+			.map{array->array[0]}
 
 
 		ch1 = bams_ch.branch {row->
-				tuple5: row.size()==5 /* meta,bam,bai,fasta,fai */
+				tuple6: row.size()==6 /* meta,bam,bai,fasta,fai,dict */
 				tuple3: row.size()==3 /* meta,bam,bai */
 				other:true
 				}
@@ -87,40 +95,76 @@ workflow SOMALIER_BAMS {
 		ch1.other.subscribe{row->exit(-1,"bad input for somalier ${row} size=${row.size()}");}
 	
 
+
 		ch2 = ch1.tuple3
 			.combine(fasta2)
 			.combine(fai)
 			.map{meta1,bam,bai,_meta2,fa,_meta3,faidx-> [meta1,bam,bai,fa,faidx] }
-			.mix( ch1.tuple5)
+			.mix( ch1.tuple6.map{meta1,bam,bai,fa,faidx,_dict-> [meta1,bam,bai,fa,faidx] })
 
 
-
-		EXTRACT_BAM(sites_vcf, ch2)
-		version_ch = version_ch.mix(EXTRACT_BAM.out.versions.first())
+		/**
+		 *
+		 * EXTRACT BAM
+		 *
+		 */
+		EXTRACT_BAM(sites_vcf_ch, ch2)
+		version_ch = version_ch.mix(EXTRACT_BAM.out.versions.toSortedList().map{array->array[0]})
 	
+
+		all_extract_ch = EXTRACT_BAM.out.output
+			.map{_meta,xtract->xtract}
+			.collect()
+			.map{files->[[id:"${metadata.id?:"somalier"}"],files.sort()]}
+
+		/**
+		 *
+		 * RELATE
+		 *
+		 */
 		RELATE(
 			fasta2,
 			fai,
 			dict,
-			EXTRACT_BAM.out.output
-					.map{_meta,xtract->xtract}
-					.collect()
-					.map{files->[[id:"somalier"],files.sort()]},
+			all_extract_ch,
 			pedigree
 			)
 		version_ch = version_ch.mix(RELATE.out.versions)
 
-		PLOT_MATRIX(RELATE.out.output
-			.map{r->[r[0],r[1].find{v->v.name.endsWith(".pairs.tsv")}]})
-		version_ch = version_ch.mix(PLOT_MATRIX.out.versions)
-		
+		/**
+		 *
+		 * MATRIX
+		 *
+		 */
+		if(metadata.with_plot_matrix==null || parseBoolean(metadata.with_plot_matrix)) {
+			PLOT_MATRIX(RELATE.out.output
+				.map{r->[r[0],r[1].find{v->v.name.endsWith(".pairs.tsv")}]})
+			version_ch = version_ch.mix(PLOT_MATRIX.out.versions)
+			}
 
+		/**
+		 *
+		 *  AB_PLOT
+		 *
+		 */
+		if(metadata.with_ab_plot==null || parseBoolean(metadata.with_ab_plot)) {
+			AB_PLOT(
+				sites_vcf_ch,
+				all_extract_ch
+				)
+			version_ch = version_ch.mix(AB_PLOT.out.versions)
+			ab_plot = AB_PLOT.out.html
+			}
+		else
+			{
+			ab_plot = channel.empty()
+			}
 	emit:
 		output = RELATE.out.output
 		versions = version_ch
 		zip = RELATE.out.zip
 		multiqc = RELATE.out.multiqc
-
+		ab_plot 
 }
 
 

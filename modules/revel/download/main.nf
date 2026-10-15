@@ -51,6 +51,7 @@ script:
 		}
 	def prefix = task.ext.prefix?:"${TAG}.${meta.id}"
 	def jvm = task.ext.jvm?:" -Djava.io.tmpdir=TMP"
+	def curl =(task.attempt==1?"wget --no-check-certificate -O  ":"curl -L -o ")
 """
 hostname 1>&2
 mkdir -p TMP
@@ -58,7 +59,7 @@ mkdir -p TMP
 if ${ucsc_name.matches("(hg19|hg38)")}
 then
 
-curl -L -o TMP/jeter.zip "${url}"
+${curl} TMP/jeter.zip "${url}"
 
 unzip -p TMP/jeter.zip  revel_with_transcript_ids |\\
 	tail -n +2 |\\

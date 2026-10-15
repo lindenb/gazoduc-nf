@@ -25,6 +25,7 @@ SOFTWARE.
 
 process MANTA_MULTI {
     label "process_medium"
+    label "bigmem"
     tag "${meta.id?:""}"
     afterScript "rm -rf TMP"
     conda "${moduleDir}/../../../conda/manta.yml"
@@ -44,8 +45,8 @@ process MANTA_MULTI {
     script:
         def has_bed = optional_bed?true:false
         def args1 = task.ext.args1?:""
-        def args2 = task.ext.args2?:"--quiet"
-        def prefix = task.ext.prefix?:meta.id
+        def args2 = task.ext.args2?:"" //e.g. "--quiet"
+        def prefix = task.ext.prefix?:"${meta.id}"
 	"""
 	hostname 1>&2
 	mkdir -p TMP
@@ -68,7 +69,7 @@ process MANTA_MULTI {
 		--runDir "TMP"
 
 
-	./TMP/runWorkflow.py ${args2} -m local -j ${task.cpus}
+	./TMP/runWorkflow.py ${args2} -m local -j ${task.cpus} &> manta.log
 	rm -rf TMP/workspace
 	
 	for X in diploidSV candidateSmallIndels candidateSV
@@ -82,6 +83,14 @@ cat << EOF > versions.yml
 "${task.process}":
 	manta: "\$(configManta.py --version)"
 EOF
+"""
+stub:
+        def prefix = task.ext.prefix?:"${meta.id}"
+"""
+for X in diploidSV candidateSmallIndels candidateSV
+	touch "${prefix}.\${X}.vcf.gz" "${prefix}.\${X}.vcf.gz.tbi"
+done
+touch versions.yml
 """
 }
 

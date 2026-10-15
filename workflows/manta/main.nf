@@ -34,7 +34,7 @@ include { parseBoolean                } from '../../modules/utils/functions.nf'
 include { assertKeyExistsAndNotEmpty  } from '../../modules/utils/functions.nf'
 include { META_TO_BAMS                } from '../../subworkflows/samtools/meta2bams1'
 include { MANTA                       } from '../../subworkflows/manta' 
-include { PREPARE_ONE_REFERENCE       } from '../../subworkflows/samtools/prepare.one.ref'
+include { PREPARE_ONE_REFERENCE       } from '../../subworkflows/samtools/prepare.one.ref2'
 include { READ_SAMPLESHEET            } from '../../subworkflows/nf/read_samplesheet'
 include { PREPARE_USER_BED            } from '../../subworkflows/bedtools/prepare.user.bed'
 
@@ -43,6 +43,7 @@ include { PREPARE_USER_BED            } from '../../subworkflows/bedtools/prepar
 
 
 workflow {
+/*
 		validateParameters()
 
 		if( params.help ) {
@@ -53,7 +54,7 @@ workflow {
 		log.info paramsSummaryLog(workflow)
 		}
 
-
+*/
 
 	if(params.fasta==null) {
 			exit(-1, "undefined --fasta");
@@ -67,7 +68,11 @@ workflow {
 		
 
 	PREPARE_ONE_REFERENCE(
-		metadata,
+		metadata.plus(
+			with_bed: false,
+			with_scatter : true,
+			with_complement:true
+			),
 		channel.fromPath(params.fasta).map{f->[[id:f.baseName],f]}
 		)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
@@ -102,11 +107,11 @@ workflow {
 			)
 		versions = versions.mix(PREPARE_USER_BED.out.versions)
 
-		bed = PREPARE_USER_BED.out.bed.first()
+		bed = PREPARE_USER_BED.out.bed.toSortedlist().map{a->a[0]}
 		}
 
 	MANTA(
-		metadata.plus(with_truvari: parseBoolean(params.with_truvari)),
+		metadata.plus(with_truvari: parseBoolean("${params.with_truvari}")),
 		PREPARE_ONE_REFERENCE.out.fasta,
 		PREPARE_ONE_REFERENCE.out.fai,
 		PREPARE_ONE_REFERENCE.out.dict,

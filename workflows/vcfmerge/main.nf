@@ -29,7 +29,7 @@ include { isBlank                           } from '../../modules/utils/function
 include { makeKey                           } from '../../modules/utils/functions.nf'
 include { parseBoolean                      } from '../../modules/utils/functions.nf'
 include { jvarkitJar                        } from '../../modules/utils/functions.nf'
-include { PREPARE_ONE_REFERENCE             } from '../../subworkflows/samtools/prepare.one.ref'
+include { PREPARE_ONE_REFERENCE             } from '../../subworkflows/samtools/prepare.one.ref2'
 include { BCFTOOLS_MERGE                    } from '../../subworkflows/bcftools/merge'
 include { BCFTOOLS_MERGE_SITES              } from '../../modules/bcftools/merge.sites'
 include { BCFTOOLS_CONCAT                   } from '../../modules/bcftools/concat3'
@@ -63,7 +63,11 @@ workflow {
    *
    */
 	PREPARE_ONE_REFERENCE(
-		metadata,
+		metadata.plus([
+			with_bed:true,
+			with_scatter:true,
+			with_complement:true
+			]),
 		channel.fromPath(params.fasta).map{t->[[id:t.baseName],t]}
 		)
 	versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
