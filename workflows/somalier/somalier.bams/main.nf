@@ -131,7 +131,7 @@ if (params.help) {
 		sites = SOMALIER_FIND_SITES.out.vcf
 		}	
 	else if(params.user_sites!=null) {
-		sites = channel.of([metadata,file("${params.user_sites}")])
+		sites = channel.of([metadata,file("${params.user_sites}"),file("${params.user_sites}.tbi")])
 		}
 	else
 		{
