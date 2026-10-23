@@ -52,6 +52,7 @@ include { GROUP_BY_GENE                     } from '../../modules/jvarkit/groupb
 String toSex(String s) {
     if(s=="XY") return "male";
     if(s=="XX") return "female";
+    if(s=="X0") return "female";
     throw new IllegalArgumentException("BAD SEX : ${s}.");
     }
 
@@ -92,6 +93,12 @@ workflow {
     
     ch1 = ploidy_estimation_ch
         .filter{_json,row->row[2]=="Ploidy estimation"}
+	.map{json,row->
+		if(row[3]=="X0") {
+			log.warn("SEX is X0 for ${json}");
+			}
+		return [json,row];
+		}
         .map{json,row->[json,[sex:toSex(row[3])]]}
         .mix(
             ploidy_estimation_ch
@@ -123,7 +130,7 @@ workflow {
 
     samplesheets = samplesheets.mix(
             bams_ch.join(ch1)
-                .map{meta0,m1,m2->"${meta0.id},${file(m1.bam)},${file(m1.bai)},${m2.sex},${m2.coverage}"}
+                .map{meta0,m1,m2->"${meta0.id},${file(m1.bam)},${file(m1.bai)},${m2.sex},${m2.coverage?:""}"}
                 .toSortedList()
                 .map{lines->[[id:"bam_files",header:"sample,bam,bai,sex,coverage"],lines]}
             )

@@ -37,12 +37,14 @@ script:
     def dir = directory.toRealPath().toString()
     def grep_cmd =  "grep -F '/germline_seq/' " 
 """
-find "${dir}" -type f -name "dragenlicenceUsageAndCoverage.txt"  > jeter.txt
+set +o pipefail
+#find "${dir}" -type f -name "dragenlicenceUsageAndCoverage.txt"  > jeter.txt
+find "${dir}" -type f | ${grep_cmd} -m1 > jeter.txt || true
 
-if test -s jeter.txt
+if ! test -s jeter.txt
 then
 
-find "${dir}" -type f -name "*.cram" | ${cmd} |\\
+find "${dir}" -type f -name "*.cram" | grep -v -F '.mrjd.phased.' | ${cmd} |\\
     awk  -F '/' '{printf("{\\"type\\":\\"bam\\",\\"id\\":\\"%s\\",\\"bam\\":\\"%s\\",\\"bai\\":\\"%s.crai\\"}\\n",\$(NF - 1),\$0,\$0);}' > lines.txt
 
 find "${dir}" -type f -name "*.bam" | ${cmd} |\\
@@ -67,7 +69,7 @@ find "${dir}" -type f -name "*_metrics.csv" |${cmd} |\\
 else
 
 
-find "${dir}" -type f -name "*.cram" | ${cmd} | ${grep_cmd} |\\
+find "${dir}" -type f -name "*.cram" | grep -v -F '.mrjd.phased.' | ${cmd} | ${grep_cmd} |\\
     awk  -F '/' '{printf("{\\"type\\":\\"bam\\",\\"id\\":\\"%s\\",\\"bam\\":\\"%s\\",\\"bai\\":\\"%s.crai\\"}\\n",\$(NF - 2),\$0,\$0);}' > lines.txt
 
 find "${dir}" -type f -name "*.bam" | ${cmd} | ${grep_cmd} |\\
