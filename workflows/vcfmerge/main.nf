@@ -43,6 +43,10 @@ include { BCFTOOLS_QUERY as BCFTOOLS_VCF_TO_BED    } from '../../modules/bcftool
 include { DOWNLOAD_CHROM_INFO               } from '../../modules/ucsc/download.chrominfo'
 include { BED_TO_BIGBED                     } from '../../modules/ucsc/bed2bigbed'
 include { ECHO  as ECHO_AS                  } from '../../modules/utils/echo'
+include { BCFTOOLS_ANNOTATE                 } from '../../modules/bcftools/annotate'
+include { BCTOOLS_SETGT                     } from '../../modules/bcftools/setgt'
+include { BCFTOOLS_INDEX as BCFTOOLS_INDEX1 } from '../../modules/bcftools/index'
+include { BCFTOOLS_INDEX as BCFTOOLS_INDEX2 } from '../../modules/bcftools/index'
 
 workflow {
     versions = channel.empty()
@@ -171,7 +175,40 @@ workflow {
         multiqc = multiqc.mix(BCFTOOLS_MERGE.out.multiqc)
         }
 
-    
+    /********************************************
+     *
+     * invoke bcftools  annotate
+     *
+     */
+    if(!isBlank(params.bcftools_annotate_args)) {
+        BCFTOOLS_ANNOTATE(vcf_ch.map{meta,vcf,_tbi->[meta,vcf]})
+        versions = versions.mix(BCFTOOLS_ANNOTATE.out.versions)
+        vcf_ch = BCFTOOLS_ANNOTATE.out.vcf.mix(BCFTOOLS_ANNOTATE.out.bcf)
+
+        BCFTOOLS_INDEX1(vcf_ch)
+        versions = versions.mix(BCFTOOLS_INDEX1.out.versions)
+        vcf_ch = BCFTOOLS_INDEX1.out.vcf
+    }
+
+    /********************************************
+     *
+     * invoke bcftools +setGT
+     *
+     */
+    if(parseBoolean(params.sites_only) && !isBlank(params.bcftools_setgt_args)) {
+        exit(-1,"--sites_only and --bcftools_setgt_args both defined")
+        }
+    else if(!isBlank(params.bcftools_setgt_args)) {
+        BCTOOLS_SETGT(vcf_ch.map{meta,vcf,_tbi->[meta,vcf]})
+        versions = versions.mix(BCTOOLS_SETGT.out.versions)
+        vcf_ch = BCTOOLS_SETGT.out.vcf.mix(BCTOOLS_SETGT.out.bcf)
+
+        BCFTOOLS_INDEX2(vcf_ch)
+        versions = versions.mix(BCFTOOLS_INDEX2.out.versions)
+        vcf_ch = BCFTOOLS_INDEX2.out.vcf
+    }
+
+
 
 	if(parseBoolean(params.concat_by_contigs)) {
         bed_ctg_ch = bed_ch

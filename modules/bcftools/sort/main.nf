@@ -26,7 +26,7 @@ process BCFTOOLS_SORT {
 label "process_single"
 tag "${meta.id?:""}"
 afterScript "rm -rf TMP"
-conda "${moduleDir}/../../../conda/bioinfo.01.yml"
+conda "${moduleDir}/../../../conda/bcftools.yml"
 input:
 	tuple val(meta),path(vcf)
 output:
@@ -34,6 +34,9 @@ output:
 	path("versions.yml"),emit:versions
 script:
     def args1  = task.ext.args1?:""
+    def format_out = task.ext.format_out?:"z"
+    def is_bcf = format_out.contains("b")
+    def suffix = (is_bcf?"bcf":"vcf.gz")
 	def prefix = task.ext.prefix?:"${meta.id}.sort"
 """
 mkdir -p TMP
@@ -41,12 +44,13 @@ set -o pipefail
 
 bcftools sort \\
     ${args1} \\
+    --threads ${task.cpus} \\
     --max-mem '${task.memory.giga}G' \\
     -T TMP/tmp \\
-    -O z \\
-    -o TMP/jeter.vcf.gz ${vcf}
+    -O "${format_out}" \\
+    -o TMP/jeter.${suffix} ${vcf}
 
-mv  TMP/jeter.vcf.gz ${prefix}.vcf.gz
+mv  "TMP/jeter.${suffix}" "${prefix}.${suffix}"
 
 cat << END_VERSIONS > versions.yml
 "${task.process}":

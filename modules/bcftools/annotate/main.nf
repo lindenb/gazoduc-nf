@@ -29,26 +29,31 @@ include { isBlank      } from "./../../../modules/utils/functions.nf"
 process BCFTOOLS_ANNOTATE {
     label "process_single"
     tag "${meta.id}"
-    conda "${moduleDir}/../../../conda/bioinfo.01.yml"
+    conda "${moduleDir}/../../../conda/bcftools.yml"
     afterScript "rm -rf TMP"
     input:
         tuple val(meta),path(vcf)
     output:
-        tuple val(meta),path("*.vcf.gz"),emit:vcf
+        tuple val(meta),path("*.vcf.gz"),optional:true,emit:vcf
+        tuple val(meta),path("*.bcf"),optional:true,emit:bcf
         path("versions.yml"),emit:versions
     script:
         def prefix = task.ext.prefix?:"${meta.id}.annotate"
         def args1 = task.ext.args1?:""
+	def format_out= task.ext.format_out?:"z"
+	def is_bcf = format_out.contains("b")
+	def suffix = (is_bcf?"bcf":"vcf.gz")
     """
     mkdir -p TMP
     
 	bcftools annotate \\
 		--threads ${task.cpus} \\
+		-O "${format_out}" \\
 		${args1} \\
-		-O z -o TMP/jeter.vcf.gz \\
+		-o TMP/jeter.${suffix} \\
         '${vcf}'
 
-	mv  TMP/jeter.vcf.gz ${prefix}.vcf.gz
+	mv  TMP/jeter.${suffix} ${prefix}.${suffix}
 
 cat << END_VERSIONS > versions.yml
 "${task.process}":

@@ -45,6 +45,20 @@
         <param name="with_multiqc" type="boolean">
             <description>run  multiqc at the end </description>
         </param>
+
+        <param name="contig_regex" type="string"> 
+            <description>awk regex that will be used to filter-in/keep chromosome. eg: <code>^(chr)?[0-9XY]+$</code></description>
+        </param>
+
+        <param name="bcftools_annotate_args" type="string"> 
+            <description>arguments for <code>bcftools annotate</code> that can be used to remove some annotations eg. <code>-x 'IF,FILTER,INFO'</code></description>
+        </param>
+
+        <param name="bcftools_setgt_args" type="string"> 
+            <description>arguments for <code>bcftools +setGT</code> that can be used to, for example, remove phasing <code>-t a -n u </code></description>
+        </param>
+
+
           <param name="with_merge_naive" type="boolean">
             <description>use bcftools merge naive to merge the chuncks. That can be a problem if the edge contain INDEL,normalized and overlap the next segment</description>
         </param>

@@ -43,6 +43,7 @@ process JVARKIT_FILTER_LOWQUAL {
         def minGQ = task.ext.minGQ?:60
         def minDP = task.ext.minDP?:10
         def maxDP = task.ext.maxDP?:300
+	def f_missing = task.ext.f_missing?:0.1
 	"""
 	hostname 1>&2
 	set -o pipefail
@@ -93,6 +94,12 @@ if(variant.getGenotypes().stream()
         vcb.filter("LOW_GQ");
         }
 
+if(!variant.getContig().matches("(chr)?Y") && 
+	variant.getNSamples()>=25 && 
+	( variant.getGenotypes().stream().filter(G->G.isNoCall()).count() / (double) variant.getNSamples()) > ${f_missing}) {
+        vcb.filter("HIGH_F_MISSING");
+	}
+
 if(variant.hasAttribute("FS") && variant.getAttributeAsDouble("FS",0) > 60 ) {
     vcb.filter("HIGH_FS");
     }
@@ -119,6 +126,7 @@ if(variant.hasAttribute("MQRankSum") && variant.getAttributeAsDouble("MQRankSum"
     vcb.filter("LOW_MQRankSum");
     }
 
+
 return vcb.make();
 EOF
 
@@ -132,8 +140,9 @@ bcftools view  ${args1} "${vcf}" |\\
                 printf("##FILTER=<ID=LOW_QD,Description=\\"Custom FILTER inserted with VcfFilterJdk JVARKIT_FILTER_LOWQUAL\\">\\n");
                 printf("##FILTER=<ID=LOW_GQ,Description=\\"Custom FILTER inserted with VcfFilterJdk JVARKIT_FILTER_LOWQUAL\\">\\n");
                 printf("##FILTER=<ID=LOW_DEPTH,Description=\\"Custom FILTER inserted with VcfFilterJdk JVARKIT_FILTER_LOWQUAL\\">\\n");
-                printf("##FILTER=<ID=HIGH_DEPTH,Description=\\"Custom FILTER inserted with VcfFilterJdk JVARKIT_FILTER_LOWQUAL\\">\\n");
+                printf("##FILTER=<ID=HIGH_DEPTH,Description=\\"Custom FILTER inserted with VcfFilterJdk JVARKIT_FILTER_LOWQUAL. High depth of samples having an alt allele DP>=${maxDP}\\">\\n");
                 printf("##FILTER=<ID=HET_BAD_AD_RATIO,Description=\\"Custom FILTER inserted with VcfFilterJdk JVARKIT_FILTER_LOWQUAL\\">\\n");
+                printf("##FILTER=<ID=HIGH_F_MISSING,Description=\\"Custom FILTER inserted with VcfFilterJdk JVARKIT_FILTER_LOWQUAL (N samples>25 && fraction imssing >= ${f_missing}).\\">\\n");
                 }
                 {
                 print;

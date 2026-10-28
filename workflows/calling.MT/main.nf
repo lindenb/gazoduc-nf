@@ -523,7 +523,7 @@ workflow {
         BCFTOOLS_NORM(
             fasta_ch,
             SAMTOOLS_FAIDX_FA2.out.fai,
-            BCFTOOLS_ANNOTATE.out.vcf
+            BCFTOOLS_ANNOTATE.out.vcf.mix(BCFTOOLS_ANNOTATE.out.bcf)
             )
         versions = versions.mix(BCFTOOLS_NORM.out.versions)
 
