@@ -502,6 +502,19 @@ def fasta2dict(def filename) {
 	}
 
 
+def findBamIndex(def filename0) {
+	def filename="${filename0}"
+	if(filename.endsWith(".cram")) return "${filename}.crai";
+	if(file(filename).exists() && filename.endsWith(".bam")) {
+		def idx = "${filename}.bai"
+		if(file(idx).exists()) return idx;
+		idx = "${filename.replaceAll("\\.bam\$",".bai")}" ;
+		if(file(idx).exists()) return idx;
+		}
+	return "${filename}.bai";
+	}
+
+
 def runOnComplete(def wf) {
 wf.onComplete {
     println ( wf.success ? """

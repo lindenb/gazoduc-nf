@@ -202,7 +202,31 @@ workflow {
 			dispatch_ch.vcf
 			)
 		versions = versions.mix(VCFSETDICT1.out.versions)
+
+
+		/** some bam might have the same filename like 10x 'phased_possorted_bam.bam' */
+		dispatch2_ch = bams
+			.map{meta,bam,bai->["${bam.name}",[meta,bam,bai]]}
+			.groupTuple()
+			.branch{_f,array->
+				ok : array.size()==1
+				bad: true
+				}
+
+		dispatch2_ch.bad
+			.flatMap{_name,array->array}
+			.view{meta,bam,bai->"The following bam have the same name: ${meta.id} : ${bam}"}
+
+	
+		/* rename bam with symlink */
+		RENAME_WITH_SYMLINK(
+			dispatch2_ch.bad
+				.flatMap{_name,array->array}
+			)
 		
+		bams = dispatch2_ch.ok.map{_name,array->array[0]}
+			.mix(RENAME_WITH_SYMLINK.out.bam)
+			.mix(RENAME_WITH_SYMLINK.out.cram)
 
 		/** group BAMS by n_bams bams and by meta.fasta_id*/
 		grouped_ch = bams
@@ -408,5 +432,33 @@ stub:
 	def prefix = task.prefix?:"${meta.id}"
 """
 touch "${prefix}.tsv.gz" "${prefix}.tsv.gz.tbi" versions.yml
+"""
+}
+
+/**
+ * BAM from 10X are named the same way "phased.bam"
+ */ 
+process RENAME_WITH_SYMLINK {
+tag "${bam}"
+executor "local"
+input:
+	tuple val(meta),path(bam),path(bai)
+output:
+	tuple val(meta),path("*.bam"),path("*.bai"),optional:true,emit:bam
+	tuple val(meta),path("*.cram"),path("*.crai"),optional:true,emit:cram
+script:
+	def base= "${meta.id}.${"${bam.toRealPath()}".md5()}"
+"""
+if ${ bam.name.endsWith(".bam") && bai.name.endsWith(".bai") }
+then
+	ln -s "${bam.toRealPath()}" "${base}.bam"
+	ln -s "${bai.toRealPath()}" "${base}.bam.bai"
+fi
+
+if ${ bam.name.endsWith(".cram") && bai.name.endsWith(".crai") }
+then
+	ln -s "${bam.toRealPath()}" "${base}.cram"
+	ln -s "${bai.toRealPath()}" "${base}.cram.crai"
+fi
 """
 }

@@ -25,6 +25,7 @@ SOFTWARE.
 include {assertKeyExistsAndNotEmpty          } from '../../../modules/utils/functions.nf'
 include {assertKeyMatchRegex                 } from '../../../modules/utils/functions.nf'
 include {isBlank                             } from '../../../modules/utils/functions.nf'
+include {findBamIndex                        } from '../../../modules/utils/functions.nf'
 include {SAMTOOLS_SAMPLES                    } from '../../../modules/samtools/samples'
 include {GROUP_BY_TRIOS                      } from '../../../subworkflows/pedigree/groupbytrios'
 
@@ -46,8 +47,7 @@ main:
         .map{t->assertKeyMatchRegex(t,"bam","^\\S+\\.(bam|cram)\$")}
         .map{t->
             if(!isBlank(t.bai)) return t;
-            if(t.bam.endsWith(".cram")) return t.plus(bai : t.bam+".crai");
-            return t.plus(bai:t.bam+".bai");
+            return t.plus(bai:findBamIndex(t.bam));
         	}
 		.map{t->assertKeyMatchRegex(t,"bai","^\\S+\\.(bai|crai)\$")}
     	.map{t->[
