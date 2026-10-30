@@ -146,7 +146,7 @@ workflow {
 	bed_input_ch = bed_input0_ch
 	
 	black_list_bed_ch = [[id:"noblacklist"],[]]
-	if(parseBoolean(params.with_encode_blacklist) || parseBoolean(params.with_lcr) || parseBoolean(params.with_panmask)) {
+	if(parseBoolean(params.with_encode_blacklist) || parseBoolean(params.with_lcr) || parseBoolean(params.with_panmask) || parseBoolean(params.with_simple_repeats)) {
 		concat_exclude_bed_ch = channel.empty()
 
 		if(parseBoolean(params.with_encode_blacklist)) {
