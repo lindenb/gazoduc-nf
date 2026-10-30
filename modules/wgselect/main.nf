@@ -483,8 +483,10 @@ __EOF__
 			${with_gnomad_filtered_out?"--skip-filtered":""} \\
 			--bufferSize 2000 \\
 			-F '${gnomadPop}' \\
-            -g "${gnomad}" \\
+                        -g "${gnomad}" \\
 			--max-af "${gnomadAF}" TMP/jeter1.vcf   > TMP/jeter2.vcf
+
+		countIt "gnomad_${gnomadPop}" TMP/jeter1.vcf TMP/jeter2.vcf
 		mv TMP/jeter2.vcf TMP/jeter1.vcf
 
 	fi
