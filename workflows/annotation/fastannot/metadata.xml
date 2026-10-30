@@ -146,6 +146,13 @@ if cases and controls are defined <code>bcftools contrast</code> is applied.
              <type>boolean</type>
             <default>true</default>
         </param>
+
+	<param name="with_group_by_gene" type="boolean">
+		<description>activate jvarkit groupbygene</description>
+	</param>
+	<param name="with_bcftools_norm" type="boolean">
+		<description>activate <code>bcftools norm</code> to split multiallelics</description>
+	</param>
     </section>
 </params>
 </schema>

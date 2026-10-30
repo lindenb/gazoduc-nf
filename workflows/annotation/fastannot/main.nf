@@ -82,6 +82,7 @@ include { DOWNLOAD_CYTOBAND                        } from '../../../modules/ucsc
 include { LCR_DOWNLOAD                             } from '../../../modules/lcr/download'
 include { BCFTOOLS_CLOSEST as CLOSEST_CENTROMER    } from '../../../modules/bcftools/closest'
 include { JVARKIT_VCFALPHAGENOME                   } from '../../../modules/jvarkit/vcfalphagenome'
+include { BCFTOOLS_NORM                            } from '../../../modules/bcftools/norm'
 
 workflow  {
 		versions = channel.empty()
@@ -162,6 +163,18 @@ workflow  {
 			(isBlank(params.vep_loeuf)?([]):file("${params.vep_loeuf}.tbi"))
 			];
 
+		/**
+		 * NORMalize variants
+		 */	
+		if(parseBoolean(params.with_bcftools_norm)) {
+			BCFTOOLS_NORM(
+				PREPARE_ONE_REFERENCE.out.fasta,
+				PREPARE_ONE_REFERENCE.out.fai,
+				vcf
+				)
+			vcf = BCFTOOLS_NORM.out.vcf
+			versions = versions.mix(BCFTOOLS_NORM.out.versions)
+			}
 		
 		/**
 		 * Call functional annotations
@@ -500,13 +513,14 @@ workflow  {
 		JVARKIT_VCF_TO_XLS( vcf_for_summary )
 		versions = versions.mix(JVARKIT_VCF_TO_XLS.out.versions)
 
-
-		GROUP_BY_GENE(
-			[[id:"cases"],(params.cases!=null?file(params.cases):([]))],
-			[[id:"controls"],(params.controls!=null?file(params.controls):([]))],
-			BCFTOOLS_CONCAT.out.vcf.map{m,f,_t->[m,f]}
-			)
-		versions = versions.mix(GROUP_BY_GENE.out.versions)
+		 if(parseBoolean(params.with_group_by_gene)) {
+			GROUP_BY_GENE(
+				[[id:"cases"],(params.cases!=null?file(params.cases):([]))],
+				[[id:"controls"],(params.controls!=null?file(params.controls):([]))],
+				BCFTOOLS_CONCAT.out.vcf.map{m,f,_t->[m,f]}
+				)
+			versions = versions.mix(GROUP_BY_GENE.out.versions)
+			}
 
 		JVARKIT_VCFSTATS(
 			[[id:"sample2pop"],[]],

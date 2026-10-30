@@ -28,7 +28,7 @@ process BCFTOOLS_NORM {
 label "process_single"
 tag "${meta.id?:""}"
 afterScript "rm -rf TMP"
-conda "${moduleDir}/../../../conda/bioinfo.01.yml"
+conda "${moduleDir}/../../../conda/bcftools.yml"
 input:
 	tuple val(meta1),path(fasta)
 	tuple val(meta2),path(fai)

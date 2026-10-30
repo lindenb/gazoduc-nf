@@ -215,7 +215,7 @@ workflow {
 
 		dispatch2_ch.bad
 			.flatMap{_name,array->array}
-			.view{meta,bam,bai->"The following bam have the same name: ${meta.id} : ${bam}"}
+			.view{meta,bam,_bai->"The following bam have the same name: ${meta.id} : ${bam}"}
 
 	
 		/* rename bam with symlink */
