@@ -26,7 +26,7 @@ process BEDTOOLS_COMPLEMENT {
 tag "${bed.name}"
 label "process_quick"
 afterScript "rm -rf TMP"
-conda "${moduleDir}/../../../conda/bioinfo.01.yml"
+conda "${moduleDir}/../../../conda/bedtools.yml"
 input:
      tuple val(meta1),path(fai)
      tuple val(meta ),path(bed)

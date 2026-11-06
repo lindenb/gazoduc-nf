@@ -27,7 +27,7 @@ SOFTWARE.
 process BEDTOOLS_SUMMARY {
 label "process_single"
 tag "${meta.id?:""}"
-conda "${moduleDir}/../../../conda/bioinfo.01.yml"
+conda "${moduleDir}/../../../conda/bedtools.yml"
 input:
     tuple val(meta1),path(fai)
 	tuple val(meta),path(bed)    

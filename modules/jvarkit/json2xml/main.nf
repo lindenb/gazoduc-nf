@@ -38,7 +38,7 @@ process JSON_TO_XML {
 		def args1 = task.ext.args1?:""
         def prefix = task.ext.prefix?:"${meta.id?:json.baseName}."
         def jvm =  task.ext.jvm?:"-Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP  -XX:-UsePerfData"
-        def with_validation = (task.ext.with_validation?:true).toBoolean()
+        def with_validation = task.ext.with_validation
         def jvarkit = task.ext.jvarkit?:"java ${jvm} -jar ${jvarkitJar()}"// TODO update when conda released
 
  """
