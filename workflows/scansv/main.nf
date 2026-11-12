@@ -109,65 +109,95 @@ workflow {
 				.map{f->[[id:"user_bed"],f]}
 			}
 		
-		BEDTOOLS_MAKEWINDOWS(bed_ch)
-		versions = versions.mix(BEDTOOLS_MAKEWINDOWS.out.versions)
 
-
-		SPLIT_BED_PER_CHROMOSOME(BEDTOOLS_MAKEWINDOWS.out.bed)
-		versions = versions.mix(BEDTOOLS_MAKEWINDOWS.out.versions)
-
-		bed_ch=SPLIT_BED_PER_CHROMOSOME.out.beds
-			.flatMap{_meta,bed->bed}
-			.map{bed->[[id:makeKey(bed)],bed]}
-		
-
-		blacklist_ch = PREPARE_ONE_REFERENCE.out.dict
-			.filter{meta,_dict->meta.ucsc_name=="hg38"}
-			.map{meta,_dict->[[id:"blacklist"],file("${moduleDir}/blacklist.transloc.hg38.bed", checkIfExists: true)]}
-			.ifEmpty([[id:"noblacklist"],[]])
-
-		DOWNLOAD_CHAIN_SELF(
-			PREPARE_ONE_REFERENCE.out.dict,
-			blacklist_ch
-			)
-		versions = versions.mix(DOWNLOAD_CHAIN_SELF.out.versions)
-
-
-		dispatch_ch = META_TO_BAMS.out.bams
-				.filter{meta,_bam,_bai->meta.status!=null && meta.status=="case"}
-				.combine(bed_ch)
-				.combine(controls_ch)
-				.combine(DOWNLOAD_CHAIN_SELF.out.bed)
-				.multiMap{meta1,bam,bai,meta2,bed,meta3,ctrl,meta4,xbed->
-					bam: [meta1,bam,bai]
-					bed: [meta2,bed]
-					controls: [meta3,ctrl]
-					exclude_bed: [meta4,xbed]
+		if(parseBoolean(params.with_inversions)) {
+			dispatch1_ch = META_TO_BAMS.out.bams
+					.filter{meta,_bam,_bai->meta.status!=null && meta.status!="control"}
+					.combine(controls_ch)
+					.multiMap{meta1,bam,bai,meta2,controls->
+						bams: [meta1, bam, bai]
+						controls: [meta2,controls]
 					}
 
+
+
+			SCAN_INVERSIONS(
+				PREPARE_ONE_REFERENCE.out.fasta,
+				PREPARE_ONE_REFERENCE.out.fai,
+				PREPARE_ONE_REFERENCE.out.dict,
+				dispatch1_ch.bams,
+				dispatch1_ch.controls
+				)
+			versions = versions.mix(SCAN_INVERSIONS.out.versions)
+			SCAN_INVERSIONS.out.vcf.view()
+			}
+
+		if(parseBoolean(params.with_translocations)) {
+
+			BEDTOOLS_MAKEWINDOWS(bed_ch)
+			versions = versions.mix(BEDTOOLS_MAKEWINDOWS.out.versions)
+
+
+			SPLIT_BED_PER_CHROMOSOME(BEDTOOLS_MAKEWINDOWS.out.bed)
+			versions = versions.mix(BEDTOOLS_MAKEWINDOWS.out.versions)
+
+			bed_ch=SPLIT_BED_PER_CHROMOSOME.out.beds
+				.flatMap{_meta,bed->bed}
+				.map{bed->[[id:makeKey(bed)],bed]}
+			
+
+			blacklist_ch = PREPARE_ONE_REFERENCE.out.dict
+				.filter{meta,_dict->meta.ucsc_name=="hg38"}
+				.map{_meta,_dict->[[id:"blacklist"],file("${moduleDir}/blacklist.transloc.hg38.bed", checkIfExists: true)]}
+				.ifEmpty([[id:"noblacklist"],[]])
+
+			DOWNLOAD_CHAIN_SELF(
+				PREPARE_ONE_REFERENCE.out.dict,
+				blacklist_ch
+				)
+			versions = versions.mix(DOWNLOAD_CHAIN_SELF.out.versions)
+
+
+			dispatch_ch = META_TO_BAMS.out.bams
+					.filter{meta,_bam,_bai->meta.status!=null && meta.status=="case"}
+					.combine(bed_ch)
+					.combine(controls_ch)
+					.combine(DOWNLOAD_CHAIN_SELF.out.bed)
+					.multiMap{meta1,bam,bai,meta2,bed,meta3,ctrl,meta4,xbed->
+						bam: [meta1,bam,bai]
+						bed: [meta2,bed]
+						controls: [meta3,ctrl]
+						exclude_bed: [meta4,xbed]
+						}
+
+			
+			SCAN_TRANSLOC(
+				PREPARE_ONE_REFERENCE.out.fasta,
+				PREPARE_ONE_REFERENCE.out.fai,
+				PREPARE_ONE_REFERENCE.out.dict,
+				dispatch_ch.bam,
+				dispatch_ch.bed,
+				dispatch_ch.controls,
+				dispatch_ch.exclude_bed
+				)
+			versions = versions.mix(SCAN_TRANSLOC.out.versions)
+
+
+			SCAN_TRANSLOC.out.json.view()
+
+			JSON_TO_XML1(SCAN_TRANSLOC.out.json)
+			versions = versions.mix(JSON_TO_XML1.out.versions)
 		
-		SCAN_TRANSLOC(
-			PREPARE_ONE_REFERENCE.out.fasta,
-			PREPARE_ONE_REFERENCE.out.fai,
-			PREPARE_ONE_REFERENCE.out.dict,
- 			dispatch_ch.bam,
-			dispatch_ch.bed,
-			dispatch_ch.controls,
-			dispatch_ch.exclude_bed
-			)
-		versions = versions.mix(SCAN_TRANSLOC.out.versions)
+			XSLTPROC1(
+				[[id:"xsl"],file("${moduleDir}/json2tsv.xsl", checkIfExists: true)],
+				JSON_TO_XML1.out.xml
+				)
+			versions = versions.mix(XSLTPROC1.out.versions)
+			}
 
 
-		SCAN_TRANSLOC.out.json.view()
 
-		JSON_TO_XML1(SCAN_TRANSLOC.out.json)
-		versions = versions.mix(JSON_TO_XML1.out.versions)
-	
-		XSLTPROC1(
-			[[id:"xsl"],file("${moduleDir}/json2tsv.xsl", checkIfExists: true)],
-			JSON_TO_XML1.out.xml
-			)
-		versions = versions.mix(XSLTPROC1.out.versions)
+
 
 		if(parseBoolean(params.with_multiqc)) {
 			/**
@@ -187,6 +217,60 @@ workflow {
         }
 
 
+process SCAN_INVERSIONS {
+tag "${meta.id}"
+label "process_single"
+afterScript "rm -rf TMP"
+conda "${moduleDir}/../../conda/bioinfo.01.yml"
+input:
+	tuple val(meta1),path(fasta)
+	tuple val(meta2),path(fai)
+	tuple val(meta3),path(dict)
+        tuple val(meta),path(bam),path(bai)
+	tuple val(meta5),path(controls)
+
+output:
+    tuple val(meta), path("*.json"),optional:true,emit:json
+    tuple val(meta), path("*.vcf"),optional:true,emit:vcf
+	path("versions.yml"),emit:versions
+script:
+    def prefix = "${meta.id}.inversions"
+    def mapq = task.ext.mapq?:1
+    def distance = task.ext.distance?:50
+    def n_controls = task.ext.n_controls?:50
+    def jvm = task.ext.jvm?:" -XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP"
+"""
+hostname 1>&2
+mkdir -p TMP
+shuf --random-source=${bam} "${controls}" | awk '(NR<= ${n_controls} )' > TMP/controls.list
+test -s TMP/controls.list
+
+
+java  ${jvm} \\
+	-jar ${jvarkitJar()} \\
+	saminversions \\
+	--mapq ${mapq} \\
+	--distance ${distance} \\
+	-R ${fasta} \\
+	--write-vcf TMP/jeter.vcf \\
+	--controls  TMP/controls.list \\
+	"${bam}" > TMP/jeter.json
+
+if grep -q sample TMP/jeter.json
+then
+	mv  -v TMP/jeter.json "${prefix}.json"
+	mv  -v TMP/jeter.vcf "${prefix}.vcf"
+
+	# bcftools sort -T TMP/sort -O z -o "${prefix}.vcf.gz" TMP/jeter.vcf
+	# bcftools index -ft "${prefix}.vcf.gz"
+fi
+
+cat << EOF > versions.yml
+${task.process}:
+    jvarkit: "\$(java -jar ${jvarkitJar()} --version)"
+EOF
+"""
+}
 
 process SCAN_TRANSLOC {
 tag "${meta.id} bed:${bed.name}"

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="PRINT_READS">
+<description>subsets a bam using GATK</description>
+<input>
+</input>
+<output>
+</output>
+</process>
