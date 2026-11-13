@@ -182,19 +182,19 @@ workflow {
 			}
 
 		samplesheet1_ch = DOWNSAMPLE.out.fastqs
-				.map{meta,R1,R2->[meta,"${meta.id},${params.outdir}/${params.prefix}${R1.name},${params.outdir}/${params.prefix}${R2.name}\\n"]}
-				.collectFile{meta,line->["fastq.DP${meta.expect_depth}",line]}
-				.map{f->[[id:f.name,header:"id,R1,R2"],f]}
+				.map{meta,R1,R2->[meta,"${meta.id},${params.outdir}/DP${meta.expect_depth}/${meta.id}/${params.prefix}${R1.name},${params.outdir}/DP${meta.expect_depth}/${meta.id}/${params.prefix}${R2.name}\n"]}
+				.collectFile{meta,line->["fastq.DP${meta.expect_depth}.csv",line]}
+				.map{f->[[id:f.name,header:"sample,R1,R2"],f]}
 
 		samplesheet2_ch = DOWNSAMPLE.out.bam
-				.map{meta,bam,bai->"${meta.id},${params.outdir}/${params.prefix}${bam.name},${params.outdir}/${params.prefix}${bai.name}\\n"}
-				.collectFile{meta,line->["bam.DP${meta.expect_depth}",line]}
-				.map{f->[[id:f.name,header:"id,bam,bai"],f]}
+				.map{meta,bam,bai->[meta,"${meta.id},${params.outdir}/DP${meta.expect_depth}/${meta.id}/${params.prefix}${bam.name},${params.outdir}/DP${meta.expect_depth}/${meta.id}/${params.prefix}${bai.name}\n"]}
+				.collectFile{meta,line->["bam.DP${meta.expect_depth}.csv",line]}
+				.map{f->[[id:f.name,header:"sample,bam,bai"],f]}
 
 
 
 		MAKE_SAMPLESHEET(
-			samplesheet1_ch.combine(samplesheet2_ch)
+			samplesheet1_ch.mix(samplesheet2_ch)
 			)
 		
 		dispatch3 = DOWNSAMPLE.out.bam
@@ -239,6 +239,7 @@ workflow {
 					.map{label,array->[label,array.sort()]}
 					.map{label,array->"  ${label}: [${array.join(",")}]"}
 					.collectFile(name:"boxplot.txt",newLine:true,sort:true)
+					.map{f->[[id:f.name],f]}
 				)
 			multiqc  = multiqc.mix(MAKE_BOXPLOT.out.yaml)
 			versions = versions.mix(MAKE_BOXPLOT.out.versions)
@@ -389,7 +390,7 @@ tag "${meta.id}"
 input:  
         tuple val(meta),path(csv)
 output: 
-        path("*.csv"),emit:samplesheet
+        tuple val(meta),path("*.csv"),emit:samplesheet
         path("versions.yml"),emit:versions
 script: 
 """
@@ -409,7 +410,7 @@ tag "${meta.id}"
 input:  
         tuple val(meta),path(f)
 output: 
-        path("*_mqc.yaml"),emit:yaml
+        tuple val(meta),path("*_mqc.yaml"),emit:yaml
         path("versions.yml"),emit:versions
 script:
 """
