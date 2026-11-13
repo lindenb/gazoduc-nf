@@ -8,9 +8,18 @@
             <description>fasta file</description>
         </param>
        
-         <param name="with_multiqc" type="boolean" default="true">
+        <param name="with_multiqc" type="boolean" default="true">
             <description>run multiqc</description>
         </param>
+
+        <param name="with_fastq" type="boolean" default="true">
+            <description>keep fastq file in output</description>
+        </param>
+
+        <param name="keep_bam" type="boolean" default="true">
+            <description>keep bam file in output</description>
+        </param>
+
         <param name="cpus_per_mosdepth" type="int">
          <description>number of cpus for mosdepth</description>
         </param>
