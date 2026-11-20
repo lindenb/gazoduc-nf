@@ -25,6 +25,7 @@ SOFTWARE.
 nextflow.enable.dsl=2
 include { runOnComplete                            } from '../../modules/utils/functions.nf'
 include { makeKey                                  } from '../../modules/utils/functions.nf'
+include { findBamIndex                             } from '../../modules/utils/functions.nf'
 include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref2'
 include { BEDTOOLS_MAKEWINDOWS                     } from '../../modules/bedtools/makewindows'
 include { BEDTOOLS_INTERSECT                       } from '../../modules/bedtools/intersect'
@@ -97,7 +98,7 @@ workflow {
 		.map{_meta,f->f}
 		.splitCsv(sep:'\t',header:false)
 		.map{row->[[id:row[0]],"${row[1]}"]}
-		.map{meta,bam->[meta,file("${bam}"),file("${bam}${bam.endsWith(".cram")?".crai":".bai"}")]}
+		.map{meta,bam->[meta,file("${bam}"),findBamIndex("${bam}")]}
 
 
 	if( ("${params.fraction_of_depth}" as int) <= 0 ) {
@@ -212,7 +213,6 @@ test -s ${prefix}.autosomes.bed
 """
 }
 
-/** autosomes for mosdepth */ 
 process MAKE_SAMPLESHEET {
 label "process_single"
 tag "${meta.id}"

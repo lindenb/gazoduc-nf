@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="bamstats">
+    <description>run stats on bams</description>
+    <params>
+        <section>
+            <param name="fasta" type="path">
+                <description>path to fasta reference</description>
+            </param>
+             <param name="samplesheet" type="path">
+                <description>path tosamplesheet</description>
+            </param>
+            <param name="cpus" type="int">
+                 <description>number of CPUS for each job, use when possible (e.g mosdepth) </description>
+            </param>
+            <param name="with_mosdepth" type="boolean">
+                 <description>call mosdepth</description>
+            </param>
+            
+
+        </section>
+    </params>
+</schema>
