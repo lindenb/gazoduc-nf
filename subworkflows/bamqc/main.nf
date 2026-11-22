@@ -102,7 +102,16 @@ main:
 			.mix(mosdepth_summary)
 			.mix(mosdepth_regions)
 
-		
+		/** concat summaries */
+		MOSDEPTH_SUMMARY_ADD_SAMPLE_COLUMN(MOSDEPTH.out.summary_txt)
+		MOSDEPTH_SUMMARY_MERGE(
+			MOSDEPTH_SUMMARY_ADD_SAMPLE_COLUMN.out.summary
+				.map{_meta,f->f}
+				.collect()
+				.map{f->[metadata,f.sort()]}
+			)
+
+
 		/** PLOT chrX / chrY */
 		mosdepth_ch = mosdepth_summary.splitCsv(header:true,sep:'\t')
 		
@@ -532,5 +541,46 @@ stub:
 touch versions.yml
 touch ${meta.id}.${meta.treshold}.bed.gz
 touch ${meta.id}.${meta.treshold}.bed.gz.tbi
+"""
+}
+
+
+
+process MOSDEPTH_SUMMARY_ADD_SAMPLE_COLUMN {
+label "process_single"
+tag "${meta.id?:""}"
+conda "${moduleDir}/../../conda/bioinfo.01.yml"
+input:
+   tuple val(meta),path(summary)
+output:
+	tuple val(meta),path("*.txt"),emit:summary
+script:
+	def prefix = task.ext.prefix?:"${meta.id}.sample.summary.txt"
+	def awk_expr = task.ext.awk_expr?:"(1==1)"
+"""
+awk -F '\t' '(NR==1) {printf("%s\t%s\\n", "#sample",\$0);next;} (${awk_expr}) {printf("%s\t%s\\n","${meta.id}",\$0);}' '${summary}' > ${prefix}.txt
+"""
+}
+
+process MOSDEPTH_SUMMARY_MERGE {
+label "process_single"
+tag "${meta.id?:""}"
+conda "${moduleDir}/../../conda/bioinfo.01.yml"
+input:
+   tuple val(meta),path(summaries)
+output:
+	tuple val(meta),path("*.txt"),emit:summary
+script:
+	def prefix = task.ext.prefix?:"${meta.id}.samples.summary.txt"
+"""
+head -n1 "${summaries[0]}" > ${prefix}.txt
+
+cat << EOF | sort > jeter.list
+${summaries.join("\n")}
+EOF
+
+xargs -a jeter.list -n 1 awk '(\$1!="#sample")' >> ${prefix}.txt
+
+rm jeter.list
 """
 }

@@ -98,7 +98,7 @@ workflow {
 	if(params.bed!=null) {
 		bed = [[id:"capture"],file(params.bed)];
 		PREPARE_USER_BED(
-			metadata,
+			metadata.plus(with_intersect:true),
 			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
 			PREPARE_ONE_REFERENCE.out.dict,

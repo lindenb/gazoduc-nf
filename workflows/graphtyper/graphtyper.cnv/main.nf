@@ -38,7 +38,6 @@ include {PLOT_COVERAGE_01                 } from '../../../subworkflows/plotdept
 include { PREPARE_ONE_REFERENCE           } from '../../../subworkflows/samtools/prepare.one.ref'
 include {READ_SAMPLESHEET as READ_BAMS    } from '../../../subworkflows/nf/read_samplesheet'
 include { META_TO_BAMS                    } from '../../../subworkflows/samtools/meta2bams1'
-include { PREPARE_USER_BED                } from '../../../subworkflows/bedtools/prepare.user.bed'
 include { SPLIT_N_VARIANTS                } from '../../../modules/jvarkit/splitnvariants'
 include { BCFTOOLS_VIEW as AGGREGATED     } from '../../../modules/bcftools/view'
 

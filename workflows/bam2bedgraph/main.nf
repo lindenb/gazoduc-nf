@@ -26,15 +26,18 @@ nextflow.enable.dsl=2
 include { runOnComplete                            } from '../../modules/utils/functions.nf'
 include { makeKey                                  } from '../../modules/utils/functions.nf'
 include { findBamIndex                             } from '../../modules/utils/functions.nf'
+include { parseBoolean                             } from '../../modules/utils/functions.nf'
 include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref2'
-include { BEDTOOLS_MAKEWINDOWS                     } from '../../modules/bedtools/makewindows'
+include { BEDTOOLS_MAKEWINDOWS as BEDTOOLS_MAKEWINDOWS1 } from '../../modules/bedtools/makewindows'
+include { BEDTOOLS_MAKEWINDOWS as BEDTOOLS_MAKEWINDOWS2 } from '../../modules/bedtools/makewindows'
 include { BEDTOOLS_INTERSECT                       } from '../../modules/bedtools/intersect'
 include { BAMS_TO_BEDGRAPH                         } from '../../modules/jvarkit/bams2bedgraph'
 include { SAMTOOLS_SAMPLES                         } from '../../modules/samtools/samples'
 include { BED_CLUSTER                              } from '../../modules/jvarkit/bedcluster'
 include { DOWNLOAD_CHROM_INFO                      } from '../../modules/ucsc/download.chrominfo'
 include { BEDGRAPH_TO_BIGWIG                       } from '../../modules/ucsc/bedgraph2bigwig'
-include { MOSDEPTH                                 } from '../../modules/mosdepth'
+include { MOSDEPTH as MOSDEPTH1                    } from '../../modules/mosdepth'
+include { MOSDEPTH as MOSDEPTH2                    } from '../../modules/mosdepth'
 
 workflow {
 
@@ -114,15 +117,15 @@ workflow {
 
 		
 		/** extract coverage with mosdepth */
-		MOSDEPTH(
+		MOSDEPTH1(
 			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
 			dispatch_ch.bed,
 			dispatch_ch.bam
 			)
-		versions = versions.mix(MOSDEPTH.out.versions)
+		versions = versions.mix(MOSDEPTH1.out.versions)
 		
-		mk_samplesheet = 		MOSDEPTH.out.summary_txt
+		mk_samplesheet = 		MOSDEPTH1.out.summary_txt
 				.splitCsv(header:true,sep:'\t')
 				.filter{_meta,row->row.chrom=="total_region" && (row.mean as double) > 0}
 				.join(bams_ch)
@@ -130,6 +133,8 @@ workflow {
 				.map{meta,bam->"${bam},${meta.avg_depth}"}
 				.collect()
 				.map{f->[[id:"coverage"],f.sort()]}
+
+
 
 		}
 	else
@@ -143,13 +148,13 @@ workflow {
 		
 
 
-	BEDTOOLS_MAKEWINDOWS(bed_ch)
-	versions = versions.mix(BEDTOOLS_MAKEWINDOWS.out.versions)
+	BEDTOOLS_MAKEWINDOWS1(bed_ch)
+	versions = versions.mix(BEDTOOLS_MAKEWINDOWS1.out.versions)
 
 	/* if it's an exome , group the small genome together in BED */
     BED_CLUSTER(
             PREPARE_ONE_REFERENCE.out.dict,
-            BEDTOOLS_MAKEWINDOWS.out.bed
+            BEDTOOLS_MAKEWINDOWS1.out.bed
             )
     versions = versions.mix(BED_CLUSTER.out.versions)
 
@@ -191,6 +196,44 @@ workflow {
 			CAT_BEDS.out.bed
 			)
 	versions = versions.mix(BEDGRAPH_TO_BIGWIG.out.versions)
+
+
+
+	if(parseBoolean(params.with_indexcov_like)) {
+		BEDTOOLS_MAKEWINDOWS2(PREPARE_ONE_REFERENCE.out.scatter_bed)
+		versions = versions.mix(BEDTOOLS_MAKEWINDOWS2.out.versions)
+
+		dispatch_ch = bams_ch
+			.combine(BEDTOOLS_MAKEWINDOWS2.out.bed)
+			.multiMap{meta1,bam,bai,meta2,bed->
+				bed: [meta2,bed]
+				bam: [meta1,bam,bai]
+				}
+
+		
+		/** extract coverage with mosdepth */
+		MOSDEPTH2(
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
+			dispatch_ch.bed,
+			dispatch_ch.bam
+			)
+		versions = versions.mix(MOSDEPTH2.out.versions)
+
+		NORMALIZE_MOSDEPTH_PER_SAMPLE(
+			MOSDEPTH2.out.regions_bed.join( MOSDEPTH2.out.summary_txt)
+				.map{meta,bed,_tbi,summary->[meta,bed,summary]}
+			)
+		versions = versions.mix(NORMALIZE_MOSDEPTH_PER_SAMPLE.out.versions)
+	
+		MERGE_NORMALIZED_MOSDEPTH(
+			NORMALIZE_MOSDEPTH_PER_SAMPLE.out.norm
+				.map{_meta,f->f}
+				.collect()
+				.map{files->[metadata,files.sort()]}
+			)
+		versions = versions.mix(MERGE_NORMALIZED_MOSDEPTH.out.versions)
+		}
 
 
 	runOnComplete(workflow)
@@ -266,6 +309,110 @@ sort -T TMP -t '\t' -k1,1V -k2,2n  TMP/tmp.bed | cut -f4 > TMP/jeter.list
 xargs -a TMP/jeter.list gunzip -c |bgzip  >  TMP/jeter.bed.gz
 
 mv -v TMP/jeter.bed.gz ${prefix}.bed.gz
+"""
+}
+
+
+/**
+ * step to generate an indexcov-like structure, normalize interval by depth
+ */
+
+process NORMALIZE_MOSDEPTH_PER_SAMPLE {
+label "process_single"
+tag "${meta.id}"
+afterScript "rm -rf TMP"
+conda "${moduleDir}/../../conda/bioinfo.01.yml"
+input:
+        tuple val(meta),path(regions_bed_gz),path(summary)
+output:
+        tuple val(meta),path("*.txt.gz"),emit:norm
+	path("versions.yml"),emit:versions
+script:
+        def prefix=task.ext.prefix?:"${meta.id}.norm"
+"""
+mkdir -p TMP
+
+# mean depth along all autosomes
+# don't normalize per depth of chromosome if one big chromosome is lost
+M=\$(awk -F '\t' '(\$1 ~ /^(chr)?[0-9]+_region\$/) {N1+=int(\$2)*1.0;N2+=int(\$3)*1.0;} END {printf("%f\\n",N2/N1);}' "${summary}")
+
+echo "M=\${M}" 1>&2
+
+gunzip -c "${regions_bed_gz}" |\\
+	awk -F '\t' -vM=\${M} 'BEGIN {printf("#chrom|start|end\t${meta.id}\\n");} {F=(M*1.0);printf("%s|%s|%s\t%.2f\\n",\$1,\$2,\$3,(F<=0? 0.0 :(\$4*1.0)/F));}' |\\
+	LC_ALL=C sort -T TMP -S "${task.memory.mega}M" -t '\t' -k1,1 |\\
+	gzip > TMP/jeter.c.gz
+
+mv TMP/jeter.c.gz ${prefix}.txt.gz
+touch versions.yml
+"""
+}
+
+process MERGE_NORMALIZED_MOSDEPTH {
+label "process_short"
+tag "${meta.id}"
+afterScript "rm -rf TMP"
+conda "${moduleDir}/../../conda/bioinfo.01.yml"
+input:
+        tuple val(meta),path(norms)
+output:
+    tuple val(meta),path("*.bed.gz"),path("*.bed.gz.tbi"),emit:bed
+    path("versions.yml"),emit:versions
+script:
+	def prefix=task.ext.prefix?:"${meta.id}.indexcov-like"
+"""
+mkdir -p TMP
+
+cat << EOF > TMP/jeter.list
+${norms.join("\n")}
+EOF
+
+cat TMP/jeter.list | while read F
+do
+	gunzip -c "\${F}" > TMP/jeter0.bed
+
+	if ! test -f TMP/jeter.bed
+	then
+
+		mv -v TMP/jeter0.bed TMP/jeter.bed	
+
+	else
+		head -n 2 TMP/jeter.bed  1>&2
+		head -n 2 TMP/jeter0.bed  1>&2
+
+		LC_ALL=C join -t '\t' -1 1 -2 1 -e '0.0' TMP/jeter0.bed TMP/jeter.bed |\\
+			LC_ALL=C sort -S ${task.memory.mega}G -t '\t' -k1,1 -T TMP > TMP/jeter2.bed
+
+		rm -v TMP/jeter0.bed
+		mv -v TMP/jeter2.bed TMP/jeter.bed
+		
+	fi
+
+	head  -n 2 TMP/jeter.bed   1>&2
+
+done
+
+tr "|" "\t" < TMP/jeter.bed | sort -S ${task.memory.mega}M -T TMP  -t '\t' -k1,1 -k2,2n > TMP/jeter2.bed
+mv TMP/jeter2.bed TMP/jeter.bed
+head  -n 2 TMP/jeter.bed   1>&2
+
+# check there is only one number of cols
+test \$(awk '{print NF}' TMP/jeter.bed | uniq | sort | uniq | wc -l) -eq 1
+
+mv -v TMP/jeter.bed "TMP/${prefix}.bed"
+
+bgzip "TMP/${prefix}.bed"
+
+tabix -f -p bed "TMP/${prefix}.bed.gz"
+
+mv TMP/*.gz ./
+mv TMP/*.gz.tbi ./
+
+
+cat << END_VERSIONS > versions.yml
+"${task.process}":
+        tabix: \$(tabix  --version |  awk '(NR==1){print \$NF}')
+END_VERSIONS
 """
 }
 

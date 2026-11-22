@@ -208,7 +208,7 @@ workflow {
 		bed = channel.of([[id:file(params.bed).baseName],file(params.bed)])
         
         PREPARE_USER_BED(
-            workflow_metadata,
+            workflow_metadata.plus(with_intersect:true),
             PREPARE_ONE_REFERENCE.out.fasta,
             PREPARE_ONE_REFERENCE.out.fai,
             PREPARE_ONE_REFERENCE.out.dict,
@@ -217,7 +217,7 @@ workflow {
             )
         versions = versions.mix(PREPARE_USER_BED.out.versions)
         multiqc = multiqc.mix(PREPARE_USER_BED.out.multiqc)
-        bed = PREPARE_USER_BED.out.bed.first()
+        bed = PREPARE_USER_BED.out.bed.toSortedlist().map{a->a[0]}
         }
 
     /* split input bed  */

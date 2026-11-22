@@ -24,7 +24,6 @@ SOFTWARE.
 */
 include {BEDTOOLS_INTERSECT                  } from '../../../modules/bedtools/intersect'
 include {BEDTOOLS_SUMMARY                    } from '../../../modules/bedtools/summary'
-include {IF_EMPTY                            } from '../../../subworkflows/nf/if_empty'
 include {parseBoolean                        } from '../../../modules/utils/functions.nf'
 include {BED_STATS                           } from '../../../modules/jvarkit/bedstats'
 
@@ -38,29 +37,33 @@ take:
     fai
     dict
     scatter_bed // [meta,bed] genome processed with gatk Scatter
-    bed //[meta,userbed] or null or [meta,[]]
+    bed //[meta,userbed]  or [meta,[]]
 main:
     versions = channel.empty()
     multiqc = channel.empty()
 
-        CHECK_BED(
-            fasta,
-            fai,
-            dict,
-            bed
-            )
-        versions = versions.mix(CHECK_BED.out.versions)
-        bed = CHECK_BED.out.bed
+    if(meta.with_intersect==null)  exit(-1,"since 20261120, with_intersect must be specified")
+    if(bed==null) exit(-1,"since 20261120, bed cannot be null")
 
-        if(meta.with_intersect!=null && parseBoolean(meta.with_intersect)) {
-            BEDTOOLS_INTERSECT( fai,  scatter_bed.combine(bed)  )
-            versions = versions.mix(BEDTOOLS_INTERSECT.out.versions)
-            bed  = BEDTOOLS_INTERSECT.out.bed.first()
-            }
+    CHECK_BED(
+        fasta,
+        fai,
+        dict,
+        bed
+        )
+    versions = versions.mix(CHECK_BED.out.versions)
+    bed = CHECK_BED.out.bed
 
-
-
-    	bed = IF_EMPTY(bed, scatter_bed)
+    if( parseBoolean(meta.with_intersect)) {
+        BEDTOOLS_INTERSECT(
+        fai, 
+        scatter_bed
+            .combine(bed)
+            .map{meta1,bed1,meta2,bed2->[meta2.plus(id:("${meta1.id}"=="${meta2.id}"?"${meta1.id}":"${meta2.id}_scatter")),bed1,bed2]}  
+        )
+        versions = versions.mix(BEDTOOLS_INTERSECT.out.versions)
+        bed  = BEDTOOLS_INTERSECT.out.bed
+        }
 
     BEDTOOLS_SUMMARY(fai,bed)
     versions = versions.mix(BEDTOOLS_SUMMARY.out.versions)

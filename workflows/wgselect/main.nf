@@ -34,7 +34,6 @@ include { runOnComplete                                           } from '../../
 include { PREPARE_ONE_REFERENCE                                   } from '../../subworkflows/samtools/prepare.one.ref2'
 include { BEDTOOLS_INTERSECT as BEDTOOLS_INTERSECT1               } from '../../modules/bedtools/intersect' 
 include { BEDTOOLS_INTERSECT as BEDTOOLS_INTERSECT2               } from '../../modules/bedtools/intersect' 
-include { PREPARE_USER_BED                                        } from '../../subworkflows/bedtools/prepare.user.bed'
 include { ENCODE_BLACKLIST                                        } from '../../modules/encode/blacklist' 
 include { BEDTOOLS_SUBTRACT as BEDTOOLS_SUBTRACT1                 } from '../../modules/bedtools/subtract'
 include { BEDTOOLS_CONCAT                                         } from '../../modules/bedtools/concat' 

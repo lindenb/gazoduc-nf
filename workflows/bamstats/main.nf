@@ -83,7 +83,7 @@ workflow {
 		bed= PREPARE_ONE_REFERENCE.out.scatter_bed
 	} else {
 		PREPARE_USER_BED(
-			metadata,
+			metadata.plus(with_intersect:true),
 			PREPARE_ONE_REFERENCE.out.fasta,
 			PREPARE_ONE_REFERENCE.out.fai,
 			PREPARE_ONE_REFERENCE.out.dict,

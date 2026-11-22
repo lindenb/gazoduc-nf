@@ -31,6 +31,10 @@
 		<description>if greater than 0, switch to a mode where we want the fraction of sample having a depth &gt;= 'x'</description>
 	</param>
 
+        <param name="with_indexcov_like" type="boolean">
+		<description>if true, generate a tabular file like indexcov with normalized depths</description>
+	</param>
+
     </section>
   </params>
 

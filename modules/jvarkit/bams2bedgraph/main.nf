@@ -28,7 +28,7 @@ include {verify            } from "../../../modules/utils/functions.nf"
 
 
 process BAMS_TO_BEDGRAPH {
-label "process_single"
+label "process_short"
 tag "${meta.id?:""}"
 afterScript "rm -rf TMP Makefile"
 conda "${moduleDir}/../../../conda/bioinfo.01.yml"
