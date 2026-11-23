@@ -349,9 +349,9 @@ touch versions.yml
 }
 
 process MERGE_NORMALIZED_MOSDEPTH {
-label "process_short"
+label "process_single"
 tag "${meta.id}"
-afterScript "rm -rf TMP"
+afterScript "rm -rf TMP Makefile"
 conda "${moduleDir}/../../conda/bioinfo.01.yml"
 input:
         tuple val(meta),path(norms)
@@ -363,41 +363,117 @@ script:
 """
 mkdir -p TMP
 
+
+cat << '__EOF__' > TMP/jeter2.awk
+BEGIN {
+	FS="\t";
+	}
+(NR==1) {
+	for(i=1;i<=NF;i++) {
+		if(\$i=="#chrom|start|end" && i>1)
+			{
+			x=i;
+			}
+		else {
+			printf("%s%s",(i==1?"":"\t"),\$i);
+			}
+		}
+	printf("\\n");
+	next;
+	}
+	{
+	for(i=1;i<=NF;i++) {
+		if(i==x) continue;
+		printf("%s%s",(i==1?"":"\t"),\$i);
+		}
+	printf("\\n");
+	}
+__EOF__
+
+cat << '__EOF__' > TMP/jeter.awk
+function uncompress(file) {
+	if(file ~ /\\.gz\$/) {
+		return sprintf("<(gunzip -c %s)",file);
+		}
+	els	
+		{
+		return file;
+		}
+	}
+
+function merge(fileA,fileB,level) {
+	ID_GENERATOR++;
+	filename=sprintf("TMP/tmp.%s.txt",ID_GENERATOR);
+	printf("%s : %s %s\\n",filename,fileA,fileB);
+	printf("\tmkdir -p \$(dir \$@)\\n");
+	printf("\tpaste %s %s | awk -f TMP/jeter2.awk > \$@\\n",uncompress(fileA),uncompress(fileB));
+	if(level>1) printf("\trm -v %s %s\\n", fileA, fileB);
+	return filename;
+	}
+
+BEGIN {
+	ID_GENERATOR=0;
+	printf("SHELL=/bin/bash\\n.PHONY=all\\nall: TMP/final.txt\\n\\n");
+	}
+
+	{
+	remain[NR]=\$0;
+	}
+	
+END	{
+	level=1;
+	n_items = NR;
+	while(n_items>1) {
+		printf("#\\n# level=%d (N=%d)\\n#\\n",level,n_items);
+		i=1;
+		delete new_array ;
+		new_size=0;
+		while(i<= n_items) {
+			if(i+1 <= n_items) {
+				f = merge(remain[i],remain[i+1], level);
+				i+=2;
+				}
+			else
+				{
+				f= remain[i];
+				i++;
+				}
+			new_size++;
+			new_array[new_size] = f;
+			}
+		delete remain ;
+		for(i = 1; i <= new_size; i++) {
+			remain[i] = new_array[i];
+		  	}
+		n_items = new_size;
+		level++;
+		}
+	if(n_items>0) {
+		printf("#\\n# FINAL\\n#\\nTMP/final.txt : %s\\n",filename);
+		printf("\tmkdir -p \$(dir \$@)\\n");
+		printf("\t%s -v \$< \$@\\n",(level>1?"mv":"cp"),filename);
+		}
+	}
+__EOF__
+
+
 cat << EOF > TMP/jeter.list
 ${norms.join("\n")}
 EOF
 
-cat TMP/jeter.list | while read F
-do
-	gunzip -c "\${F}" > TMP/jeter0.bed
+cat TMP/jeter.list | gawk -f TMP/jeter.awk > Makefile 
 
-	if ! test -f TMP/jeter.bed
-	then
+make -j ${task.cpus} 
 
-		mv -v TMP/jeter0.bed TMP/jeter.bed	
+ls -lah TMP/final.txt
 
-	else
-		head -n 2 TMP/jeter.bed  1>&2
-		head -n 2 TMP/jeter0.bed  1>&2
-
-		LC_ALL=C join -t '\t' -1 1 -2 1 -e '0.0' TMP/jeter0.bed TMP/jeter.bed |\\
-			LC_ALL=C sort -S ${task.memory.mega}G -t '\t' -k1,1 -T TMP > TMP/jeter2.bed
-
-		rm -v TMP/jeter0.bed
-		mv -v TMP/jeter2.bed TMP/jeter.bed
-		
-	fi
-
-	head  -n 2 TMP/jeter.bed   1>&2
-
-done
-
-tr "|" "\t" < TMP/jeter.bed | sort -S ${task.memory.mega}M -T TMP  -t '\t' -k1,1 -k2,2n > TMP/jeter2.bed
+tr "|" "\t" <  TMP/final.txt  |\\
+	LC_ALL=C sort -S ${task.memory.giga}G -T TMP  -t '\t' -k1,1 -k2,2n > TMP/jeter2.bed
 mv TMP/jeter2.bed TMP/jeter.bed
 head  -n 2 TMP/jeter.bed   1>&2
 
 # check there is only one number of cols
-test \$(awk '{print NF}' TMP/jeter.bed | uniq | sort | uniq | wc -l) -eq 1
+test \$(awk -F '\t' '{print NF}' TMP/jeter.bed | uniq | sort | uniq | wc -l) -eq 1
 
 mv -v TMP/jeter.bed "TMP/${prefix}.bed"
 
@@ -405,8 +481,8 @@ bgzip "TMP/${prefix}.bed"
 
 tabix -f -p bed "TMP/${prefix}.bed.gz"
 
-mv TMP/*.gz ./
-mv TMP/*.gz.tbi ./
+mv -v TMP/${prefix}.bed.gz ./
+mv -v TMP/${prefix}.bed.gz.tbi ./
 
 
 cat << END_VERSIONS > versions.yml
