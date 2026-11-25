@@ -48,6 +48,7 @@ script:
         }
     def is_bed = (opt_query?true:false) && (opt_query.name.endsWith(".bed.gz") || opt_query.name.endsWith(".bed"))
     def prefix = task.ext.prefix?:"${meta.id}${opt_query?".${meta3.id}":""}.faidx"
+    def cmd = task.ext.cmd?:"cat"
 """
 mkdir -p TMP
 
@@ -60,11 +61,11 @@ fi
 
 samtools faidx \\
     ${args1} \\
-    --output TMP/jeter.fa \\
     ${opt_query && !is_bed?"--region-file \"${opt_query}\"":""} \\
     ${opt_query &&  is_bed?"--region-file TMP/jeter.intervals":""} \\
     ${fasta} \\
-    ${intervals?"\"${intervals}\"":""} 
+    ${intervals?"\"${intervals}\"":""} |\\
+    ${cmd} > TMP/jeter.fa
     
 mv -v TMP/jeter.fa "${prefix}.fa"
 
