@@ -25,6 +25,7 @@ SOFTWARE.
 include { verify       } from '../../../modules/utils/functions.nf'
 include { isBlank      } from '../../../modules/utils/functions.nf'
 include { parseBoolean } from '../../../modules/utils/functions.nf'
+include { jvarkitJar   } from '../../../modules/utils/functions.nf'
 
 process PER_CONTIG {
 tag "${meta.id}"
@@ -56,6 +57,7 @@ script:
     def no_call_to_hom_ref= (task.ext.no_call_to_hom_ref ==null || "${task.ext.no_call_to_hom_ref}".toBoolean())
     def prefix = task.ext.prefix?:"${meta.id}.indep"
     def jvm = task.ext.jvm?:"-Djava.io.tmpdir=TMP"
+    def jvarkit = "java ${jvm} -jar ${jvarkitJar()}"
     def maf = task.ext.maf?:0.1
     def f_missing = task.ext.f_missing?:0.01
     def min_DP  = task.ext.min_DP?:20
@@ -108,7 +110,7 @@ dump_vcf TMP/jeter1.bcf
 # filter out low/high dp
 #
 bcftools view TMP/jeter1.bcf  |\\
-    jvarkit ${jvm} vcffilterjdk -e 'if(variant.getGenotypes().stream().filter(G->G.hasAltAllele() && G.hasDP()).allMatch(G->G.getDP()< ${min_DP} || G.getDP()> ${max_DP}) ) return false; return true;'  |\\
+    ${jvarkit} vcffilterjdk -e 'if(variant.getGenotypes().stream().noneMatch(G->G.hasDP())) return true; if(variant.getGenotypes().stream().filter(G->G.hasAltAllele() && G.hasDP()).allMatch(G->G.getDP()< ${min_DP} || G.getDP()> ${max_DP}) ) return false; return true;'  |\\
     bcftools view -O b -o TMP/jeter2.bcf
 
 mv TMP/jeter2.bcf TMP/jeter1.bcf
@@ -186,7 +188,7 @@ then
         bcftools query  \\
             -f '%CHROM\t%POS0\t%END\\n' \\
             TMP/jeter1.bcf |\\
-			jvarkit ${jvm} bedrenamechr -f "${gnomad}" --column 1 --convert SKIP |\\
+			${jvarkit} bedrenamechr -f "${gnomad}" --column 1 --convert SKIP |\\
 			sort -T TMP -t '\t' -k1,1 -k2,2n |\\
 			bedtools merge -i - -d 1000 > TMP/gnomad.bed
 	
@@ -200,7 +202,7 @@ then
             --regions-file TMP/gnomad.bed \\
             -f '%CHROM\t%POS0\t%END\\n' \\
             "${gnomad}" |\\
-			jvarkit ${jvm} bedrenamechr -f "${fasta}" --column 1 --convert SKIP |\\
+			${jvarkit} bedrenamechr -f "${fasta}" --column 1 --convert SKIP |\\
 			sort -T	TMP -t '\t' -k1,1	-k2,2n > TMP/x.gnomad.bed
 		
 		if [ ! -s x.gnomad.bed ] ; then

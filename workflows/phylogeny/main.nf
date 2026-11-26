@@ -31,7 +31,7 @@ include { GATK_GENOTYPE_VCF                        } from '../../modules/gatk/ge
 include { makeKey                                  } from '../../modules/utils/functions.nf'
 include { runOnComplete                            } from '../../modules/utils/functions.nf'
 include { SPLIT_N_VARIANTS                         } from '../../modules/jvarkit/splitnvariants'
-include { flatMapByIndex                           } from '../../modules/utils/functions.nf'
+include { jvarkitJar                               } from '../../modules/utils/functions.nf'
 include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref2'
 include { BCFTOOLS_STATS                           } from '../../modules/bcftools/stats'
 include { MULTIQC                                  } from '../../modules/multiqc'
@@ -43,12 +43,11 @@ include { JVARKIT_BED_RENAME_CONTIGS               } from '../../modules/jvarkit
 include { JVARKIT_VCFGNOMAD                        } from '../../modules/jvarkit/vcfgnomad'
 include { BCFTOOLS_INDEX                           } from '../../modules/bcftools/index'
 include { BCFTOOLS_CONSENSUS                       } from '../../modules/bcftools/consensus'
-include { JVARKIT_FILTER_LOWQUAL                   } from '../../modules/jvarkit/lowqual'
 include { CAT as CONCAT_FASTA                      } from '../../modules/utils/cat'
 include { IQTREE                                   } from '../../modules/iqtree/iqtree'
 include { COMPILE_VERSIONS                         } from '../../modules/versions/main.nf'
 include { SAMTOOLS_FAIDX_QUERY as GET_WILD_FASTA   } from '../../modules/samtools/faidx.query'
-
+include { BCFTOOLS_QUERY_SAMPLES                   } from '../../modules/bcftools/query.samples'
 workflow {
 		versions =channel.empty()
 		multiqc = channel.empty()
@@ -155,31 +154,40 @@ workflow {
 			)
 		versions = versions.mix(HAPLOTYPECALLER_DIRECT.out.versions)
 
-		gnomad_vcf = [[id:"gnomad"],file("${params.gnomad}"),file("${params.gnomad}.tbi")]
+		BCFTOOLS_MERGE(
+			HAPLOTYPECALLER_DIRECT.out.vcf
+				.flatMap{meta,vcf,tbi,_bed->[vcf,tbi]}
+				.collect()
+					.map{a->[[id:metadata.id],a.sort()]}
+        	)
+        versions= versions.mix(BCFTOOLS_MERGE.out.versions)
+
 		
 
-		JVARKIT_FILTER_LOWQUAL(
-			HAPLOTYPECALLER_DIRECT.out.vcf.map{meta,vcf,_tbi,_bed->[meta,vcf]}
+
+		CLEANUP_VCF(
+			BCFTOOLS_MERGE.out.vcf.map{meta,vcf,_tbi->[meta,vcf]}
 			)
-		versions = versions.mix(JVARKIT_FILTER_LOWQUAL.out.versions)
+		versions = versions.mix(CLEANUP_VCF.out.versions)
+		
 
 		/* remove frequent variants */
+		gnomad_vcf = [[id:"gnomad"],file("${params.gnomad}"),file("${params.gnomad}.tbi")]
 		JVARKIT_VCFGNOMAD(
             gnomad_vcf,
-           	JVARKIT_FILTER_LOWQUAL.out.vcf
+           	CLEANUP_VCF.out.vcf
             )
 		versions = versions.mix(JVARKIT_VCFGNOMAD.out.versions)
 
-
 		BCFTOOLS_INDEX(JVARKIT_VCFGNOMAD.out.vcf)
+		versions = versions.mix(BCFTOOLS_INDEX.out.versions)
 
-	 	BCFTOOLS_MERGE(
-			BCFTOOLS_INDEX.out.vcf
-				.flatMap{meta,vcf,tbi->[vcf,tbi]}
-				.collect()
-					.map{a->[[id:metadata.id],a.sort()]}
-        )
-        versions= versions.mix(BCFTOOLS_MERGE.out.versions)
+
+		BCFTOOLS_QUERY_SAMPLES(BCFTOOLS_INDEX.out.vcf.map{meta,vcf,_tbi->[meta,vcf]})
+		versions = versions.mix(BCFTOOLS_QUERY_SAMPLES.out.versions)
+
+
+		samples_ch = BCFTOOLS_QUERY_SAMPLES.out.samples.map{_meta,f->f}.splitText().map{S->S.trim()}.map{S->[id:S]}
 
 		BCFTOOLS_STATS(
 			PREPARE_ONE_REFERENCE.out.fasta,
@@ -187,11 +195,10 @@ workflow {
 			[[id:"nobed"],[]],
 			[[id:"gtf"],[]],
 			[[id:"samples"],[]],
-			BCFTOOLS_MERGE.out.vcf.map{meta,vcffile,tbi->[meta,[vcffile,tbi]]}
+			BCFTOOLS_INDEX.out.vcf.map{meta,vcffile,tbi->[meta,[vcffile,tbi]]}
 			)
 		versions = versions.mix(BCFTOOLS_STATS.out.versions)
 		multiqc = multiqc.mix(BCFTOOLS_STATS.out.stats)
-
 
 		/*
 		VCFSETDICT1(
@@ -203,31 +210,30 @@ workflow {
 		bed_records_ch = JVARKIT_BED_RENAME_CONTIGS.out.bed.splitCsv(sep:'\t',header:false)
 			.map{meta,bed_record->[meta,"${bed_record[0]}:${1+(bed_record[1] as int)}-${bed_record[2]}"]}
 			.map{meta,rgn->[meta.plus([interval:rgn, interval_id: rgn.replaceAll("[:-]","_")]),rgn]}
-			
-		dispatch3_ch = BCFTOOLS_INDEX.out.vcf
+		
+		
+
+		vcf_ch = BCFTOOLS_INDEX.out.vcf
 			.combine(bed_records_ch)
-			.filter{meta1,_vcf,_tbi,meta2,_interval->meta1.bed_id == meta2.id}
-			.map{meta1,vcf,tbi,meta2,interval_str->[
-				meta1.plus([interval:"${interval_str}",interval_id:meta2.interval_id]),
+			.view()
+			.combine(samples_ch)
+			.map{meta1,vcf,tbi,meta2,interval_str,meta3->[
+				meta1.plus([interval:"${interval_str}",interval_id:meta2.interval_id,bed_id:meta2.id,id:meta3.id]),
 				vcf,
 				tbi
 				]}
-			.combine(all_references)
-			.filter{meta1,_vcf,_tbi,meta2,_fasta,_fai,_dict->meta1.fasta_id==meta2.fasta_id}
-			.multiMap{meta1,vcf,tbi,meta2,fasta,fai,_dict->
-				fasta: [meta2,fasta]
-				fai: [meta2,fai]
-				vcf: [meta1,vcf,tbi]
-				}
+
 		
 		BCFTOOLS_CONSENSUS(
-			dispatch3_ch.fasta,
-			dispatch3_ch.fai,
+			PREPARE_ONE_REFERENCE.out.fasta,
+			PREPARE_ONE_REFERENCE.out.fai,
 			[[id:"nosamples"],[]],
-			dispatch3_ch.vcf
+			vcf_ch
 			)
 		versions = versions.mix(JVARKIT_VCFGNOMAD.out.versions)
 		
+
+
 		/* add wild sequence */
 		dispatch4_ch = bed_records_ch.combine(all_references)
 			.filter{meta1,_interval,meta2,_fasta,_fai,_dict->meta1.fasta_id==meta2.fasta_id}
@@ -242,6 +248,7 @@ workflow {
 			[[id:"noquery"],[]]
 			)
 		versions = versions.mix(GET_WILD_FASTA.out.versions)
+
 
 		/** concat all consensus and wild fasta */
 		CONCAT_FASTA(
@@ -272,6 +279,81 @@ workflow {
 
 
 	runOnComplete(workflow)
+
 	}
 
 
+process CLEANUP_VCF {
+label "process_single"
+conda "${moduleDir}/../../conda/bioinfo.01.yml"
+afterScript "rm -rf TMP"
+tag "${meta.id}"
+input:
+		tuple val(meta ),path(vcf)
+output:
+		tuple val(meta ),path("*.vcf.gz"),emit:vcf
+		path("versions.yml"),emit:versions
+script:
+	def minRatioSingleton = task.ext.ad_ratio?:0.3
+	def minGQ = task.ext.minGQ?:90
+	def minDP = task.ext.minDP?:10
+	def maxDP = task.ext.maxDP?:300
+	def prefix  = task.ext.prefix?:"${meta.id}.lowqual"
+"""
+mkdir -p TMP
+cat << EOF > TMP/jeter.code
+final  VariantContextBuilder vcb = new VariantContextBuilder(variant);
+
+if(  variant.getGenotypes().stream().anyMatch(G->G.isHet() && G.hasAD()) &&
+     variant.getGenotypes().stream()
+    .filter(G->G.isHet() && G.hasAD())
+    .map(G->G.getAD())
+    .filter(A->A.length>=2)
+    .allMatch(A0->{
+        // if more than 2 item in AD heterozgous, sort and keep the two highest
+        final int[] A= Arrays.copyOf(A0, A0.length);
+        Arrays.sort(A);
+        final int a0 = A[A.length-2];
+        final int a1 = A[A.length-1];
+        final double n = a0 + a1;
+        if(n<=0) return true;
+        double r= a1/n;
+        if(r < ${minRatioSingleton} || r> (1.0 - ${minRatioSingleton})) return true;
+        return false;
+        })) {
+        return false;
+        }
+
+if(variant.getGenotypes().stream()
+    .filter(G->G.hasAltAllele() && G.hasDP())
+    .mapToInt(G->G.getDP())
+    .allMatch(DP->DP < ${minDP})) {
+       	return false;
+        }
+
+if(variant.getGenotypes().stream()
+    .filter(G->G.hasAltAllele() && G.hasDP())
+    .mapToInt(G->G.getDP())
+    .allMatch(DP->DP > ${maxDP})) {
+		return false;
+        }
+
+if(variant.getGenotypes().stream()
+    .filter(G->G.hasAltAllele() && G.hasGQ())
+    .mapToInt(G->G.getGQ())
+    .allMatch(GQ->GQ < ${minGQ})) {
+        return false;
+        }
+return true;
+EOF
+
+bcftools +fill-tags ${vcf} -- -t AC,AN,AF |\\
+bcftools view -m 2 -M 2 --types snps -i 'AC>0 && (AN<100 || AF< ${params.gnomad_af})' |\\
+java -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP -jar ${jvarkitJar()} vcffilterjdk \\
+	-f TMP/jeter.code |\\
+bcftools view  -O z -o TMP/${prefix}.vcf.gz
+
+mv TMP/${prefix}.vcf.gz ./
+touch versions.yml
+"""
+}

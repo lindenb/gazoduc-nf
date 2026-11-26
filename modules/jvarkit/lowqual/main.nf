@@ -44,6 +44,9 @@ process JVARKIT_FILTER_LOWQUAL {
         def minDP = task.ext.minDP?:10
         def maxDP = task.ext.maxDP?:300
 	def f_missing = task.ext.f_missing?:0.1
+	def FS = task.ext.FS?:60
+	def QD = task.ext.QD?:2.0
+	def SOR= task.ext.SOR?:3.0
 	"""
 	hostname 1>&2
 	set -o pipefail
@@ -95,22 +98,23 @@ if(variant.getGenotypes().stream()
         }
 
 if(!variant.getContig().matches("(chr)?Y") && 
+	${f_missing} >=0 && 
 	variant.getNSamples()>=25 && 
 	( variant.getGenotypes().stream().filter(G->G.isNoCall()).count() / (double) variant.getNSamples()) > ${f_missing}) {
         vcb.filter("HIGH_F_MISSING");
 	}
 
-if(variant.hasAttribute("FS") && variant.getAttributeAsDouble("FS",0) > 60 ) {
+if(${FS}>0 && variant.hasAttribute("FS") && variant.getAttributeAsDouble("FS",0) > ${FS} ) {
     vcb.filter("HIGH_FS");
     }
 
 
-if(variant.hasAttribute("QD") && variant.getAttributeAsDouble("QD",10) < 2.0 ) {
+if(${QD}>0 && variant.hasAttribute("QD") && variant.getAttributeAsDouble("QD",10) < ${QD} ) {
     vcb.filter("LOW_QD");
     }
 
 
-if(variant.hasAttribute("SOR") && variant.getAttributeAsDouble("SOR",0) > 3.0 ) {
+if(${SOR}>0 && variant.hasAttribute("SOR") && variant.getAttributeAsDouble("SOR",0) > ${SOR} ) {
     vcb.filter("HIGH_SOR");
     }
 
