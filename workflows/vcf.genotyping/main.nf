@@ -36,7 +36,7 @@ include { makeKey                                  } from '../../modules/utils/f
 include { runOnComplete                            } from '../../modules/utils/functions.nf'
 include { SPLIT_N_VARIANTS                         } from '../../modules/jvarkit/splitnvariants'
 include { flatMapByIndex                           } from '../../modules/utils/functions.nf'
-include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref'
+include { PREPARE_ONE_REFERENCE                    } from '../../subworkflows/samtools/prepare.one.ref2'
 include { BCFTOOLS_STATS                           } from '../../modules/bcftools/stats'
 include { MULTIQC                                  } from '../../modules/multiqc'
 include { VCF_INPUT                                } from '../../subworkflows/nf/vcf_input'
@@ -48,7 +48,8 @@ include { BCFTOOLS_QUERY                           } from '../../modules/bcftool
 include { BEDTOOLS_SLOP                            } from '../../modules/bedtools/slop'
 include { BEDTOOLS_MERGE                           } from '../../modules/bedtools/merge'
 include { BIM_TO_VCF                               } from '../../modules/plink/bim2vcf'
-
+include { BCFTOOLS_ANNOTATE as CLEANUP_GATK        } from '../../modules/bcftools/annotate'
+include { BCFTOOLS_INDEX as INDEX_GATK             } from '../../modules/bcftools/index'
 
 def makeArray(meta, array0, n) {
     return array0.collate(n).collect { chunk -> [meta, chunk] }
@@ -102,7 +103,7 @@ workflow {
 		def metadata = [id:"genotyping"]
 
 		PREPARE_ONE_REFERENCE(
-			metadata.plus(skip_scatter:true),
+			metadata.plus([with_scatter:false, with_bed:false]),
 			channel.fromPath(params.fasta).map{t->[[id:t.baseName],t]}
 			)
 		versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
@@ -236,7 +237,7 @@ workflow {
 			.flatMap{meta,array->makeArray(meta, array, (params.n_bams as int))}
 			.map{meta,array->[meta.plus([id:makeKey(array)]),array.flatten().sort()]}
 			
-		if(params.method.equals("gatk")) {
+		if(params.method == "gatk") {
 			bamvcf_ch = grouped_ch
 				.combine(VCFSETDICT1.out.vcf)
 				.filter{meta1,_bam_array,meta2,_vcf,_tbi->meta1.fasta_id==meta2.fasta_id}
@@ -259,7 +260,14 @@ workflow {
 				bamvcf_ch.bam
 				)
 			versions = versions.mix(GATK_GENOTYPE_VCF.out.versions)
-			vcf = GATK_GENOTYPE_VCF.out.vcf
+
+			CLEANUP_GATK(GATK_GENOTYPE_VCF.out.vcf.map{meta,vcf,_tbi->[meta,vcf]})
+			versions = versions.mix(CLEANUP_GATK.out.versions)
+			
+			INDEX_GATK(CLEANUP_GATK.out.vcf)
+			versions = versions.mix(INDEX_GATK.out.versions)
+
+			vcf = INDEX_GATK.out.vcf
 			}
 		else if(params.method.equals("graphtyper")) {
 

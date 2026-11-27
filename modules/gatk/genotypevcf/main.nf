@@ -45,6 +45,7 @@ script:
 	def prefix = task.ext.meta?:"${meta.id}.${metaV.id}"
     def args1 = task.ext.args1?:""
     def jvm = task.ext.jvm?:"-XX:-UsePerfData -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP -DGATK_STACKTRACE_ON_USER_EXCEPTION=true "
+    def output_mode = task.ext.output_mode?:"EMIT_ALL_ACTIVE_SITES"
 """
 mkdir -p TMP
 find BAMS/ -name "*.bam" -o -name "*.cram" > TMP/jeter.list
@@ -58,7 +59,7 @@ gatk --java-options "${jvm}" HaplotypeCaller \\
     ${dbsnp?"--dbsnp \"${dbsnp}\"":""} \\
 	-R "${fasta}" \
 	--alleles ${vcf}\\
-	--output-mode EMIT_ALL_CONFIDENT_SITES \\
+	--output-mode ${output_mode} \\
 	-O "TMP/jeter3.vcf.gz"
 
 # remove 'Infinity' from QUAL
