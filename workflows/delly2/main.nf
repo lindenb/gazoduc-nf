@@ -35,8 +35,12 @@ include { DELLY                                    } from '../../subworkflows/de
 include { runOnComplete                            } from '../../modules/utils/functions.nf'
 include { READ_SAMPLESHEET                         } from '../../subworkflows/nf/read_samplesheet'
 include { JVARKIT_SVLEN                            } from '../../modules/jvarkit/svlen'
+include { CALL_DELLY as CALL_DELLY_CNV             } from '../../modules/delly2/call'
+include { CALL_DELLY as GENOTYPE_DELLY_CNV         } from '../../modules/delly2/call'
+include { MERGE_GENOTYPES as MERGE_GENOTYPES_CNV   } from '../../modules/delly2/mergegt'
+include { MERGE_DELLY as MERGE_DELLY_CNV           } from '../../modules/delly2/merge'
+include { FILTER_DELLY as FILTER_DELLY_CNV         } from '../../modules/delly2/filter'
 include { DELLY_GENOTYPE as DELLY_GENOTYPE_VCF     } from '../../subworkflows/delly2/genotype'
-
 
 workflow {
 	  	if(params.fasta==null) {
@@ -90,49 +94,147 @@ workflow {
     	
 		exclude_bed = PREPARE_ONE_REFERENCE.out.complement_bed
 
-		DOWNLOAD_EXCLUDE(
-			PREPARE_ONE_REFERENCE.out.fasta,
-			PREPARE_ONE_REFERENCE.out.fai,
-			PREPARE_ONE_REFERENCE.out.dict,
-			exclude_bed
-			)
-		versions = versions.mix(DOWNLOAD_EXCLUDE.out.versions)
+		if(	parseBoolean(params.cnv_mode)) {
 
+			/* check only one reference for CNVs */
+			bams_ch.map{_meta,_bam,_bai,fasta,_fai,_dict->fasta}
+				.mix(PREPARE_ONE_REFERENCE.out.fasta.map{_meta,fasta->fasta})
+				.map{f->[f.toRealPath(),f]}
+				.groupTuple()
+				.count()
+				.filter{n->n!=1}
+				.subscribe{n->exit(-1,"CNV call designed for one reference but got ${n}")}
 
-		if(isBlank(params.genotype_vcf)) {
-			DELLY(
-				metadata,
+			DOWNLOAD_CNV_EXCLUDE(
 				PREPARE_ONE_REFERENCE.out.fasta,
 				PREPARE_ONE_REFERENCE.out.fai,
-				PREPARE_ONE_REFERENCE.out.dict,
-				DOWNLOAD_EXCLUDE.out.bed,
-				bams_ch
+				PREPARE_ONE_REFERENCE.out.dict			
 				)
-			versions = versions.mix(DELLY.out.versions)
-			vcf4annotsv_ch = DELLY.out.vcf.map{meta,vcf,_idx->[meta,vcf]}
+			versions = versions.mix(DOWNLOAD_CNV_EXCLUDE.out.versions)
+			exclude_ch = DOWNLOAD_CNV_EXCLUDE.out.tsv
 			}
 		else
 			{
-			genotype_vcf = channel.of([
-					[id:"genotype"],
-					file("${params.genotype_vcf}"),
-					file("${params.genotype_vcf}${params.genotype_vcf.endsWith("bcf")?".csi":".tbi"}")
-					])
-
-			DELLY_GENOTYPE_VCF(
-				metadata.plus([
-					with_merge:true
-					]),
+			DOWNLOAD_EXCLUDE(
 				PREPARE_ONE_REFERENCE.out.fasta,
 				PREPARE_ONE_REFERENCE.out.fai,
 				PREPARE_ONE_REFERENCE.out.dict,
-				genotype_vcf,
-				DOWNLOAD_EXCLUDE.out.bed,
-				bams_ch
+				exclude_bed,
 				)
-			vcf4annotsv_ch = DELLY_GENOTYPE_VCF.out.vcf.map{meta,vcf,_idx->[meta,vcf]}
+			versions = versions.mix(DOWNLOAD_EXCLUDE.out.versions)
+			exclude_ch = DOWNLOAD_EXCLUDE.out.bed
 			}
 
+		/*********************************************************
+		 *
+		 * CNV MODE
+		 *
+		 */
+		if(	parseBoolean(params.cnv_mode)) {
+			dispatch = bams_ch
+				.multiMap{meta,bam,bai,fasta,fai,_dict->
+					fasta: [[id:meta.fasta_id],fasta]
+					fai : [[id:meta.fasta_id],fai]
+					bam: [meta,bam,bai]
+					}
+			
+			if(isBlank(params.genotype_vcf)) {
+				CALL_DELLY_CNV(
+					dispatch.fasta,
+					dispatch.fai,
+					exclude_ch,
+					[[id:"nogenotypevcf"],[],[]],
+					dispatch.bam
+					)
+				versions = versions.mix(CALL_DELLY_CNV.out.versions)
+
+
+				MERGE_DELLY_CNV(
+					PREPARE_ONE_REFERENCE.out.fasta,
+					PREPARE_ONE_REFERENCE.out.fai,
+					CALL_DELLY_CNV.out.vcf
+						.flatMap{_meta,vcf,tbi->[vcf,tbi]}
+						.collect()
+						.map{t->[[id:"dellycnv"],t.sort()]}
+					)
+				versions = versions.mix(MERGE_DELLY_CNV.out.versions)
+				genotype_vcf = MERGE_DELLY_CNV.out.vcf
+				}
+			else
+				{
+				genotype_vcf = channel.of([
+						[id:"delly.cnv"],
+						file("${params.genotype_vcf}"),
+						file("${params.genotype_vcf}${params.genotype_vcf.endsWith("bcf")?".csi":".tbi"}")
+						])
+				}
+
+			GENOTYPE_DELLY_CNV(
+				PREPARE_ONE_REFERENCE.out.fasta,
+				PREPARE_ONE_REFERENCE.out.fai,
+				exclude_ch,
+				genotype_vcf,
+				dispatch.bam
+				)
+			versions = versions.mix(GENOTYPE_DELLY_CNV.out.versions)
+
+			MERGE_GENOTYPES_CNV(
+				GENOTYPE_DELLY_CNV.out.vcf
+					.flatMap{_meta,vcf,tbi->[vcf,tbi]}
+					.collect()
+					.map{t->[[id:"delly.cnv"],t.sort()]}
+				)
+			versions = versions.mix(MERGE_GENOTYPES_CNV.out.versions)
+
+			FILTER_DELLY_CNV(
+					PREPARE_ONE_REFERENCE.out.fasta,
+					PREPARE_ONE_REFERENCE.out.fai,
+					MERGE_GENOTYPES_CNV.out.vcf
+					)
+			versions = versions.mix(FILTER_DELLY_CNV.out.versions)
+
+			vcf4annotsv_ch = FILTER_DELLY_CNV.out.vcf.map{meta,vcf,_idx->[meta,vcf]}
+			}
+		/*********************************************************
+		 *
+		 * NON-CNV MODE
+		 *
+		 */
+		else
+		  	{
+			if(isBlank(params.genotype_vcf)) {
+				DELLY(
+					metadata,
+					PREPARE_ONE_REFERENCE.out.fasta,
+					PREPARE_ONE_REFERENCE.out.fai,
+					PREPARE_ONE_REFERENCE.out.dict,
+					exclude_ch,
+					bams_ch
+					)
+				versions = versions.mix(DELLY.out.versions)
+				vcf4annotsv_ch = DELLY.out.vcf.map{meta,vcf,_idx->[meta,vcf]}
+				}
+			else {
+				genotype_vcf = channel.of([
+						[id:"genotype"],
+						file("${params.genotype_vcf}"),
+						file("${params.genotype_vcf}${params.genotype_vcf.endsWith("bcf")?".csi":".tbi"}")
+						])
+
+				DELLY_GENOTYPE_VCF(
+					metadata.plus([
+						with_merge:true
+						]),
+					PREPARE_ONE_REFERENCE.out.fasta,
+					PREPARE_ONE_REFERENCE.out.fai,
+					PREPARE_ONE_REFERENCE.out.dict,
+					genotype_vcf,
+					exclude_ch,
+					bams_ch
+					)
+				vcf4annotsv_ch = DELLY_GENOTYPE_VCF.out.vcf.map{meta,vcf,_idx->[meta,vcf]}
+				}
+			}
 
 		JVARKIT_SVLEN(vcf4annotsv_ch)
 		versions = versions.mix(JVARKIT_SVLEN.out.versions)
@@ -237,6 +339,7 @@ __EOF__
 
 
 process DOWNLOAD_EXCLUDE {
+tag "${meta.id}"
 label "process_single"
 afterScript "rm -f jeter.bed jeter2.bed jeter.interval_list"
 conda "${moduleDir}/../../conda/bioinfo.01.yml"
@@ -281,6 +384,59 @@ fi
 
 sort -T TMP -t '\t' -k1,1 -k2,2n TMP/exclude.bed |\
 	bedtools merge > "${prefix}.bed"
+
+touch versions.yml
+"""
+stub:
+	def prefix = task.ext.prefix?:"exclude"
+"""
+touch versions.yml ${prefix}.bed
+"""
+}
+
+process DOWNLOAD_CNV_EXCLUDE {
+tag "${meta.id}"
+label "process_single"
+afterScript "rm -f jeter.bed jeter2.bed jeter.interval_list"
+conda "${moduleDir}/../../conda/bioinfo.01.yml"
+input:
+	tuple val(meta ),path(fasta)
+	tuple val(meta2),path(fai)
+	tuple val(meta3),path(dict)
+output:
+	tuple val(meta ),path("*.map.excl.tsv.gz"),optional:true,emit:tsv
+	path("versions.yml"),emit:versions
+script:
+	def url_hg19="https://gear-genomics.embl.de/data/delly/human.GRCh37.map.excl.tsv.gz"
+	def url_hg38="https://gear-genomics.embl.de/data/delly/human.GRCh38.map.excl.tsv.gz"
+	def url0 =(
+		meta.ucsc_name.equals("hg19")
+		?url_hg19
+		:meta.ucsc_name.equals("hg38")
+			?url_hg38
+			:""
+		)
+	def regex= task.ext.regex?:"^(chr)?[0-9XY]+\$"
+	def url= task.ext.url?:url0
+	def prefix = task.ext.prefix?:"exclude"
+"""
+hostname 1>&2
+mkdir -p TMP
+
+
+if ${!url.isEmpty()}
+then
+
+	curl -L "${url}" |\\
+		jvarkit bedrenamechr -R "${fasta}" --column 1 --convert SKIP >> TMP/exclude.bed 
+
+fi
+
+awk -F '\t' '!(\$1 ~ /${regex}/) {printf("%s\\n",\$1);}' "${fai}" >> TMP/exclude.bed
+
+gzip TMP/exclude.bed
+
+mv TMP/exclude.bed.gz "${prefix}.map.excl.tsv.gz"
 
 touch versions.yml
 """

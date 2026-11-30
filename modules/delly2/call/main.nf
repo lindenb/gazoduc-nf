@@ -55,6 +55,50 @@ Genotyping options:
                                       genotyping
 */
 
+/*
+
+Usage: delly cnv [OPTIONS] -g <genome.fa> <aligned.bam>
+
+Generic options:
+  -? [ --help ]                         show help message
+  -g [ --genome ] arg                   genome file
+  -x [ --exclude ] arg                  file with regions to exclude
+  -q [ --quality ] arg (=10)            min. mapping quality
+  -o [ --outfile ] arg                  BCF output file
+  -c [ --covfile ] arg                  gzipped coverage file
+  -u [ --segmentation ] arg             segmentation BED output file
+
+CNV calling:
+  -z [ --cnv-size ] arg (=1000)         min. CNV size
+  -v [ --vcffile ] arg                  input CNV BCF file for re-genotyping
+  --minclip arg (=25)                   min. clipping length
+  --minrefsep arg (=30)                 min. reference separation
+  --min-bp-support arg (=3)             min. split-read support
+  --penalty arg (=3)                    segmentation penalty
+  --cnv-merge arg (=0.25)               min. log2 ratio to separate CNVs
+  --cnv-qual arg (=5)                   min. quality for PASS
+
+Ploidy/purity correction:
+  -m [ --mode ] arg (=germline)         CNV calling mode [germline|somatic]
+  -y [ --ploidy ] arg (=2)              sample ploidy (number or auto)
+  -p [ --purity ] arg (=1)              sample purity [0.1, 1]
+  -b [ --snv-sites ] arg                common SNV sites in VCF/BCF format 
+                                        (req. for -y auto)
+  --ctrl-ploidy arg (=2)                control ploidy
+  --haploid-chr arg                     haploid chromosomes, e.g. chrX,chrY
+
+Read-depth windows:
+  -w [ --window ] arg (=0)              window size in bp (0: automatic)
+  --fraction-unique arg (=0.800000012)  uniqueness filter [0,1]
+  --cnv-del-confirm arg (=1.5)          max. total-depth CN for DEL
+  --cnv-del-ratio arg (=0.75)           total-depth ratio
+  --basecov                             force base-level counting
+  --fragmentcov                         force fragment-level counting
+  --no-regional-gc                      disable broad GC correction
+
+
+*/
+
 process CALL_DELLY {
     tag "${meta.id}"
     label "process_single"
@@ -82,7 +126,7 @@ process CALL_DELLY {
 
 	delly ${subcmd} \\
 		${args1} \\
-		--threads ${task.cpus} \\
+		${subcmd=="cnv"?"":"--threads ${task.cpus}"} \\
 		${optional_exclude_bed?"--exclude \"${optional_exclude_bed}\"":""} \\
 		${optional_genotype_vcf?"--vcffile \"${optional_genotype_vcf}\"":""} \\
 		--outfile "TMP/${prefix}.bcf" \\

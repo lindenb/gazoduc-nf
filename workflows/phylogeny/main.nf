@@ -156,7 +156,7 @@ workflow {
 
 		BCFTOOLS_MERGE(
 			HAPLOTYPECALLER_DIRECT.out.vcf
-				.flatMap{meta,vcf,tbi,_bed->[vcf,tbi]}
+				.flatMap{_meta,vcf,tbi,_bed->[vcf,tbi]}
 				.collect()
 					.map{a->[[id:metadata.id],a.sort()]}
         	)

@@ -36,6 +36,7 @@ process MERGE_DELLY {
          path("versions.yml"),emit:versions
     script:
         def prefix = task.prefix?:meta.id
+	def args1 = task.ext.args1?:""
 	def with_bnd = (task.ext.with_bnd?:true).toBoolean()
     """
     hostname 1>&2
@@ -49,7 +50,7 @@ process MERGE_DELLY {
     find VCFS -name "*.bcf" -o -name "*.vcf.gz" > TMP/jeter.tsv
     test -s TMP/jeter.tsv    
 
-    delly merge -o TMP/merged.bcf TMP/jeter.tsv 1>&2
+    delly merge ${args1} -o TMP/merged.bcf TMP/jeter.tsv 1>&2
 
 	if ${!with_bnd} ; then
         bcftools view --threads ${task.cpus} -e 'INFO/SVTYPE="BND"' -O b -o ./${prefix}.bcf TMP/merged.bcf

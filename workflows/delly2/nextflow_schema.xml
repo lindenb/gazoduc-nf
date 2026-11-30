@@ -21,7 +21,9 @@
                 <description>do not perform SV discovery and genotype the variant in the VCF</description>
             </param>
             
-
+              <param name="cnv_mode" type="boolean">
+                <description>switch to CNV mode</description>
+            </param>
         </section>
     </params>
 </schema>
