@@ -39,6 +39,8 @@ include { MD5SUM                             } from '../../modules/utils/md5sum'
 include { FASTQC                             } from '../../modules/fastqc'
 include { MULTIQC                            } from '../../modules/multiqc'
 include { COMPILE_VERSIONS                   } from '../../modules/versions'
+include { DOWNSAMPLE_BAM_TO_COVERAGE         } from '../../modules/jvarkit/downsamplebam2cov'
+
 
 workflow {
 		if(params.samplesheet==null) {
@@ -93,6 +95,7 @@ workflow {
 				.filter{_meta,array->array.size()>1}
 				.subscribe{meta,array->exit(-1,"duplicate sample ${meta.id}: ${array}")}
 
+
 		/* distinct references */
 		dispatch_refs = bams_ch.map{meta,_bam,_bai,fasta,fai,dict->[[id:meta.fasta_id,fasta_id:meta.fasta_id],[fasta,fai,dict]]}
 			.groupTuple()
@@ -116,62 +119,95 @@ workflow {
 		AUTOSOMAL_BED(FASTA_SCATTER.out.bed)
 		versions = versions.mix(AUTOSOMAL_BED.out.versions)
 
-		/* convert fasta to bed of non -NNNN intervals */
-		dispatch1 = bams_ch
-			.combine(AUTOSOMAL_BED.out.bed)
-			.filter{meta1,_bam,_bai,_fasta,_fai,_dict,meta2,_bed->meta1.fasta_id==meta2.fasta_id}
-			.multiMap{meta1,bam,bai,fasta_f,fai_f,_dict_f,meta2,bed->
-				fasta: [meta2,fasta_f]
-				fai  : [meta2,fai_f]
-				bed  : [meta2,bed]
-				bam  : [meta1,bam,bai]
-				}
 
-		/* invoke mosdepth for each bed */
-		MOSDEPTH1(
-			dispatch1.fasta,
-			dispatch1.fai,
-			dispatch1.bed,
-			dispatch1.bam
-			)
-		versions = versions.mix(MOSDEPTH1.out.versions)
-		
-		mosdepth_ch= MOSDEPTH1.out.summary_txt
-			.splitCsv(sep:'\t',header:true)
-			.filter{_meta,row->row.chrom=="total_region"}
-			.map{meta,row->[meta,row.mean]}
-
-		dispatch2 = mosdepth_ch
-			.join(bams_ch)
-			.combine(each_depths)
-			.combine(FASTA_SCATTER.out.bed)
-			.filter{meta,_mediandp,_bam,_bai,_fasta,_fai,_dict,_dp,meta2,_bed->meta.fasta_id==meta2.fasta_id}
-			.multiMap{meta1,mediandp,bam,bai,fasta,fai,_dict,dp,meta2,bed->
-				fasta : [[id:meta1.fasta_id],fasta]
-				fai   : [[id:meta1.fasta_id],fai]
-				bed   : [meta2,bed]
-				bam   : [meta1.plus(mosdepth:mediandp,expect_depth:dp),bam,bai]
+		if(params.method=="jvarkit") {
+			dispatch1 = bams_ch
+					.combine(each_depths)
+					.multiMap{meta,bam,bai,fasta_f,fai_f,dict_f,dp->
+					fasta: [meta,fasta_f]
+					fai: [meta,fai_f]
+					dict: [meta, dict_f]
+					bam : [meta.plus(mosdepth:dp,expect_depth:dp), bam,bai]
 				}
 
 
-		DOWNSAMPLE(
-			dispatch2.fasta,
-			dispatch2.fai,
-			dispatch2.bed,
-			dispatch2.bam
-			)
-		versions = versions.mix(DOWNSAMPLE.out.versions)
-		multiqc = multiqc.mix(DOWNSAMPLE.out.stats)
-		
-		MD5SUM(
-			DOWNSAMPLE.out.fastqs
-				.flatMap{meta,R1,R2->[[meta,R1],[meta,R2]]}
-				.mix(DOWNSAMPLE.out.bam.map{meta,bam,_bai->[meta,bam]})
+			DOWNSAMPLE_BAM_TO_COVERAGE(
+				dispatch1.fasta,
+				dispatch1.fai,
+				dispatch1.dict,
+				dispatch1.bam
+				)
+			versions = versions.mix(DOWNSAMPLE_BAM_TO_COVERAGE.out.versions)
+
+			fastqs_ch = DOWNSAMPLE_BAM_TO_COVERAGE.out.R1.join(DOWNSAMPLE_BAM_TO_COVERAGE.out.R2)
+			downbam_ch = DOWNSAMPLE_BAM_TO_COVERAGE.out.bam.mix(DOWNSAMPLE_BAM_TO_COVERAGE.out.cram)
+			mosdepth_ch = channel.empty()
+			}
+		else if(params.method=="mosdepth") {
+
+			/* convert fasta to bed of non -NNNN intervals */
+			dispatch1 = bams_ch
+				.combine(AUTOSOMAL_BED.out.bed)
+				.filter{meta1,_bam,_bai,_fasta,_fai,_dict,meta2,_bed->meta1.fasta_id==meta2.fasta_id}
+				.multiMap{meta1,bam,bai,fasta_f,fai_f,_dict_f,meta2,bed->
+					fasta: [meta2,fasta_f]
+					fai  : [meta2,fai_f]
+					bed  : [meta2,bed]
+					bam  : [meta1,bam,bai]
+					}
+
+			/* invoke mosdepth for each bed */
+			MOSDEPTH1(
+				dispatch1.fasta,
+				dispatch1.fai,
+				dispatch1.bed,
+				dispatch1.bam
+				)
+			versions = versions.mix(MOSDEPTH1.out.versions)
+			
+			mosdepth_ch= MOSDEPTH1.out.summary_txt
+				.splitCsv(sep:'\t',header:true)
+				.filter{_meta,row->row.chrom=="total_region"}
+				.map{meta,row->[meta,row.mean]}
+
+			dispatch2 = mosdepth_ch
+				.join(bams_ch)
+				.combine(each_depths)
+				.combine(FASTA_SCATTER.out.bed)
+				.filter{meta,_mediandp,_bam,_bai,_fasta,_fai,_dict,_dp,meta2,_bed->meta.fasta_id==meta2.fasta_id}
+				.multiMap{meta1,mediandp,bam,bai,fasta,fai,_dict,dp,meta2,bed->
+					fasta : [[id:meta1.fasta_id],fasta]
+					fai   : [[id:meta1.fasta_id],fai]
+					bed   : [meta2,bed]
+					bam   : [meta1.plus(mosdepth:mediandp,expect_depth:dp),bam,bai]
+					}
+
+
+			DOWNSAMPLE(
+				dispatch2.fasta,
+				dispatch2.fai,
+				dispatch2.bed,
+				dispatch2.bam
+				)
+			versions = versions.mix(DOWNSAMPLE.out.versions)
+			multiqc = multiqc.mix(DOWNSAMPLE.out.stats)
+			
+			fastqs_ch = DOWNSAMPLE.out.fastqs
+			downbam_ch = DOWNSAMPLE.out.bam
+			}
+		else  {
+			exit(-1,"unknown method '${params.method}'")
+			}
+
+
+
+		MD5SUM(fastqs_ch.flatMap{meta,R1,R2->[[meta,R1],[meta,R2]]}
+				.mix(downbam_ch.map{meta,bam,_bai->[meta,bam]})
 			)
 		versions = versions.mix(MD5SUM.out.versions)
 
 		if(parseBoolean(params.with_fastqc)) {
-			FASTQC(DOWNSAMPLE.out.fastqs.map{meta,R1,R2->[meta,[R1,R2]]})
+			FASTQC(fastqs_ch.map{meta,R1,R2->[meta,[R1,R2]]})
 			versions = versions.mix(FASTQC.out.versions)
 
 			multiqc  = multiqc.mix(
@@ -181,12 +217,12 @@ workflow {
 				)
 			}
 
-		samplesheet1_ch = DOWNSAMPLE.out.fastqs
+		samplesheet1_ch = fastqs_ch
 				.map{meta,R1,R2->[meta,"${meta.id},${params.outdir}/DP${meta.expect_depth}/${meta.id}/${params.prefix}${R1.name},${params.outdir}/DP${meta.expect_depth}/${meta.id}/${params.prefix}${R2.name}\n"]}
 				.collectFile{meta,line->["fastq.DP${meta.expect_depth}.csv",line]}
 				.map{f->[[id:f.name,header:"sample,R1,R2"],f]}
 
-		samplesheet2_ch = DOWNSAMPLE.out.bam
+		samplesheet2_ch = downbam_ch
 				.map{meta,bam,bai->[meta,"${meta.id},${params.outdir}/DP${meta.expect_depth}/${meta.id}/${params.prefix}${bam.name},${params.outdir}/DP${meta.expect_depth}/${meta.id}/${params.prefix}${bai.name}\n"]}
 				.collectFile{meta,line->["bam.DP${meta.expect_depth}.csv",line]}
 				.map{f->[[id:f.name,header:"sample,bam,bai"],f]}
@@ -197,7 +233,7 @@ workflow {
 			samplesheet1_ch.mix(samplesheet2_ch)
 			)
 		
-		dispatch3 = DOWNSAMPLE.out.bam
+		dispatch3 = downbam_ch
 			.combine(
 				AUTOSOMAL_BED.out.bed
 					.join(dispatch_refs.fasta)

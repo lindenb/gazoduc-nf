@@ -29,6 +29,12 @@
         <param name="contig_regex" type="string">
             <description>only use chromosomes/contigs matching that regex</description>
         <param>
+        <param name="method" type="string">
+            <description>Method to use jvarkit: use jvarkit downsample2cov (high on memory) mosdepth: use default</description>
+        </param>
+
+
+
 	</section>
 </params>
 </schema>
