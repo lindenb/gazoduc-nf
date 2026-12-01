@@ -28,7 +28,7 @@ process BCTOOLS_SETGT {
     conda "${moduleDir}/../../../conda/bcftools.yml"
     afterScript "rm -rf TMP"
     input:
-        tuple val(meta),val(vcf)
+        tuple val(meta),path(vcf)
     output:
         tuple val(meta),path("*.vcf.gz"),optional:true,emit:vcf
         tuple val(meta),path("*.bcf")   ,optional:true,emit:bcf

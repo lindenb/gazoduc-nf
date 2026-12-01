@@ -26,9 +26,8 @@ SOFTWARE.
 
 process VCF_TO_BED {
 label "process_single"
-
 tag "${meta.id?:""}"
-conda "${moduleDir}/../../../conda/bioinfo.01.yml"
+conda "${moduleDir}/../../../conda/bcftools.yml"
 input:
 	tuple val(meta),path(vcf)
 output:

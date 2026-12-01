@@ -47,9 +47,9 @@ script:
     if(optional_ploidy?true:false) {
         ploidy = "--ploidy ${optional_ploidy.name}";
         }
-    else if(meta1.ucsc_name && meta1.ucsc_name.equals("hg19")) {
+    else if(meta1.ucsc_name && meta1.ucsc_name == "hg19") {
             ploidy = "--ploidy GRCh37";
-    } else if(meta1.ucsc_name && meta1.ucsc_name.equals("hg38")) {
+    } else if(meta1.ucsc_name && meta1.ucsc_name == "hg38") {
         ploidy = "--ploidy GRCh38";
     } 
 """
