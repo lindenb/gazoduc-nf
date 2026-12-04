@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="roh" description="run of homozygocity pipeline">
+<params>
+    <section name="input/output">
+            <param name="fasta" type="path" required="true">
+                <description>reference genome </description>
+            </param>
+            <param name="prefix" type="string">
+                <description>output file prefix</description>
+            </param>
+            <param name="outdir" type="path">
+                <description>output directory</description>
+            </param>
+
+            <param name="vcf" type="path" required="true">
+                <description>CSV file with <code>vcf</code></description>
+            </param>
+            
+    </section>
+</params>
+</schema>
