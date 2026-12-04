@@ -337,7 +337,7 @@ script:
 	def mosdepth = java.lang.Math.max((meta.mosdepth as double),1E-6)
 	def frac = (meta.expect_depth as double)/mosdepth
 	def with_fastq = task.ext.with_fastq
-	def keep_bam = task.ext.keep_bam
+	def keep_bam = (task.ext.keep_bam as boolean)
 	def level = 9
 """
 hostname 1>&2

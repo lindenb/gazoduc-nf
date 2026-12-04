@@ -47,7 +47,7 @@ if(variant.hasGenotypes()) {
                 v = array[mid_x];
                 }
             }
-        vcb.attribute("MEDIAN_DP" ,avg.getAsDouble());
+        vcb.attribute("MEDIAN_DP" ,v);
         }
     
     avg = variant.getGenotypes().stream().filter(G->!G.isNoCall() && G.hasGQ()).mapToDouble(G->G.getGQ()).average();
@@ -74,7 +74,7 @@ if(variant.hasGenotypes()) {
                 v = array[mid_x];
                 }
             }
-        vcb.attribute("MEDIAN_GQ" ,avg.getAsDouble());
+        vcb.attribute("MEDIAN_GQ" ,v);
         }
 
     
@@ -107,6 +107,11 @@ if(variant.hasGenotypes()) {
     if(avg.isPresent()) {
         vcb.attribute("VAF_HOM_VAR" ,avg.getAsDouble());
         }
+
+    final int ac= (int)variant.getGenotypes().stream().flatMap(G->G.getAlleles().stream())
+		.filter(A->A.isNonReference() && !A.isSymbolic() && !A.isNoCall() && !A.equals(Allele.SPAN_DEL))
+		.count();
+    vcb.attribute("AF_MISSING",(ac/(2.0*variant.getNSamples())));
 
     }
 

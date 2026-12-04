@@ -39,6 +39,7 @@ input:
 	tuple val(meta ),path(vcf_list)
 output:
 	tuple val(meta),path("*.bcf"),path("*.bcf.csi"),optional:true,emit:bcf
+	tuple val(meta),path("*.samples.txt"),optional:true,emit:samples
 	path("versions.yml"),emit:versions
 script:
         def args1  = task.ext.args1?:""
@@ -62,8 +63,6 @@ else
 fi
 
 
-
-
 #
 # use the first sample of each VCF to be sure that samples will be ordered the same way 
 # for any downstream bcftools concat
@@ -84,7 +83,6 @@ TMP/jeter3.list :  TMP/jeter2.list
 __EOF__
 
 awk '{printf("\$(eval \$(call run,%s,%s))\\n",NR,\$0);}'  TMP/jeter1.list  >> Makefile
-
 
 
 echo -n 'TMP/jeter2.list : ' >> Makefile
@@ -110,9 +108,10 @@ define run
 
 TMP/merged.\$(1).bcf : \$(2)
 	bcftools merge --filter-logic x --force-single ${args1} --no-version --threads  \$(CPUS1) \$(REGIONS) --file-list \$\$< -O u -o \$\$(addsuffix .tmp.bcf,\$\$@) && \\
-	bcftools annotate --threads \$(CPUS1) -x "ID,INFO,QUAL" -O b -o \$\$@ \$\$(addsuffix .tmp.bcf,\$\$@) && \\
+	bcftools annotate --threads \$(CPUS1) -x "ID,INFO,QUAL" -O u -o \$\$(addsuffix .tmp2.bcf,\$\$@) \$\$(addsuffix .tmp.bcf,\$\$@) && \\
+	bcftools norm --fasta-ref \"${fasta}\" --multiallelics -both --old-rec-tag MULTIALLELIC -O b -o \$\$@ \$\$(addsuffix .tmp2.bcf,\$\$@) && \
 	bcftools index --threads  \$(CPUS1) -f  \$\$@ && \\
-	rm \$\$(addsuffix .tmp.bcf,\$\$@)
+	rm -v \$\$(addsuffix .tmp.bcf,\$\$@) \$\$(addsuffix .tmp2.bcf,\$\$@)
 
 endef
 
@@ -147,7 +146,7 @@ make -j \${CPUS2} CPUS1=\${CPUS1} TMP/merged.list 1>&2
 
 bcftools merge --filter-logic x --force-single --no-version ${args1} --threads ${cpus0} --file-list TMP/merged.list -O u -o TMP/merged.bcf
 
-
+bcftools query -l TMP/merged.bcf | sort -T TMP > TMP/samples.txt
 
 
 bcftools view --header-only TMP/merged.bcf > TMP/jeter1.hdr
@@ -171,6 +170,7 @@ cat << 'EOF' >> TMP/jeter2.hdr
 ##INFO=<ID=VAF_HOM_REF,Number=1,Type=Float,Description="Average Heterozygous Allele Fraction for diallelic HOM_REF">
 ##INFO=<ID=VAF_HOM_VAR,Number=1,Type=Float,Description="Average Heterozygous Allele Fraction for diallelic HOM_VAR">
 ##INFO=<ID=MULTI_ALT,Number=1,Type=Integer,Description="Variant was multialleleic. Number of multiallelic ALT">
+##INFO=<ID=AF_MISSING,Number=1,Type=Float,Description="AF but considering missing genotype as HOM_REF">
 EOF
 
 grep '^#CHROM' TMP/jeter1.hdr >> TMP/jeter2.hdr
@@ -190,8 +190,7 @@ bcftools index --threads ${cpus0}  -f  TMP/${prefix}.bcf
 
 mv TMP/${prefix}.bcf ./
 mv TMP/${prefix}.bcf.csi ./
-
-
+mv TMP/samples.txt ./${prefix}.samples.txt
 
 
 
