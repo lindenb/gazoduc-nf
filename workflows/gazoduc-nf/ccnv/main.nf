@@ -195,7 +195,7 @@ workflow {
         DOWNLOAD_CYTOBAND(PREPARE_ONE_REFERENCE.out.dict)
         versions = versions.mix(DOWNLOAD_CYTOBAND.out.versions)
 
-        dispatch3_ch = META_TO_BAMS_PREDICT.out.bams.take(5)
+        dispatch3_ch = META_TO_BAMS_PREDICT.out.bams
             .combine(ccnv_ch)
             .combine(DOWNLOAD_CYTOBAND.out.bed)
             .combine(PREPARE_ONE_REFERENCE.out.fasta.join(PREPARE_ONE_REFERENCE.out.fai))
@@ -302,7 +302,7 @@ touch versions.yml
 process MERGE_BIN_BEDS {
 label "process_single"
 tag "${meta.id}"
-afterScript "rm -rf TMP"
+afterScript "rm -rf TMP Makefile"
 conda "${moduleDir}/../../../conda/bioinfo.01.yml"
 input:
     tuple val(meta),path(norms)
@@ -319,29 +319,76 @@ cat << EOF > TMP/jeter.list
 ${norms.join("\n")}
 EOF
 
-cat TMP/jeter.list | while read F
-do
-    echo "\${F}" 1>&2
-    gunzip -c "\${F}" | LC_ALL=C sort -S '${task.memory.mega}M' -T TMP -t '\t' -k1,1 > TMP/jeter1.bed
 
-    if test -f TMP/jeter.bed
-    then
-       LC_ALL=C  join -t '\t' -1 1 -2 1 TMP/jeter1.bed TMP/jeter.bed |\\
-             LC_ALL=C sort -S '${task.memory.mega}M' -T TMP -t '\t' -k1,1  >  TMP/jeter2.bed
-        mv -v TMP/jeter2.bed TMP/jeter.bed 1>&2
+cat << '__EOF__' > TMP/jeter.awk
 
-    else
-    
-       mv -v TMP/jeter1.bed TMP/jeter.bed 1>&2
+function merge(fileA,fileB,level) {
+	ID_GENERATOR++;
+	filename=sprintf("TMP/tmp.%s.txt",ID_GENERATOR);
+	printf("%s : %s %s\\n",filename,fileA,fileB);
+	printf("\tmkdir -p \$(dir \$@) && LC_ALL=C join -t '\t' -1 1 -2 1 %s %s  | LC_ALL=C sort -S ${task.memory.giga}G -T TMP  -t '\t' -k1,1 > \$@ && rm -v %s %s\\n",fileA,fileB,fileA,fileB);
+	return filename;
+	}
 
-    fi
-    head -n2 TMP/jeter.bed 1>&2
-done
+BEGIN {
+	ID_GENERATOR=0;
+	printf("SHELL=/bin/bash\\n.PHONY=all\\nall: TMP/final.txt\\n\\n");
+	}
 
-tr "|" "\t" <  TMP/jeter.bed  |\\
+	{
+    f = sprintf("TMP/jeter.prim.%d.txt",NR);
+    printf("%s: %s\\n",f,\$0);
+    printf("\tgunzip -c \$< | LC_ALL=C sort -S ${task.memory.giga}G -T TMP  -t '\t' -k1,1 > \$@\\n");
+	remain[NR]=f;
+	}
+	
+END	{
+	level=1;
+	n_items = NR;
+	while(n_items>1) {
+		printf("#\\n# level=%d (N=%d)\\n#\\n",level,n_items);
+		i=1;
+		delete new_array ;
+		new_size=0;
+		while(i<= n_items) {
+			if(i+1 <= n_items) {
+				f = merge(remain[i],remain[i+1], level);
+				i+=2;
+				}
+			else
+				{
+				f= remain[i];
+				i++;
+				}
+			new_size++;
+			new_array[new_size] = f;
+			}
+		delete remain ;
+		for(i = 1; i <= new_size; i++) {
+			remain[i] = new_array[i];
+		  	}
+		n_items = new_size;
+		level++;
+		}
+	if(n_items>0) {
+		printf("#\\n# FINAL\\n#\\nTMP/final.txt : %s\\n",filename);
+		printf("\tmkdir -p \$(dir \$@)\\n");
+		printf("\tmv -v \$< \$@\\n");
+		}
+	}
+__EOF__
+
+cat TMP/jeter.list | gawk -f TMP/jeter.awk > Makefile 
+
+make -j ${task.cpus} 
+
+ls -lah TMP/final.txt
+
+tr "|" "\t" <  TMP/final.txt  |\\
 	LC_ALL=C sort -S ${task.memory.giga}G -T TMP  -t '\t' -k1,1 -k2,2n > TMP/jeter2.bed
 mv TMP/jeter2.bed TMP/jeter.bed
 head  -n 2 TMP/jeter.bed   1>&2
+
 
 # check there is only one number of cols
 test \$(awk -F '\t' '{print NF}' TMP/jeter.bed | uniq | sort | uniq | wc -l) -eq 1
