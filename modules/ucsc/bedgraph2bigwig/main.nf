@@ -75,7 +75,7 @@ then
 
 ${bed.name.endsWith(".gz")?"gunzip -c":"cat"} "${bed}" |\\
     ${cmd1} |\\
-    LC_ALL=C sort -S "${task.memory.kilo}" -T TMP -k1,1 -k2,2n > TMP/jeter.bed
+    LC_ALL=C sort -S "${task.memory.mega}M" -T TMP -k1,1 -k2,2n > TMP/jeter.bed
 
 else
 

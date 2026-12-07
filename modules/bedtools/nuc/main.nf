@@ -39,13 +39,14 @@ output:
 script:	
     def prefix = task.ext.prefix?:"${meta.id}"
     def args1 = task.ext.args1?:""
+    def cmd = task.ext.cmd?:"cat"
 """
 mkdir -p TMP
 
 bedtools nuc \\
     ${args1} \\
     -fi ${fasta} \\
-    -bed ${bed}  > TMP/jeter.tsv
+    -bed ${bed}  | ${cmd} > TMP/jeter.tsv
 
 mv TMP/jeter.tsv "${prefix}.tsv"
 

@@ -149,8 +149,7 @@ bcftools merge --filter-logic x --force-single --no-version ${args1} --threads $
 bcftools query -l TMP/merged.bcf | sort -T TMP > TMP/samples.txt
 
 
-bcftools view --header-only TMP/merged.bcf > TMP/jeter1.hdr
-grep -v '^#CHROM' TMP/jeter1.hdr > TMP/jeter2.hdr
+bcftools view --header-only TMP/merged.bcf > TMP/jeter1  | grep -v "^##contig=" > TMP/jeter2.hdr
 
 cat << 'EOF' >> TMP/jeter2.hdr
 ##INFO=<ID=N_HET,Number=1,Type=Integer,Description="Number of Heterozygous genotypes">
@@ -175,9 +174,10 @@ EOF
 
 grep '^#CHROM' TMP/jeter1.hdr >> TMP/jeter2.hdr
 
-
+# option --fai added 07-12-2026, need to be checked TODO
 bcftools reheader  --header TMP/jeter2.hdr TMP/merged.bcf |\\
-	bcftools norm --fasta-ref \"${fasta}\" --multiallelics -both --old-rec-tag MULTIALLELIC -O v | awk -F '\t' '(\$1 ~ /^#/ || \$5!=\"*\")' |\\
+	bcftools reheader --fai "${fai}" - |\\
+	bcftools norm --fasta-ref "${fasta}" --multiallelics -both --old-rec-tag MULTIALLELIC -O v | awk -F '\t' '(\$1 ~ /^#/ || \$5!=\"*\")' |\\
     bcftools  +fill-tags -i 'AC>0'  -- -t "AN,AC,AF,AC_Hom,AC_Het,AC_Hemi,NS" |\\
 	java -Xmx${task.memory.giga}g -Djava.io.tmpdir=TMP -jar ${jvarkitJar()} vcffilterjdk \\
             -f ${moduleDir}/sites_only.code |\\

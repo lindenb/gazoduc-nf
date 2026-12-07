@@ -98,7 +98,7 @@ workflow {
         .join(VCF_INPUT.out.vcf)
         .splitCsv(header:false,sep:'\t')
         .map{meta,row,vcf,tbi->[meta.plus(contig:"${row[0]}"),vcf,tbi]}
-        .filter{meta,vcf,tbi->meta.contig.matches("(chr)?[0-9]+")} //remove sexual chrom
+        .filter{meta,_vcf,_tbi->meta.contig.matches("(chr)?[0-9]+")} //remove sexual chrom
         .combine(genetic_map_ch)
         .filter{meta1,_vcf,_tbi,meta2,_gm-> "${meta1.contig}" == "${meta2.contig}"}
         .unique()
