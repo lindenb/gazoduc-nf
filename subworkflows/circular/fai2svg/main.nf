@@ -23,8 +23,8 @@ SOFTWARE.
 
 */
 include { FAI2BED              } from '../../../modules/samtools/fai2bed'
-include { BED_TO_XML           } from '../../../modules/jvarkit/bed2xml'
-include { XSLTPROC             } from '../../../modules/xsltproc'
+include { BED_TO_XML           } from '../../../modules/gazoduc-nf/jvarkit/bed2xml'
+include { XSLTPROC             } from '../../../modules/gazoduc-nf/xsltproc'
 
 workflow FAI_TO_SVG {
 take:

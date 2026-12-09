@@ -22,8 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include { BED_TO_XML                            } from '../../../modules/jvarkit/bed2xml'
-include { XSLTPROC                              } from '../../../modules/xsltproc'
+include { BED_TO_XML                            } from '../../../modules/gazoduc-nf/jvarkit/bed2xml'
+include { XSLTPROC                              } from '../../../modules/gazoduc-nf/xsltproc'
 include { DOWNLOAD_GTF_OR_GFF3 as DOWNLOAD_GTF  } from '../../../modules/gtf/download'
 include { GTF_TO_BED                            } from '../../../modules/jvarkit/gtf2bed'
 

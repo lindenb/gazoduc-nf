@@ -28,7 +28,7 @@ include { isBlank                          } from '../../modules/utils/functions
 include { flatMapByIndex                   } from '../../modules/utils/functions.nf'
 include { DOWNLOAD_GNOMAD_SV               } from '../../modules/gnomad_sv/download.vcf'
 include { BCFTOOLS_QUERY                   } from '../../modules/bcftools/query'
-include { WALLY_REGION                     } from '../../modules/wally/region'
+include { WALLY_REGION                     } from '../../modules/gazoduc-nf/wally/region'
 include { ZIP as ZIP_BY_INTERVAL           } from '../../modules/utils/zip'
 include { ZIP as ZIP_ALL                   } from '../../modules/utils/zip'
 

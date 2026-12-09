@@ -42,7 +42,7 @@ include { MULTIQC                                  } from '../../modules/multiqc
 include { VCF_INPUT                                } from '../../subworkflows/nf/vcf_input'
 include { JVARKIT_VCF_SET_DICTIONARY as VCFSETDICT1} from '../../modules/jvarkit/vcfsetdict'
 include { JVARKIT_VCF_SET_DICTIONARY as VCFSETDICT2} from '../../modules/jvarkit/vcfsetdict'
-include { GRAPHTYPER                               } from '../../modules/graphtyper/genotype'
+include { GRAPHTYPER                               } from '../../modules/gazoduc-nf/graphtyper/genotype'
 include { MINIGENOTYPER                            } from '../../modules/jvarkit/minigenotyper'
 include { BCFTOOLS_QUERY                           } from '../../modules/bcftools/query'
 include { BEDTOOLS_SLOP                            } from '../../modules/bedtools/slop'

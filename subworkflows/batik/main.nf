@@ -22,10 +22,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include { BATIK_DOWNLOAD                          } from '../../modules/batik/download'
-include { BATIK_RASTERIZE as  BATIK_RASTERIZE_PDF } from '../../modules/batik/rasterize'
-include { BATIK_RASTERIZE as  BATIK_RASTERIZE_PNG } from '../../modules/batik/rasterize'
-include { BATIK_RASTERIZE as  BATIK_RASTERIZE_JPG } from '../../modules/batik/rasterize'
+include { BATIK_DOWNLOAD                          } from '../../modules/gazoduc-nf/batik/download'
+include { BATIK_RASTERIZE as  BATIK_RASTERIZE_PDF } from '../../modules/gazoduc-nf/batik/rasterize'
+include { BATIK_RASTERIZE as  BATIK_RASTERIZE_PNG } from '../../modules/gazoduc-nf/batik/rasterize'
+include { BATIK_RASTERIZE as  BATIK_RASTERIZE_JPG } from '../../modules/gazoduc-nf/batik/rasterize'
 include { parseBoolean                            } from '../../modules/utils/functions'
 
 

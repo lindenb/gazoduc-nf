@@ -37,7 +37,7 @@ include { FASTP_PAIRED                             } from '../../modules/fastp/f
 include { FASTP_SINGLE                             } from '../../modules/fastp/fastp_single'
 include { MULTIQC                                  } from '../../modules/multiqc'
 include { COMPILE_VERSIONS                         } from '../../modules/versions'
-include { BWA_INDEX                                } from '../../modules/bwa/index'
+include { BWA_INDEX                                } from '../../modules/gazoduc-nf/bwa/index'
 include { BWA_MEM                                  } from '../../modules/bwa/mem'
 include { SAMTOOLS_MERGE                           } from '../../modules/samtools/merge'
 include { SAMTOOLS_INDEX as SAMTOOLS_INDEX1        } from '../../modules/samtools/index'

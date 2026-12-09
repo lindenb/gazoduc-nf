@@ -27,7 +27,7 @@ include {MANTA_SINGLE              } from '../../modules/manta/single'
 include {MANTA_MULTI               } from '../../modules/manta/multi'
 include {MANTA_CANDIDATESV         } from '../../modules/manta/candidateSV'
 include {MANTA_CONVERT_INVERSION   } from '../../modules//manta/convert.inversion'
-include {TRUVARI_COLLAPSE          } from '../../modules/truvari/collapse'
+include {TRUVARI_COLLAPSE          } from '../../modules/gazoduc-nf/truvari/collapse'
 include {isBlank                   } from '../../modules/utils/functions'
 
 

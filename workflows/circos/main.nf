@@ -31,7 +31,7 @@ include { BEDTOOLS_MAKEWINDOWS          } from '../../modules/bedtools/makewindo
 include { assertKeyExistsAndNotEmpty    } from '../../modules/utils/functions.nf'
 include { assertKeyMatchRegex           } from '../../modules/utils/functions.nf'
 include { DOWNLOAD_CYTOBAND             } from '../../modules/ucsc/download.cytobands'
-include { BEDTOOLS_NUC                  } from '../../modules/bedtools/nuc'
+include { BEDTOOLS_NUC                  } from '../../modules/gazoduc-nf/bedtools/nuc'
 include { SAMTOOLS_BEDCOV               } from '../../modules/samtools/bedcov'
 include { CIRCOS                        } from '../../subworkflows/circos'
 

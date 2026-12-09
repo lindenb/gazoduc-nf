@@ -36,7 +36,7 @@ include { BEDTOOLS_MAKEWINDOWS                     } from '../../modules/bedtool
 include { BEDTOOLS_INTERSECT                       } from '../../modules/bedtools/intersect'
 include { SPLIT_BED_PER_CHROMOSOME                 } from '../../modules/bed/splitchr'
 include { JSON_TO_XML as JSON_TO_XML1              } from '../../modules/jvarkit/json2xml'
-include { XSLTPROC as XSLTPROC1                    } from '../../modules/xsltproc'
+include { XSLTPROC as XSLTPROC1                    } from '../../modules/gazoduc-nf/xsltproc'
 
 workflow {
 		versions =channel.empty()

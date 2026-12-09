@@ -27,7 +27,7 @@ include { CCNV_REFERENCE as CCNV_REFERENCE_PON               } from '../../../mo
 include { CCNV_REF_QC                                        } from '../../../modules/gazoduc-nf/ccnv/refqc'
 include { CCNV_PREDICT                                       } from '../../../modules/gazoduc-nf/ccnv/predict'
 include { BEDTOOLS_MAKEWINDOWS                               } from '../../../modules/bedtools/makewindows'
-include { BEDTOOLS_NUC                                       } from '../../../modules/bedtools/nuc'
+include { BEDTOOLS_NUC                                       } from '../../../modules/gazoduc-nf/bedtools/nuc'
 include { PREPARE_ONE_REFERENCE                              } from '../../../subworkflows/samtools/prepare.one.ref2'
 include { READ_SAMPLESHEET as SAMPLESHEET_PON                } from '../../../subworkflows/nf/read_samplesheet'
 include { META_TO_BAMS as META_TO_BAMS_PON                   } from '../../../subworkflows/samtools/meta2bams1'
@@ -39,6 +39,8 @@ include { BEDGRAPH_TO_BIGWIG                                 } from '../../../mo
 include { DOWNLOAD_CYTOBAND                                  } from '../../../modules/ucsc/download.cytobands'
 include { MULTIQC                                            } from '../../../modules/multiqc'
 include { COMPILE_VERSIONS                                   } from '../../../modules/versions/main.nf'
+include { BCFTOOLS_MERGE as  BCFTOOLS_MERGE_CALLS            } from '../../../modules/bcftools/merge3'
+include { BCFTOOLS_MERGE as  BCFTOOLS_MERGE_SEGMENTS         } from '../../../modules/bcftools/merge3'
 
 
 workflow {
@@ -59,7 +61,13 @@ workflow {
 		)
     versions = versions.mix(PREPARE_ONE_REFERENCE.out.versions)
 
-    mappability_ch = channel.of([[id:"no_mappability"],[]])
+    if(params.mappability_bigwig==null) {
+        mappability_ch = channel.of([[id:"no_mappability"],[]])
+        }
+    else
+        {
+        mappability_ch = channel.fromPath(params.mappability_bigwig).map{t->[[id:t.baseName],t]}
+        }
 
 
     if(params.panel_samplesheet!=null && params.reference_ccnv==null) {
@@ -239,6 +247,23 @@ workflow {
             PREPARE_ONE_REFERENCE.out.dict,
             MERGE_BIN_BEDS.out.bed.map{meta,bed,_t->[meta,bed]}
             )
+
+        BCFTOOLS_MERGE_CALLS(
+             CCNV_PREDICT.out.calls_vcf
+                .flatMap{_meta,vcf,tbi->[vcf,tbi]}
+                .collect()
+                .map{array->[[id:"ccnv_calls"],array.sort()]}
+            )
+        versions = versions.mix(BCFTOOLS_MERGE_CALLS.out.versions)
+
+        BCFTOOLS_MERGE_SEGMENTS(
+             CCNV_PREDICT.out.calls_vcf
+                .flatMap{_meta,vcf,tbi->[vcf,tbi]}
+                .collect()
+                .map{array->[[id:"ccnv_segments"],array.sort()]}
+            )
+        versions = versions.mix(BCFTOOLS_MERGE_SEGMENTS.out.versions)
+
 
         }
 
@@ -420,6 +445,7 @@ script:
 """
 cat << '__EOF__' > swingindexcov.sh
 #!/bin/bash
+set -x
 java -jar ${jvarkitJar()} \\
     swingindexcov \\
     -R ${dict.toRealPath()} \\

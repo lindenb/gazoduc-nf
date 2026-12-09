@@ -23,7 +23,7 @@ SOFTWARE.
 
 */
 
-include {BWA_INDEX} from '../../../modules/bwa/index'
+include {BWA_INDEX} from '../../../modules/gazdoduc-nf/bwa/index'
 
 
 boolean isEmptyGz(Object filename) {

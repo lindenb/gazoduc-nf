@@ -22,8 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include { BWA_INDEX       } from '../../modules/bwa/index/main.nf'
-include { SPADES_ASSEMBLY } from '../../modules/spades/assembly'
+include { BWA_INDEX       } from '../../modules/gazoduc-nf/bwa/index/main.nf'
+include { SPADES_ASSEMBLY } from '../../modules/gazoduc-nf/spades/assembly'
 include { parseBoolean    } from '../../modules/utils/functions.nf'
 
 workflow UNMAPPED {

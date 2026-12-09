@@ -45,7 +45,7 @@ include { JVARKIT_VCF_SET_DICTIONARY as VCFSETDICT2} from '../../modules/jvarkit
 include { DOWNLOAD_GNOMAD_SV                       } from '../../modules/gnomad_sv/download.vcf'
 include { BCFTOOLS_VIEW as BCFTOOLS_VIEW1          } from '../../modules/bcftools/view'
 include { BCFTOOLS_INDEX as BCFTOOLS_INDEX1        } from '../../modules/bcftools/index'
-include { GRAPHTYPER_GENOTYPE_SV                   } from '../../modules/graphtyper/genotype_sv'
+include { GRAPHTYPER_GENOTYPE_SV                   } from '../../modules/gazoduc-nf/graphtyper/genotype_sv'
 include { VCF_TO_CONTIGS                           } from '../../subworkflows/bcftools/vcf2contigs'
 include { BCFTOOLS_CONCAT as BCFTOOLS_CONCAT1      } from '../../modules/bcftools/concat3'
 include { JVARKIT_VCFSTATS                         } from '../../modules/jvarkit/vcfstats'

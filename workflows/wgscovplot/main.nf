@@ -33,9 +33,9 @@ include { CYTOBAND_TO_SVG                          } from '../../subworkflows/ci
 include { DICT_TO_BED                              } from '../../modules/jvarkit/dict2bed'
 include { BEDTOOLS_MAKEWINDOWS                     } from '../../modules/bedtools/makewindows'
 include { BEDTOOLS_INTERSECT                       } from '../../modules/bedtools/intersect'
-include { BED_TO_XML                               } from '../../modules/jvarkit/bed2xml'
+include { BED_TO_XML                               } from '../../modules/gazoduc-nf/jvarkit/bed2xml'
 include { MOSDEPTH                                 } from '../../modules/mosdepth'
-include { XSLTPROC                                 } from '../../modules/xsltproc'
+include { XSLTPROC                                 } from '../../modules/gazoduc-nf/xsltproc'
 include { BATIK                                    } from '../../subworkflows/batik'
 
 workflow {

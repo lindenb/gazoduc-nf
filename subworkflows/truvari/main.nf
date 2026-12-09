@@ -22,8 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include { TRUVARI_COLLAPSE       } from '../../modules/truvari/collapse'
-include { TRUVARI_ANNO_CHUNCKS   } from '../../modules/truvari/anno.chuncks'
+include { TRUVARI_COLLAPSE       } from '../../modules/gazoduc-nf/truvari/collapse'
+include { TRUVARI_ANNO_CHUNCKS   } from '../../modules/gazoduc-nf/truvari/anno.chuncks'
 include { verify                 } from '../../modules/utils/functions'
 include { isBlank                } from '../../modules/utils/functions'
 include { parseBoolean           } from '../../modules/utils/functions'

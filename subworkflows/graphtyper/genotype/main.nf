@@ -23,7 +23,7 @@ SOFTWARE.
 
 */
 
-include { GRAPHTYPER as GTYPER                 }  from '../../../modules/graphtyper/genotype'
+include { GRAPHTYPER as GTYPER                 }  from '../../../modules/gazdoduc-nf/graphtyper/genotype'
 include { BCFTOOLS_CONCAT                      }  from '../../../modules/bcftools/concat3'
 include { verify                               }  from '../../../modules/utils/functions.nf'
 

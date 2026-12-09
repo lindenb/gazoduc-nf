@@ -23,8 +23,8 @@ SOFTWARE.
 
 */
 
-include { BED_TO_XML            } from '../../../modules/jvarkit/bed2xml'
-include { XSLTPROC              } from '../../../modules/xsltproc'
+include { BED_TO_XML            } from '../../../modules/gazoduc-nf/jvarkit/bed2xml'
+include { XSLTPROC              } from '../../../modules/gazoduc-nf/xsltproc'
 include { FAI_TO_SVG            } from '../../../subworkflows/circular/fai2svg'
 include { CYTOBAND_TO_SVG       } from '../../../subworkflows/circular/cytoband2svg'
 

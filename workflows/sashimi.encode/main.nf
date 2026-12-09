@@ -31,8 +31,8 @@ include {JVARKIT_BAM_WITHOUT_BAI     } from '../../modules/jvarkit/bamwithoutbai
 include {BAM_QC                      } from '../../subworkflows/bamqc'
 include {MULTIQC                     } from '../../modules/multiqc'
 include {COMPILE_VERSIONS            } from '../../modules/versions'
-include {BATIK_DOWNLOAD              } from '../../modules/batik/download'
-include {BATIK_RASTERIZE             } from '../../modules/batik/rasterize'
+include {BATIK_DOWNLOAD              } from '../../modules/gazoduc-nf/batik/download'
+include {BATIK_RASTERIZE             } from '../../modules/gazoduc-nf/batik/rasterize'
 include {GHOSTSCRIPT_MERGE           } from '../../modules/gs/merge'
 include {PREPARE_REFERENCE           } from '../../subworkflows/samtools/prepare.ref'
 

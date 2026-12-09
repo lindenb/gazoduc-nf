@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include { SEQKIT_SPLIT2   } from '../../../modules/seqkit/split2'
+include { SEQKIT_SPLIT2   } from '../../../modules/gazoduc-nf/seqkit/split2'
 include { flatMapByIndex  } from '../../../modules/utils/functions.nf'
 
 def getPairId(def fastq,def subpart) {

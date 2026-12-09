@@ -49,7 +49,7 @@ include { BCFTOOLS_STATS                           } from '../../modules/bcftool
 include { BCFTOOLS_NORM                            } from '../../modules/bcftools/norm'
 include { BCFTOOLS_CONTRAST                        } from '../../modules/bcftools/contrast'
 include { BCFTOOLS_ANNOTATE                        } from '../../modules/bcftools/annotate'
-include { BWA_INDEX                                } from '../../modules/bwa/index'
+include { BWA_INDEX                                } from '../../modules/gazoduc-nf/bwa/index'
 include { BWA_MEM                                  } from '../../modules/bwa/mem'
 include { MARK_DUPLICATES                          } from '../../modules/gatk/markduplicates'
 include { SAMTOOLS_INDEX                           } from '../../modules/samtools/index'

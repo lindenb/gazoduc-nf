@@ -22,8 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-include { BED_TO_XML           } from '../../../modules/jvarkit/bed2xml'
-include { XSLTPROC             } from '../../../modules/xsltproc'
+include { BED_TO_XML           } from '../../../modules/gazoduc-nf/jvarkit/bed2xml'
+include { XSLTPROC             } from '../../../modules/gazoduc-nf/xsltproc'
 include { DOWNLOAD_CYTOBAND    } from '../../../modules/ucsc/download.cytobands'
 workflow CYTOBAND_TO_SVG {
 take:

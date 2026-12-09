@@ -24,7 +24,7 @@ SOFTWARE.
 */
 nextflow.enable.dsl=2
 
-include {GRAPHTYPER_GENOTYPE_SV           } from '../../../modules/graphtyper/genotype_sv'
+include {GRAPHTYPER_GENOTYPE_SV           } from '../../../modules/gazoduc-nf/graphtyper/genotype_sv'
 include {runOnComplete;dumpParams         } from '../../../modules/utils/functions.nf'
 include {removeCommonSuffixes             } from '../../../modules/utils/functions.nf'
 include {isBlank                          } from '../../../modules/utils/functions.nf'

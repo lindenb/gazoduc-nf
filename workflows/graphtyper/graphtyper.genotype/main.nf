@@ -44,7 +44,7 @@ include { MOSDEPTH                                 } from '../../../modules/mosd
 include { runOnComplete                            } from '../../../modules/utils/functions.nf'
 include { BED_CLUSTER                              } from '../../../modules/jvarkit/bedcluster'
 include { BEDTOOLS_SLOP                            } from '../../../modules/bedtools/slop'
-include { READ_LENGTH                              } from '../../../modules/graphtyper/read.length'
+include { READ_LENGTH                              } from '../../../modules/gazoduc-nf/graphtyper/read.length'
 include { isSameFai                                } from '../../../modules/utils/functions.nf'
 
 workflow {
